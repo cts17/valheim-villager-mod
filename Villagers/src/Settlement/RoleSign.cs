@@ -19,7 +19,7 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10, Tannery = 11 } // smelter, brewery; Religious site; Tannery
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Barracks = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10, Tannery = 11 } // smelter, brewery; Religious site; Tannery
         private const int RoleCount = 12; // dock; Religious site; Tannery
 
         /// <summary>One line on who works in a building of this role, for the sign's hover.</summary>
@@ -31,11 +31,11 @@ namespace Villagers
                 case Role.Blacksmith: return "Blacksmiths work here";
                 case Role.Tannery: return "Tanners work here";
                 case Role.Market: return "Traders keep shop here";
-                case Role.Farm: return "Holds the harvest";
+                case Role.Farm: return "Holds the harvest. Fields, animals, compost";
                 case Role.Storehouse: return "Holds everything else";
                 case Role.Smelter: return "Stokers work here";
                 case Role.Brewery: return "Brewers work here";
-                case Role.Dock: return "For fishers, camp trips by boat";
+                case Role.Dock: return "Trips are sent from here, by ship or cart";
                 case Role.ReligiousSite: return "Blessings, gatherings, the dusk rite";
                 default: return "";
             }
@@ -46,6 +46,7 @@ namespace Villagers
 
         private static readonly int K_Role = "vlg_role".GetStableHashCode();
         private static readonly int K_Name = "vlg_bname".GetStableHashCode();
+        private static readonly int K_Face = "text".GetStableHashCode(); // the game's own: what a sign says
         private static readonly int K_Reach = "vlg_reach".GetStableHashCode();
         private static readonly int K_Targets = "vlg_targets".GetStableHashCode();
         private static readonly int K_Meads = "vlg_tavern_meads".GetStableHashCode();
@@ -83,9 +84,44 @@ namespace Villagers
             if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "Warded"); return false; }
             if (style == Style) return true;
             Write(K_Faith, (int)style);
+            FocalUntil = CountedUntil = 0f; // the centerpiece and the grade go by the style
             WriteLabel();
             p?.Message(MessageHud.MessageType.Center, $"Now a {Faith.Titles(style).Site}");
             return true;
+        }
+
+        // how well a Religious site is kept (Faith.LookOver), and the day the Priest last looked it over.
+        private static readonly int K_Grade = "vlg_site_grade".GetStableHashCode(), K_GradeDay = "vlg_site_graded".GetStableHashCode();
+        internal FaithRules.Grade SiteGrade => IsValid ? (FaithRules.Grade)Mathf.Clamp(Zdo.GetInt(K_Grade, 0), 0, (int)FaithRules.Grade.Hallowed) : FaithRules.Grade.Plain;
+        internal int GradedDay => IsValid ? Zdo.GetInt(K_GradeDay, -1) : -1;
+
+        internal void SetGrade(FaithRules.Grade grade, int day)
+        {
+            if (!IsValid) return;
+            Write(K_Grade, (int)grade);
+            Write(K_GradeDay, day);
+        }
+
+        // the boss trophy a Priest has dedicated here, and the one they've been asked to dedicate next ("" for none), by item name.
+        private static readonly int K_Trophy = "vlg_site_trophy".GetStableHashCode(), K_TrophyNext = "vlg_site_trophy_next".GetStableHashCode();
+        internal string Dedicated => IsValid ? Zdo.GetString(K_Trophy, "") : "";
+        internal string DedicateNext => IsValid ? Zdo.GetString(K_TrophyNext, "") : "";
+
+        /// <summary>From the window: the Priest sees to it when next at work here. "" calls it off.</summary>
+        internal bool AskDedicate(string trophy)
+        {
+            if (!IsValid || !CanEdit) return false;
+            if (trophy != DedicateNext) Write(K_TrophyNext, trophy);
+            return true;
+        }
+
+        /// <summary>The Priest has dedicated this one, in place of any before it.</summary>
+        internal void Dedicate(string trophy)
+        {
+            if (!IsValid) return;
+            Write(K_Trophy, trophy);
+            Write(K_TrophyNext, "");
+            ShieldUntil = FocalUntil = CountedUntil = 0f;
         }
 
         public static void RegisterPiece()
@@ -246,7 +282,7 @@ namespace Villagers
         }
 
         /// <summary>Everything a trace could reach is loaded.</summary>
-        private bool AllHere => Net.AreaLoaded(transform.position, SpreadLimit);
+        internal bool AllHere => Net.AreaLoaded(transform.position, SpreadLimit);
 
         private void Trace()
         {
@@ -632,6 +668,12 @@ namespace Villagers
         /// <summary>A Religious site's focal piece (Faith.Focal), null for the sign itself, and until when that's good.</summary>
         internal Piece Focal;
         internal float FocalUntil;
+        /// <summary>What stands in it (Faith.Count), and until when that's good.</summary>
+        internal FaithRules.Site Counted;
+        internal float CountedUntil;
+        /// <summary>The biome its dedicated trophy protects from (Faith.ShieldOf), -1 for none, and until when that's good.</summary>
+        internal int Shield = -1;
+        internal float ShieldUntil;
 
         /// <summary>Goes up each time something was built or removed around the building (or its reach changed).</summary>
         public int Changes { get; private set; }
@@ -722,7 +764,7 @@ namespace Villagers
             if (BuildingName.Length > 0) sb.Append($"\n<color={KitLook.HexSoft}>{kind}</color>");
             string bad = m_pieces == 0 ? "Not on a building" : CurrentRole == Role.Tavern && TableCount == 0 ? "No dining table" : "";
             if (bad.Length > 0) sb.Append($"\n<color={KitLook.HexNeeds}>{bad}</color>");
-            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] ").Append(Patrol.Editing && CurrentRole == Role.Guardhouse ? "Finish route" : "Open");
+            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] ").Append(Patrol.Editing && CurrentRole == Role.Barracks ? "Finish route" : "Open");
             return Localization.instance.Localize(sb.ToString());
         }
 
@@ -785,12 +827,12 @@ namespace Villagers
 
         /// <summary>
         /// E opens the building's window (BuildingWindow), where its role, name, size, outline, menu and patrol
-        /// routes are set. Shift+E does nothing. While a patrol route is being set, E on a Guardhouse sign finishes it.
+        /// routes are set. Shift+E does nothing. While a patrol route is being set, E on the Barracks sign finishes it.
         /// </summary>
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold || alt || !IsValid) return false;
-            if (Patrol.Editing && CurrentRole == Role.Guardhouse && user is Player pp && pp == Player.m_localPlayer)
+            if (Patrol.Editing && CurrentRole == Role.Barracks && user is Player pp && pp == Player.m_localPlayer)
             {
                 Patrol.Finish(pp);
                 return true;
@@ -845,11 +887,11 @@ namespace Villagers
         /// <summary>This player may change the sign (no ward keeps them out). Checked without flashing the ward.</summary>
         public bool CanEdit => IsValid && PrivateArea.CheckAccess(transform.position, 0f, false, false);
 
-        /// <summary>The list from the building's window. False when a ward keeps this player out.</summary>
+        /// <summary>The list from the building's window (a Farm's: what to compost, and how many of each to keep). False when a ward keeps this player out.</summary>
         public bool SetList(Dictionary<string, int> list, Role role)
         {
             bool meads = role == Role.Brewery && CurrentRole == Role.Tavern;
-            if (!CanEdit || !(meads || (role == CurrentRole && HasList(role)))) return false;
+            if (!CanEdit || !(meads || (role == CurrentRole && (HasList(role) || role == Role.Farm)))) return false;
             Write(meads ? K_Meads : K_Targets, list != null && list.Count > 0 ? VillagerConfig.TargetsToText(list) : "");
             return true;
         }
@@ -891,11 +933,18 @@ namespace Villagers
         internal ZDO Zdo => m_nview.GetZDO();
 
         private void Write(int key, int value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
-        private void Write(int key, string value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
+        internal void Write(int key, long value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
+        internal void Write(int key, string value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
 
         private void WriteLabelIfMissing()
         {
             if (IsValid && m_nview.IsOwner() && m_sign != null && string.IsNullOrEmpty(Zdo.GetString("text", ""))) WriteLabel();
+            else if (IsValid && m_nview.IsOwner() && CurrentRole == Role.Barracks)
+            {
+                // not through the game's sign: that asks the ward first, and puts another player's name to the text
+                string face = TrophyRules.NewFace(Zdo.GetString("text", ""), Label());
+                if (face != null) Zdo.Set(K_Face, face);
+            }
         }
 
         /// <summary>Shows the role and name on the sign's face, through the game's own sign.</summary>

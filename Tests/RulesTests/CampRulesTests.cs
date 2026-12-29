@@ -52,21 +52,31 @@ namespace Villagers.Tests
 
             Add("what's missing, in words", () =>
             {
-                T.Eq("", CampRules.Missing(CampRules.Of(3), true, 2, 3, 2, true, true), "all there");
-                T.Eq("the Mountain work camp is waiting for a wishbone in a settlement chest", CampRules.Missing(CampRules.Of(3), true, 2, 3, 2, false, true), "item");
+                T.Eq("", CampRules.Missing(CampRules.Of(3), true, 2, 3, 2, true, true, true), "all there");
+                T.Eq("the Mountain work camp is waiting for a wishbone in a settlement chest", CampRules.Missing(CampRules.Of(3), true, 2, 3, 2, false, true, true), "item");
                 T.Eq("the Mountain work camp is waiting for 2 guards in fenris, wolf or later armor (only 1 of the 3 on duty wears it) and a wishbone in a settlement chest",
-                    CampRules.Missing(CampRules.Of(3), true, 2, 3, 1, false, true), "armor and item");
+                    CampRules.Missing(CampRules.Of(3), true, 2, 3, 1, false, true, true), "armor and item");
                 T.Eq("the Swamp work camp is waiting for 2 guards in root, iron or later armor (none is on duty and free to go)",
-                    CampRules.Missing(CampRules.Of(2), true, 2, 0, 0, true, true), "no guards");
+                    CampRules.Missing(CampRules.Of(2), true, 2, 0, 0, true, true, true), "no guards");
                 T.Eq("the Ashlands work camp is waiting for a drakkar at a Dock (no cart or other ship goes there)",
-                    CampRules.Missing(CampRules.Of(6), true, 2, 2, 2, true, false), "ship");
-                T.Eq("", CampRules.Missing(CampRules.Of(2), true, 0, 0, 0, true, true), "guards set to 0");
+                    CampRules.Missing(CampRules.Of(6), true, 2, 2, 2, true, false, true), "ship");
+                T.Eq("", CampRules.Missing(CampRules.Of(2), true, 0, 0, 0, true, true, true), "guards set to 0");
+                T.Eq("the Swamp work camp is waiting for another guard on duty to stay on patrol", CampRules.Missing(CampRules.Of(2), true, 1, 1, 1, true, true, false), "the only guard would go");
+            });
+
+            Add("someone always stays on patrol", () =>
+            {
+                T.False(CampRules.KeepsWatch(2, 2), "both of two");
+                T.True(CampRules.KeepsWatch(3, 2), "two of three");
+                T.False(CampRules.KeepsWatch(1, 1), "the only one");
+                T.True(CampRules.KeepsWatch(0, 0), "a trip without guards");
             });
 
             Add("what it takes, in words", () =>
             {
-                T.Eq("Mistlands trips take 2 guards in carapace, eitr-weave or later armor; miners also a wisplight from a chest", CampRules.Takes(CampRules.Of(5), 2, true), "Mistlands");
-                T.Eq("Mistlands trips take 2 guards in carapace, eitr-weave or later armor", CampRules.Takes(CampRules.Of(5), 2, false), "no ore there");
+                T.Eq("Mistlands trips take 2 guards in carapace, eitr-weave or later armor, with another left on patrol; miners also a wisplight from a chest", CampRules.Takes(CampRules.Of(5), 2, true), "Mistlands");
+                T.Eq("Mistlands trips take 1 guard in carapace, eitr-weave or later armor, with another left on patrol", CampRules.Takes(CampRules.Of(5), 1, false), "one guard");
+                T.Eq("Mistlands trips take 2 guards in carapace, eitr-weave or later armor, with another left on patrol", CampRules.Takes(CampRules.Of(5), 2, false), "no ore there");
                 T.Eq("Mountain trips take a wishbone from a chest for the miners", CampRules.Takes(CampRules.Of(3), 0, true), "Mountain, no guards");
                 T.Eq("", CampRules.Takes(CampRules.Of(4), 0, false), "Plains, no guards");
                 T.Eq("Ashlands trips take a drakkar (no other way)", CampRules.Takes(CampRules.Of(6), 0, true), "Ashlands, no guards");

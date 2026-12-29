@@ -192,6 +192,46 @@ namespace Villagers
             else if (before > Rival && after <= Rival) First(a, $"{a.VName} and {b.VName} fell out", false);
         }
 
+        // ---------- a Priest makes peace ----------
+
+        private static readonly int K_Peace = "vlg_peace".GetStableHashCode(); // uid~day|...: when a Priest last talked them round
+
+        /// <summary>Two who have fallen out, and nobody has talked them round lately.</summary>
+        public static bool MayMend(Villager a, Villager b)
+        {
+            if (!IsRival(a, b)) return false;
+            string id = Id(b).ToString(CI);
+            foreach (string part in a.Zdo.GetString(K_Peace, "").Split('|'))
+            {
+                string[] f = part.Split('~');
+                if (f.Length == 2 && f[0] == id && int.TryParse(f[1], NumberStyles.Integer, CI, out int day)) return Today - day >= FaithRules.MendDays;
+            }
+            return true;
+        }
+
+        /// <summary>A Priest talked them round: both think better of the other. It never goes sour, as a shared moment can.</summary>
+        public static void Mend(Villager a, Villager b, float by)
+        {
+            long ia = Id(a), ib = Id(b);
+            if (!On || by <= 0f || ia == 0L || ib == 0L) return;
+            Send(a, ib, by);
+            Send(b, ia, by);
+            Peace(a, ib);
+            Peace(b, ia);
+        }
+
+        private static void Peace(Villager v, long other)
+        {
+            if (!v.IsRunHere) return;
+            var keep = new List<string> { other.ToString(CI) + "~" + Today.ToString(CI) };
+            foreach (string part in v.Zdo.GetString(K_Peace, "").Split('|'))
+            {
+                string[] f = part.Split('~');
+                if (f.Length == 2 && f[0] != other.ToString(CI) && int.TryParse(f[1], NumberStyles.Integer, CI, out int day) && Today - day < FaithRules.MendDays) keep.Add(part);
+            }
+            v.Zdo.Set(K_Peace, string.Join("|", keep.ToArray()));
+        }
+
         private static void First(Villager a, string line, bool friends)
         {
             if (!s_firsts.Add(line)) return;
@@ -328,7 +368,7 @@ namespace Villagers
             foreach (Villager f in Friends(v).ToList())
             {
                 if (!IsFriend(f, v)) continue;
-                Mood.Add(f, "grief", $"grieving {v.VName}", -12f, 2f);
+                Mood.Add(f, Mood.Grief, $"grieving {v.VName}", -12f, 2f);
                 names.Add(f.VName);
             }
             if (names.Count > 0) Saga.Note(v.HomePos, $"{v.VName} fell; {string.Join(" and ", names.Take(2))} lost a friend");
@@ -371,7 +411,7 @@ namespace Villagers
         {
             if (!On) return;
             foreach (Villager f in Friends(v).ToList())
-                if (IsFriend(f, v)) Mood.Add(f, "missed", $"misses {v.VName}", -8f, 2f);
+                if (IsFriend(f, v)) Mood.Add(f, Mood.Missed, $"misses {v.VName}", -8f, 2f);
         }
 
         // ---------- for the panel ----------

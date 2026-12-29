@@ -62,7 +62,7 @@ namespace Villagers
                 foreach (Threats.Entry e in Threats.Near(transform.position, 25f))
                     if (e.Target != null) { m_lootCalmAt = Time.time + LootCalm; break; }
                 foreach (Villager o in Instances)
-                    if (o != null && o != this && o.OwnerId == OwnerId && o.IsRunHere && o.m_combat != null && o.m_combat.Target != null
+                    if (o != null && o != this && o.IsRunHere && o.OwnerId == OwnerId && o.m_combat != null && o.m_combat.Target != null
                         && Vector3.Distance(o.transform.position, transform.position) <= 40f)
                     { m_lootCalmAt = Time.time + LootCalm; break; }
             }

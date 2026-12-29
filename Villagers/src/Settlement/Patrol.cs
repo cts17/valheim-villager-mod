@@ -13,7 +13,7 @@ namespace Villagers
     ///
     /// A route is up to 12 light sources (standing torches, braziers, sconces, fires: anything with the game's Fireplace).
     /// Press Route in your guard's panel, press E on each light in order (numbers float above them
-    /// as you go), then press E on the guard (or the Guardhouse sign) to finish. Pressing E on a light that's already in the route does nothing;
+    /// as you go), then press E on the guard (or the Barracks sign) to finish. Pressing E on a light that's already in the route does nothing;
     /// Esc cancels. Finishing with no lights clears the route.
     ///
     /// The guard walks a smooth curve through the points, pauses a few seconds at each, and loops when the last point is
@@ -404,7 +404,8 @@ namespace Villagers
 
         // ---------- the automatic patrol, for a guard with no route of lights ----------
         // Twelve points round the settlement's outskirts (at 80% of its radius, moved onto the settlement map's nearest
-        // open ground) and its centre. A lap goes half way round, straight through the centre back to where it began,
+        // open ground) and its centre. All of them lie where a guard can walk dry from one to the next (SettlementMap.RoundPart),
+        // so none is across water or at the foot of a cliff; the way between them is planned the same way (Mover.OnRound). A lap goes half way round, straight through the centre back to where it began,
         // round the other half, and through the centre again; each lap starts two points further on, so the crossings
         // change. Guards pause at every third point and in the centre. Several guards start spread over the route.
 
@@ -421,6 +422,7 @@ namespace Villagers
             m_autoStop.Clear();
             m_autoMap = map.Version;
             var ring = new List<Vector3>(Ring);
+            int part = map.RoundPart();
             float r = V.Radius * 0.8f;
             for (int i = 0; i < Ring; i++)
             {
@@ -429,11 +431,12 @@ namespace Villagers
                 // Water or a cliff out there: come inward until there's ground.
                 Vector3 at = want;
                 bool ok = false;
-                for (float k = 1f; k >= 0.4f && !ok; k -= 0.15f)
-                    ok = map.WalkableNear(V.Center + (want - V.Center) * k, 4, out at);
+                for (float k = 1f; k >= 0.2f && !ok; k -= 0.1f)
+                    ok = map.RoundNear(V.Center + (want - V.Center) * k, 4f, 60f, part, out at);
+                if (ok && ring.Exists(o => o != Vector3.zero && Geo.FlatLen(o - at) < 3f)) ok = false; // two brought in to the same place
                 ring.Add(ok ? at : Vector3.zero);
             }
-            bool centreOk = map.WalkableNear(V.Center, 6, out Vector3 centre);
+            bool centreOk = map.RoundNear(V.Center, 10f, 60f, part, out Vector3 centre);
             int start = (m_autoLap * 2) % Ring;
             void Add(Vector3 p, bool stop) { if (p != Vector3.zero) { m_auto.Add(p); m_autoStop.Add(stop); } }
             for (int k = 0; k <= Ring / 2; k++) { int i = (start + k) % Ring; Add(ring[i], i % 3 == 0); }
@@ -467,10 +470,11 @@ namespace Villagers
             Vector3 goal = m_auto[m_autoI];
             if (Geo.FlatLen(V.transform.position - goal) > 1.6f)
             {
-                V.MoveTo(goal, 1.2f, dt);
+                if (!Walk(goal, 1.2f, dt)) m_autoI = (m_autoI + 1) % m_auto.Count; // no dry way there: the next one
                 V.SetStatus("on patrol round the settlement");
                 return true;
             }
+            m_noWay = 0;
             if (m_autoStop[m_autoI] && m_autoPausedAt != m_autoI)
             {
                 m_autoPausedAt = m_autoI;
@@ -497,6 +501,24 @@ namespace Villagers
             return true;
         }
 
+        private int m_noWay;         // stops in a row they couldn't get to
+        private float m_anyWayUntil; // cut off from the round (a fight took them over the water): any way back till then
+
+        /// <summary>Toward a stop by dry, level ways. False when there's none: on to the next stop.</summary>
+        private bool Walk(Vector3 goal, float reach, float dt)
+        {
+            if (Time.time < m_anyWayUntil) { V.MoveTo(goal, reach, dt); return true; }
+            V.m_mover.OnRound = true;
+            try { V.MoveTo(goal, reach, dt); }
+            finally { V.m_mover.OnRound = false; }
+            if (!V.m_mover.NoRound) return true;
+            V.StopMoving(); // a new trip next time
+            if (++m_noWay < 4) return false;
+            m_noWay = 0;
+            m_anyWayUntil = Time.time + 30f;
+            return true;
+        }
+
         private int NearestAuto(Vector3 pos)
         {
             int best = 0;
@@ -510,6 +532,9 @@ namespace Villagers
         }
         private List<Vector3> m_curve = new List<Vector3>();
         private List<int> m_stops = new List<int>();
+        private readonly List<bool> m_skip = new List<bool>(); // by point of the curve: in the water, on a cliff or cut off
+        private object m_skipMap;
+        private bool m_skipOld = true;
         private bool m_loop;
         private string m_builtFrom = "";
         private float m_builtAt = -100f;
@@ -531,22 +556,26 @@ namespace Villagers
             string route = Patrol.RouteText(V);
             if (route != m_builtFrom || Time.time - m_builtAt > 10f) Build(route);
             if (m_curve.Count == 0) return false;
+            Dry();
+            if (m_skip.TrueForAll(s => s)) return false; // not one light they can get to dry
 
             // Coming back to the route after a fight or a break: rejoin at the nearest part of it.
             if (Time.time - m_lastTick > 2f || m_i < 0 || m_i >= m_curve.Count) m_i = Nearest(V.transform.position);
             m_lastTick = Time.time;
 
+            for (int k = 0; k < m_curve.Count * 2 && m_skip[m_i]; k++) Advance();
             int stop = m_stops.IndexOf(m_i);
             Vector3 goal = m_curve[m_i];
             // A stop is a light: being within 3 m of it is enough, so the guard waits beside it, not on top of it.
             if (Geo.FlatLen(V.transform.position - goal) > (stop >= 0 ? StopReach : 1.4f))
             {
-                V.MoveTo(goal, stop >= 0 ? StopReach - 0.5f : 1.3f, dt);
+                if (!Walk(goal, stop >= 0 ? StopReach - 0.5f : 1.3f, dt)) { Advance(); return true; }
                 int next = NextStop();
                 V.SetStatus($"on patrol, heading for point {next + 1} of {m_stops.Count}");
                 return true;
             }
 
+            m_noWay = 0;
             if (stop >= 0 && m_pausedAt != m_i)
             {
                 m_pausedAt = m_i;
@@ -575,6 +604,7 @@ namespace Villagers
             List<Vector3> pts = Patrol.Resolve(Patrol.Parse(route), out _);
             int oldCount = m_curve.Count;
             m_curve = Patrol.Curve(pts, out m_stops, out m_loop);
+            m_skipOld = true;
             if (m_curve.Count == 0) { m_i = -1; return; }
             if (oldCount != m_curve.Count || m_i < 0)
             {
@@ -586,6 +616,31 @@ namespace Villagers
                 int stopIdx = same.Count > 1 ? (rank * m_stops.Count / same.Count) % m_stops.Count : 0;
                 m_i = same.Count > 1 ? m_stops[stopIdx] : Nearest(V.transform.position);
                 m_pausedAt = -1;
+            }
+        }
+
+        /// <summary>
+        /// Moves the curve's points onto ground a guard can walk dry, all in one part of the settlement. One with none near is
+        /// passed over: the way between the rest is planned round it. Points outside the settlement's map stay unless they're wet.
+        /// </summary>
+        private void Dry()
+        {
+            SettlementMap map = V.HasHome ? SettlementMap.For(V.Center, V.Radius) : null;
+            object now = map != null && map.Ready ? map.Stamp : null;
+            if (!m_skipOld && ReferenceEquals(now, m_skipMap)) return;
+            m_skipOld = false;
+            m_skipMap = now;
+            m_skip.Clear();
+            int part = now != null ? map.RoundPart() : -1;
+            for (int i = 0; i < m_curve.Count; i++)
+            {
+                Vector3 p = m_curve[i];
+                bool stop = m_stops.Contains(i), skip = false;
+                if (now == null || Geo.FlatLen(p - V.Center) > V.Radius)
+                    skip = !stop && ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(p, out float h) && !PatrolRules.IsDry(h, ZoneSystem.instance.m_waterLevel);
+                else if (map.RoundNear(p, stop ? StopReach - 0.3f : 2f, stop ? 8f : 5f, part, out Vector3 at)) m_curve[i] = at;
+                else skip = true;
+                m_skip.Add(skip);
             }
         }
 

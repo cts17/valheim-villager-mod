@@ -21,7 +21,7 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
-            if (CampTrip(dt, IsWood)) return; // work camp trips
+            if (CampTrip(dt, IsWood) || TripWaits(dt)) return; // work camp trips
             if (HandleStore(dt, IsWood, false)) return;
             if (NoRoomLeft(dt, IsWood)) return;
             if (HandlePickup(dt, n => VillagerConfig.WoodSet.Contains(n) && !Full(n))) return;
@@ -31,7 +31,6 @@ namespace Villagers
                 if (Waiting) return;
                 if (PlantInAreas(dt, AreaMarker.Kind.Forest)) return;
                 if (StoreWhenIdle(dt, IsWood)) return;
-                NothingAtHome();
                 Idle(NothingLeft(TripNote.Length > 0 ? "nothing left to chop; " + TripNote : "nothing left to chop"), dt);
                 return;
             }

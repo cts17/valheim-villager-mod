@@ -5,17 +5,17 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// What a work camp finds besides ore. Trees for woodcutters (used up, like ore), plants that grow back for
+    /// What a work camp finds besides ore. Trees for woodcutters (felled, then planted again), plants that grow back for
     /// gatherers (each refills on its own respawn time), animals for hunters (a share a day of each kind, up to the
     /// most seen at once), and fish for fishers (a share a day of each kind its water has, by FishTable). Each is one Expedition.Vein with its Kind; what a source already gave keeps from scan to scan.
     /// </summary>
     internal static class CampSources
     {
-        private const int Most = 40;
+        internal const int Most = 80;
 
         private static string Key(int prefab, Vector3 p) => $"{prefab}:{Mathf.RoundToInt(p.x)}:{Mathf.RoundToInt(p.z)}";
 
-        /// <summary>Wood, gathering, game and fish around the camp, the nearest 40 of each.</summary>
+        /// <summary>Wood, gathering, game and fish around the camp, the nearest 80 of each.</summary>
         public static List<Expedition.Vein> Scan(Vector3 c, float r, Dictionary<string, Expedition.Vein> old)
         {
             var all = new List<Expedition.Vein>();
@@ -48,6 +48,7 @@ namespace Villagers
             if (v.Renews)
             {
                 v.ReadyAt = was.ReadyAt;
+                v.Last = was.Last;
                 v.Ore = new Dictionary<string, float>(was.Ore);
                 v.Count = Mathf.Max(v.Count, was.Count);
             }
@@ -65,24 +66,82 @@ namespace Villagers
                 if (!t || Vector3.Distance(t.transform.position, c) > r) continue;
                 ZNetView nv = t.GetComponent<ZNetView>();
                 if (nv == null || !nv.IsValid()) continue;
-                var d = new Dictionary<string, float>();
-                AddAll(t.m_dropWhenDestroyed, 1f, d);
-                // the log it falls into, and the pieces that log breaks into
-                GameObject log = t.m_logPrefab;
-                for (int depth = 0; log != null && depth < 3; depth++)
-                {
-                    TreeLog tl = log.GetComponent<TreeLog>();
-                    if (tl == null) break;
-                    float pieces = depth == 0 ? 1f : 2f;
-                    AddAll(tl.m_dropWhenDestroyed, pieces, d);
-                    log = tl.m_subLogPrefab;
-                }
+                Dictionary<string, float> d = Timber(t);
                 if (d.Count == 0 || d.Values.Sum() < 1f) continue;
                 var v = new Expedition.Vein { Kind = Expedition.KindWood, Prefab = nv.GetZDO().GetPrefab(), Pos = t.transform.position, Tier = t.m_minToolTier, Ore = d };
                 Keep(v, old);
                 list.Add(v);
             }
+            // where the camp's woodcutters planted: on the list while the sapling stands. A grown one was counted above, as a tree.
+            Plant[] young = null;
+            foreach (Expedition.Vein v in old.Values.Where(x => x.Kind == Expedition.KindWood && x.Renews))
+            {
+                if (list.Exists(x => Geo.FlatDist(x.Pos, v.Pos) <= 1.5f)) continue;
+                young = young ?? Object.FindObjectsByType<Plant>(FindObjectsSortMode.None);
+                if (young.Any(p => p && Geo.FlatDist(p.transform.position, v.Pos) <= 1.5f)) list.Add(v);
+            }
             return list.OrderBy(v => Vector3.Distance(v.Pos, c)).Take(Most).ToList();
+        }
+
+        /// <summary>What a tree gives: its own drops, the log it falls into, and the pieces that log breaks into.</summary>
+        private static Dictionary<string, float> Timber(TreeBase t)
+        {
+            var d = new Dictionary<string, float>();
+            AddAll(t.m_dropWhenDestroyed, 1f, d);
+            GameObject log = t.m_logPrefab;
+            for (int depth = 0; log != null && depth < 3; depth++)
+            {
+                TreeLog tl = log.GetComponent<TreeLog>();
+                if (tl == null) break;
+                AddAll(tl.m_dropWhenDestroyed, depth == 0 ? 1f : 2f, d);
+                log = tl.m_subLogPrefab;
+            }
+            return d;
+        }
+
+        /// <summary>The sapling this tree grows from, or the one it is; null when nobody can plant it.</summary>
+        private static PlantInfo SaplingOf(GameObject tree)
+        {
+            PlantInfo i = tree.GetComponent<Plant>() != null ? PlantTable.All.FirstOrDefault(x => x.Sapling.name == tree.name)
+                : PlantTable.ByGrown(tree.name) ?? PlantTable.ByGrown(tree.name.Split('_')[0]); // Birch1_aut grows from the same seed as Birch1
+            return i != null && i.IsTree ? i : null;
+        }
+
+        /// <summary>
+        /// On the server: a felled tree makes way for a sapling of its kind, from the seeds it dropped. The camp counts it as
+        /// grown after the sapling's own time. In the world it grows once somebody comes by, as any sapling does. False: not
+        /// this one, or it isn't there any more.
+        /// </summary>
+        public static bool Replant(Expedition.Vein v, ZDO stood, double now)
+        {
+            if (!VillagerConfig.CampReplant.Value || stood == null || ZNetScene.instance == null || ZNet.instance == null) return false;
+            GameObject was = ZNetScene.instance.GetPrefab(stood.GetPrefab());
+            PlantInfo info = was != null ? SaplingOf(was) : null;
+            Vector3 at = stood.GetPosition();
+            ZNetView nv = info != null ? info.Sapling.GetComponent<ZNetView>() : null;
+            if (nv == null || !PlantTable.GrowsIn(info, at)) return false;
+            TreeBase tree = was.GetComponent<TreeBase>();
+            if (tree != null) v.Full = Timber(tree);
+            if (v.Full.Count == 0) return false;
+
+            stood.SetOwner(Net.MyUid);
+            ZDOMan.instance.DestroyZDO(stood);
+            int prefab = info.Sapling.name.GetStableHashCode();
+            ZDO z = ZDOMan.instance.CreateNewZDO(at, prefab);
+            z.Persistent = nv.m_persistent;
+            z.Type = nv.m_type;
+            z.Distant = nv.m_distant;
+            z.SetPrefab(prefab);
+            z.SetRotation(Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            z.Set(ZDOVars.s_plantTime, ZNet.instance.GetTime().Ticks);
+            z.SetOwner(0L);
+
+            v.Prefab = prefab;
+            v.Pos = at;
+            v.Ore = v.Full.ToDictionary(x => x.Key, x => 0f);
+            v.Renew = Mathf.Max(60f, info.Plant.m_growTimeMax);
+            v.ReadyAt = now + v.Renew;
+            return true;
         }
 
         // ---------- what grows back ----------
@@ -159,7 +218,7 @@ namespace Villagers
                 };
                 // the same water as before, wherever on the shore they stood: what was caught there still counts
                 Expedition.Vein was = old.Values.FirstOrDefault(x => x.Kind == Expedition.KindFish && x.Prefab == prefab && Expedition.NeedAt(x.Pos) == needs);
-                if (was != null) { v.ReadyAt = was.ReadyAt; v.Ore = new Dictionary<string, float>(was.Ore); }
+                if (was != null) { v.ReadyAt = was.ReadyAt; v.Last = was.Last; v.Ore = new Dictionary<string, float>(was.Ore); }
                 list.Add(v);
             }
             return list;

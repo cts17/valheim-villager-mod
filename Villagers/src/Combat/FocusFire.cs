@@ -30,7 +30,7 @@ namespace Villagers
                 if (__instance == null || __0 == null || __instance is Player) return;
                 Character by = __0.GetAttacker();
                 if (by == null) return;
-                if (!(by is Player p)) { Specialisations.OnVillagerStrike(__instance, __0, by); return; } // a villager's paths
+                if (!(by is Player p)) { Specialisations.OnVillagerStrike(__instance, __0, by); Trophies.OnVillagerStrike(__instance, __0, by); return; } // a villager's paths; a guard's trophy wall
                 if (p != Player.m_localPlayer) return;
                 CombatDriver.NudgeCompanions(p.GetPlayerID(), p.transform.position, __instance);
             }

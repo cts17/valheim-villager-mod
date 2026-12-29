@@ -7,14 +7,14 @@ namespace Villagers
 {
     /// <summary>
     /// Work camp trips for woodcutters, gatherers, hunters and fishers, the way miners go for ore (MinerJob keeps its own,
-    /// with crypt runs). A worker goes when there's nothing left to do at home, or when they're one of two or more of
-    /// their job in the settlement (the first stays home). They store what they carry, take an axe (woodcutters) or a rod
+    /// with crypt runs). A worker goes only when their player sends them (TripOrders). They store what they carry, take an axe (woodcutters) or a rod
     /// and bait (fishers), walk to a karve or longship at the Dock or a cart, crew up, and go; back, they carry the load in.
     /// Work in the Swamp or a later biome takes guards along, and the Ashlands a drakkar, as a miner's trip does.
     /// </summary>
     internal abstract partial class VillagerJob
     {
-        private float m_tripCheck, m_homeIdleAt = -100f;
+        private float m_tripCheck;
+        private float m_guardsBy = -1f; // waiting for the guards: until then
         private Expedition.Camp m_tripCamp;
         private Expedition.Ride m_tripRide;
         private Expedition.Launch m_tripLaunch;
@@ -26,8 +26,17 @@ namespace Villagers
         /// <summary>Why a camp waits but they can't go, for the idle line.</summary>
         protected string TripNote => m_tripNoRide;
 
-        /// <summary>Call when there's nothing left to do at home: they may then go to a camp.</summary>
-        protected void NothingAtHome() => m_homeIdleAt = Time.time;
+        /// <summary>At the ship or cart: the guards told to come along are still on the way (two minutes at most).</summary>
+        protected bool WaitsForGuards(Vector3 board)
+        {
+            int coming = TripOrders.GuardsComing(V, board);
+            if (coming == 0) { m_guardsBy = -1f; return false; }
+            if (m_guardsBy < 0f) m_guardsBy = Time.time + 120f;
+            if (Time.time >= m_guardsBy) return false;
+            V.SetStatus(coming == 1 ? "waiting for a guard" : $"waiting for {coming} guards");
+            V.StopMoving();
+            return true;
+        }
 
         private int TripKind => Expedition.KindOfJob(Type);
 
@@ -57,7 +66,7 @@ namespace Villagers
             const string waits = "the fishing at a work camp is waiting for ";
             if (!V.Pack.GetAllItems().Any(Rod) && (!VillagerConfig.ToolsFromChests.Value
                 || ChestUtil.FindChestWith(V.Center, V.Radius, Rod, V.transform.position, IsIgnored) == null)) return waits + "a fishing rod in a settlement chest";
-            List<Expedition.BaitNeed> plan = Expedition.BaitPlan(c, CampRules.Mark(biome, true));
+            List<Expedition.BaitNeed> plan = Expedition.BaitPlan(c, CampRules.Mark(biome, true), TripOrders.Of(V)?.Days ?? 1);
             if (plan.Count == 0) return "the fish table has no bait for a work camp's water";
             int have = plan.Sum(b => Mathf.Min(b.N, InReach(b.Shared))), least = Mathf.Min(CampRules.LeastBait, plan.Sum(b => b.N));
             if (plan.Any(b => InReach(b.Shared) < b.N) && MakesCampBait(plan)) return waits + "the bait the fisher is making";
@@ -70,7 +79,7 @@ namespace Villagers
         /// <summary>The bait for the camp, from the chests into the pack. Have once there's enough to go with and no more to be had.</summary>
         private ToolState EnsureBait(float dt)
         {
-            List<Expedition.BaitNeed> plan = Expedition.BaitPlan(m_tripCamp, CampRules.Mark(m_tripTrek, true));
+            List<Expedition.BaitNeed> plan = Expedition.BaitPlan(m_tripCamp, CampRules.Mark(m_tripTrek, true), TripOrders.Of(V)?.Days ?? 1);
             if (m_baitBy < 0f) m_baitBy = Time.time + 120f;
             if (Time.time < m_baitBy)
                 foreach (Expedition.BaitNeed b in plan)
@@ -82,29 +91,12 @@ namespace Villagers
             return have > 0 && have >= Mathf.Min(CampRules.LeastBait, plan.Sum(b => b.N)) ? ToolState.Have : ToolState.None;
         }
 
-        /// <summary>One of two or more of this job in the settlement, and not the first of them (who keeps home going).</summary>
-        private bool SpareHand()
-        {
-            ZDOID me = V.Zdo.m_uid;
-            int same = 0;
-            bool first = true;
-            foreach (Villager o in Requests.Around(V.Center, V.Radius))
-            {
-                if (o == null || !o.IsValid || o.CurrentMode != Villager.Mode.Work || o.MainJob != V.MainJob || o.IsDown) continue;
-                same++;
-                if (o == V) continue;
-                ZDOID u = o.Zdo.m_uid;
-                if (u.UserID < me.UserID || (u.UserID == me.UserID && u.ID < me.ID)) first = false;
-            }
-            return same >= 2 && !first;
-        }
-
         /// <summary>The trip, from the job's tick. True while busy with it (going, crewing, carrying in).</summary>
         protected bool CampTrip(float dt, Func<ItemDrop.ItemData, bool> stored)
         {
             if (!Expedition.On || !Expedition.KindOn(TripKind) || V.MainJob != Type) return false; // helping out isn't going off for days
             if (Expedition.State(V) == Expedition.Back) return TripCarryIn(dt, stored);
-            if (Tiers.Of(V) < Tiers.Outpost) return false;
+            if (Tiers.Of(V) < Tiers.Homestead) return false; // sent from the Dock, which opens then
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (Expedition.InCrew(V) && Expedition.FollowCrew(V, Mathf.Max(0, TripToolTier())))
             {
@@ -129,6 +121,7 @@ namespace Villagers
                 m_tripRide = null;
                 return true;
             }
+            if (!TripOrders.Has(V)) { m_tripCamp = null; m_tripRide = null; m_tripNoRide = ""; m_baitBy = m_guardsBy = -1f; m_tripCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (Time.time >= m_tripCheck)
             {
                 m_tripCheck = Time.time + 10f;
@@ -136,32 +129,25 @@ namespace Villagers
                 m_tripNoRide = "";
                 string waits = "";
                 Expedition.Camp waitsAt = null;
-                bool may = Time.time - m_homeIdleAt < 30f || SpareHand();
-                if (may && Expedition.AnyCampFor(V, TripKind))
-                {
-                    m_tripTier = TripToolTier();
-                    if (TripKind != Expedition.KindWood || m_tripTier >= 0)
-                    {
-                        Expedition.Trek t = Expedition.PlanTrek(V, TripKind, Mathf.Max(0, m_tripTier),
-                            TripKind == Expedition.KindFish ? FishingNeeds : (Func<Expedition.Camp, int, string>)null, out waits, out waitsAt);
-                        m_tripCamp = t?.Camp;
-                        m_tripTrek = t?.Biome ?? 0;
-                        Expedition.Means(V, m_tripTrek);
-                        m_tripNoRide = m_tripCamp == null ? waits : "";
-                    }
-                }
+                m_tripTier = TripToolTier();
+                Expedition.Trek t = Expedition.PlanTrek(V, TripKind, Mathf.Max(0, m_tripTier),
+                    TripKind == Expedition.KindFish ? FishingNeeds : (Func<Expedition.Camp, int, string>)null, out waits, out waitsAt);
+                m_tripCamp = t?.Camp;
+                m_tripTrek = t?.Biome ?? 0;
+                Expedition.Means(V, m_tripTrek);
+                m_tripNoRide = m_tripCamp == null ? waits : "";
                 if (m_tripCamp == null) m_baitBy = -1f;
                 if (m_tripCamp != null && (!Expedition.StillOk(m_tripRide) || !Expedition.Fits(m_tripRide, m_tripTrek)))
                     m_tripRide = Expedition.FindRide(V, m_tripCamp, false, CampRules.Of(m_tripTrek)?.Drakkar == true);
                 if (m_tripCamp != null && m_tripRide == null)
                 {
-                    m_tripNoRide = "a work camp is waiting, but there's no karve or longship at a Dock and no cart to get there";
+                    m_tripNoRide = Expedition.NoRide(V);
                     if (waits.Length == 0) { waits = m_tripNoRide; waitsAt = m_tripCamp; }
                     m_tripCamp = null;
                 }
                 Expedition.NoteWaiting(V, waitsAt, waits); // the camp's window shows it
             }
-            if (m_tripCamp == null) { Expedition.LeaveCrew(V); return false; }
+            if (m_tripCamp == null) { Expedition.LeaveCrew(V); TripOrders.NoteBoard(V, Vector3.zero); return false; }
             if (!Expedition.StillOk(m_tripRide)) { m_tripRide = null; m_tripCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (HandleStore(dt, stored, true)) return true;
             if (TripKind == Expedition.KindWood)
@@ -180,6 +166,7 @@ namespace Villagers
             bool crew = m_tripRide.Sea;
             if (crew) Expedition.JoinCrew(V, m_tripRide.Vehicle, m_tripCamp, false);
             V.SetStatus($"off to the work camp by {m_tripRide.Name}");
+            TripOrders.NoteBoard(V, m_tripRide.Board);
             Go g = GoTo(m_tripRide.Key, m_tripRide.Board, 2.5f, dt);
             if (g == Go.GaveUp) { m_tripCheck = Time.time + 30f; m_tripCamp = null; m_tripRide = null; Expedition.LeaveCrew(V); return false; }
             if (g != Go.Arrived) return true;
@@ -196,12 +183,35 @@ namespace Villagers
                     return true;
                 }
             }
+            if (WaitsForGuards(m_tripRide.Board)) return true;
             if (!Expedition.StillOk(m_tripRide)) { m_tripCheck = 0f; return true; }
-            if (!TripSet(m_tripRide, out _, out List<Villager> promised))
+            if (!TripSet(m_tripRide, out int covers, out List<Villager> promised))
             { m_tripCamp = null; m_tripCheck = Time.time + 30f; Expedition.LeaveCrew(V); return false; } // the ground needs guards, and they aren't free
+            if (Expedition.SeenAllTheWay(V, m_tripRide)) // she waits at the dock while they board, or the cart while they gather
+            {
+                m_baitBy = -1f;
+                if (!Expedition.Depart(V, m_tripCamp, Mathf.Max(0, m_tripTier), m_tripRide, promised, covers, false)) return true; // tried again
+                m_tripCamp = null;
+                m_tripRide = null;
+                return true;
+            }
             m_tripLaunch = Expedition.StartLaunch(V, m_tripRide, m_tripCamp.Pos);
             m_tripLaunch.Guards = promised;
             if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_tripLaunch.Crew.Add(c);
+            return true;
+        }
+
+        /// <summary>
+        /// Told to go on a trip that can't leave yet (no pickaxe, no food, the ship's out): they put away what they carry and
+        /// wait near home, instead of starting on other work. The status says what for.
+        /// </summary>
+        protected bool TripWaits(float dt)
+        {
+            if (!TripOrders.Leaving(V) || V.MainJob != Type || TripOrders.Of(V).Kind != TripKind || !Expedition.KindOn(TripKind) || Expedition.State(V) != Expedition.Home) return false;
+            m_lastProgress = Time.time;
+            string why = Expedition.WaitsFor(V);
+            V.SetStatus(why.Length > 0 ? "getting ready for the trip: " + why : "getting ready for the trip");
+            if (!StoreGoods(dt)) V.IdleNearHome(dt);
             return true;
         }
 

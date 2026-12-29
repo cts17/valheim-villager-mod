@@ -7,12 +7,12 @@ namespace Villagers
     // Who works in the building, each with a way to their own window.
     internal partial class BuildingWindow
     {
-        /// <summary>The jobs done in this building. None for a House; a Guardhouse's guards are listed with their rounds.</summary>
+        /// <summary>The jobs done in this building. None for a House; the Barracks' guards are listed with their rounds.</summary>
         private static List<Villager.JobType> JobsAt(RoleSign s)
         {
             RoleSign.Role role = s.CurrentRole;
             var jobs = new List<Villager.JobType>();
-            if (role == RoleSign.Role.Guardhouse) return jobs;
+            if (role == RoleSign.Role.Barracks) return jobs;
             for (int i = 0; i < Villager.JobCount; i++)
             {
                 var j = (Villager.JobType)i;

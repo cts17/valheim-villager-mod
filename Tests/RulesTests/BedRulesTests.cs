@@ -9,9 +9,9 @@ namespace Villagers.Tests
         private static void Order()
         {
             int work = BedRules.Rank(true, false, false, false, true), house = BedRules.Rank(false, true, false, false, false),
-                guardhouse = BedRules.Rank(false, true, true, false, false), inn = BedRules.Rank(false, false, false, false, true);
-            T.True(work < house && house < guardhouse && guardhouse < inn, "work, House, Guardhouse, Tavern");
-            T.True(BedRules.Rank(false, true, true, true, false) < BedRules.Rank(false, true, false, true, false), "a guard prefers the Guardhouse");
+                barracks = BedRules.Rank(false, true, true, false, false), inn = BedRules.Rank(false, false, false, false, true);
+            T.True(work < house && house < barracks && barracks < inn, "work, House, Barracks, Tavern");
+            T.True(BedRules.Rank(false, true, true, true, false) < BedRules.Rank(false, true, false, true, false), "a guard prefers the Barracks");
             T.Eq(BedRules.None, BedRules.Rank(false, false, false, false, false), "another trade's building: never");
         }
 

@@ -46,6 +46,31 @@ namespace Villagers
         public bool Contains(Vector3 p) => Closed && m_cells.Contains(Key(Grid(p.x), Grid(p.z)));
         public bool Has(int x, int z) => m_cells.Contains(Key(x, z));
 
+        private Vector3 m_middle;
+        private int m_middleOf = -1;
+
+        /// <summary>The square of the field nearest its middle (the middle itself may lie outside, in a bent field), on the ground.</summary>
+        public Vector3 Middle()
+        {
+            if (m_middleOf != Version)
+            {
+                m_middleOf = Version;
+                Vector3 mid = Vector3.zero;
+                foreach (long k in m_cells) mid += CellCentre((int)(k >> 32), (int)(uint)(k & 0xffffffffL));
+                mid /= Mathf.Max(1, m_cells.Count);
+                float best = float.MaxValue;
+                m_middle = m_gate.transform.position;
+                foreach (long k in m_cells)
+                {
+                    Vector3 c = CellCentre((int)(k >> 32), (int)(uint)(k & 0xffffffffL));
+                    float d = (c - mid).sqrMagnitude;
+                    if (d < best) { best = d; m_middle = c; }
+                }
+                m_middle.y = ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(m_middle, out float h) ? h : m_gate.transform.position.y;
+            }
+            return m_middle;
+        }
+
         /// <summary>Every frame from the gate: checks again only once something was built or removed (at most every 5 s).</summary>
         public void Tick()
         {

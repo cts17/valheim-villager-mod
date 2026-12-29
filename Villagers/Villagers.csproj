@@ -25,7 +25,7 @@
     <ManagedPath>$(GamePath)/valheim_Data/Managed</ManagedPath>
     <JotunnDll Condition="'$(JotunnDll)' == '' And Exists('$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll')">$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnDll>
     <JotunnDll Condition="'$(JotunnDll)' == ''">$(BepInExPath)/plugins/Jotunn.dll</JotunnDll>
-    <!-- For a test build with the fight log (Combat/FightLog.cs) and vlg_fightlog, build with -p:FightLog=true -->
+    <!-- For a test build with the fight log (Combat/FightLog.cs, vlg_fightlog) and the helm test (Move/Helm/HelmTest.cs, vlg_helmtest), build with -p:FightLog=true -->
     <DefineConstants Condition="'$(FightLog)' == 'true'">$(DefineConstants);VILLAGERS_TEST</DefineConstants>
   </PropertyGroup>
 
@@ -61,6 +61,7 @@
     <Reference Include="$(ManagedPath)/UnityEngine.AssetBundleModule.dll"><Private>false</Private></Reference>
     <Reference Include="$(ManagedPath)/UnityEngine.AudioModule.dll"><Private>false</Private></Reference> <!-- the Bard's music -->
     <Reference Include="$(ManagedPath)/Splatform.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/SoftReferenceableAssets.dll"><Private>false</Private></Reference> <!-- a location's name -->
     <!-- The windows are plain Unity UI. -->
     <Reference Include="$(ManagedPath)/UnityEngine.UI.dll"><Private>false</Private></Reference>
     <Reference Include="$(ManagedPath)/Unity.TextMeshPro.dll"><Private>false</Private></Reference> <!-- the game's armor and weight tabs -->

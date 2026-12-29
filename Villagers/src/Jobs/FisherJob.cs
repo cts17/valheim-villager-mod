@@ -50,6 +50,7 @@ namespace Villagers
             if (HandleStore(dt, IsFish, false)) return;
             if (!Crafting && NoRoomLeft(dt, IsFish)) { m_castStart = -1f; return; } // before any bait is used
             if (MakeBait(dt)) { m_castStart = -1f; return; }
+            if (TripWaits(dt)) { m_castStart = -1f; return; } // after the bait: the trip may be waiting for it
 
             // with fishing markers, only the shore around them.
             if (Time.time >= m_markerCheck)
@@ -79,7 +80,6 @@ namespace Villagers
             {
                 if (searching) { V.SetStatus("looking for water"); V.IdleNearHome(dt); return; }
                 if (StoreWhenIdle(dt, IsFish)) return;
-                NothingAtHome();
                 Idle(AndTrip(m_markers.Count > 0 ? "no water by the fishing markers" : $"no water within {VillagerConfig.FishRange.Value:0} m"), dt);
                 return;
             }
@@ -101,7 +101,6 @@ namespace Villagers
             if (Unwanted(c.Fish))
             {
                 if (StoreWhenIdle(dt, IsFish)) return;
-                NothingAtHome();
                 Idle(AndTrip(WhyNot(c.Fish)), dt);
                 return;
             }
@@ -120,7 +119,6 @@ namespace Villagers
                     return;
                 }
                 if (StoreWhenIdle(dt, IsFish)) return;
-                NothingAtHome();
                 Idle(AndTrip($"needs {Loc.Of(c.BaitShared)} in their pack or a chest{(m_baitWhy.Length > 0 ? " (to make some: " + m_baitWhy + ")" : "")}"), dt);
                 return;
             }
@@ -185,7 +183,6 @@ namespace Villagers
         private bool MakeBait(float dt)
         {
             if (!Crafting && m_homeBait == null && m_campBait == null) return false;
-            if (m_campBait != null) NothingAtHome(); // still free to go once it's made
             if (CraftTick(dt, PlanBait)) return true;
             if (Time.time >= m_baitBy) { m_homeBait = null; m_campBait = null; return false; }
             V.SetStatus("making bait");

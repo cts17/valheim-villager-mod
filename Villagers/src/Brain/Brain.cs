@@ -37,14 +37,19 @@ namespace Villagers
             {
                 new DownLayer(v),     // knocked out
                 new AboardLayer(v),   // sitting on the leader's ship
+                new VoyageLayer(v),   // sailing to a work camp, or bringing a ship
                 new SafetyLayer(v),
                 new HelpLayer(v, true), // a Reviver helps a knocked-out friend up before fighting
                 new CombatLayer(v),
                 new HelpLayer(v),     // helping a knocked-out friend up
+                new BoardLayer(v),    // running to the ship that waits for them
+                new RoadLayer(v),     // with a cart on its way to a work camp or back
                 new CampLayer(v),     // out at a work camp: nothing below this
                 new TombLayer(v),     // getting their things back from their tombstone
+                new DockLayer(v),     // goods from a ship's hold, into the chests
                 new OrdersLayer(v),
                 new NeedsLayer(v),
+                new TrainingLayer(v), // their turn at the Barracks' training yard, rain or shine
                 new RoutineLayer(v),
                 new WorkLayer(v),
                 new IdleLayer(v),
@@ -59,7 +64,7 @@ namespace Villagers
         {
             bool away = Expedition.IsAway(V);
             if (Time.time >= m_nextThink || m_active == null || m_active.Urgent()
-                || (away ? !m_active.AtCamp : m_active is CampLayer) // just gone out to a camp, or back from one
+                || (away ? !m_active.AtCamp : m_active is CampLayer || m_active is VoyageLayer) // just gone out to a camp, or back from one
                 || (VillagerConfig.SmartCombat.Value && V.m_combat.WantsThinkNow) || V.IsDown != (m_active is DownLayer))
             {
                 bool far = !Players.AnyWithin(V.transform.position, 60f);

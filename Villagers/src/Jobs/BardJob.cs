@@ -229,7 +229,7 @@ namespace Villagers
         /// </summary>
         public static bool OnStage(Villager v)
         {
-            if (!v.OnDuty(Villager.JobType.Bard) || v.CurrentMode != Villager.Mode.Work || !v.HasHome || Routine.PhaseOf(v) != Routine.Phase.Evening) return false;
+            if (!v.OnDuty(Villager.JobType.Bard) || TripOrders.Leaving(v) || v.CurrentMode != Villager.Mode.Work || !v.HasHome || Routine.PhaseOf(v) != Routine.Phase.Evening) return false;
             return CanPlay(v) && Tiers.Of(v) >= Tiers.Outpost && Settlement.For(v.Center, v.Radius).SignOf(RoleSign.Role.Tavern) != null;
         }
 

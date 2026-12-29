@@ -11,17 +11,17 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Mining expeditions. You build a Work camp near ore deposits somewhere you've travelled to. Whenever the camp's area
-    /// is loaded, it notes the deposits around it and how much ore each holds. A miner whose owner has an open camp with ore
-    /// their pickaxe can break needs a way there: a karve or longship moored at the settlement's Dock (a building sign set
-    /// to Dock), or else a cart in the settlement. They walk to it and leave with it: they, their pack and the vehicle move
-    /// out to the camp, where nobody's game runs them unless you go there. After ExpeditionMinutes the server brings them
+    /// Trips to work camps. You build a Work camp near ore deposits somewhere you've travelled to. Whenever the camp's area
+    /// is loaded, it notes the deposits around it and how much ore each holds. A miner you send there (TripOrders) needs a way:
+    /// a karve or longship moored at the settlement's Dock (a building sign set to Dock), or a cart in the settlement. They walk
+    /// to it with their guards, take food along and leave. A ship really sails there (ShipVoyage); a cart, or a ship with no way
+    /// over the map, is moved to the camp once out of sight of home. When the days of work are done the server brings them
     /// and the vehicle back to where they left, with a load of ore taken from the camp's deposits (a deposit worked out is
     /// removed from the world). The ore stays in the vehicle until the miner has carried it all to the chests.
     /// Work in the Swamp or a later biome takes guards in good armor along, its ore the biome's own item too, and the
     /// Ashlands a drakkar (CampRules): a trip like that is a trek here, named by its biome.
     /// </summary>
-    internal static class Expedition
+    internal static partial class Expedition
     {
         public const string CampPrefab = "VLG_WorkCamp";
         private const string CampsRpc = "VLG_Camps";
@@ -68,6 +68,7 @@ namespace Villagers
         internal static readonly int K_NoPick = "vlg_exp_nopick".GetStableHashCode(); // when they last couldn't go (no pickaxe, or none for the camp's ore)
 
         internal static readonly int K_Veins = "vlg_camp_veins".GetStableHashCode();
+        internal static readonly int K_Scanned = "vlg_camp_scanned".GetStableHashCode(); // how far it looked, in metres (0: not yet)
         internal static readonly int K_Rocks = "vlg_camp_rocks".GetStableHashCode(); // it has looked since deposits shrink (CampRocks)
         internal static readonly int K_Closed = "vlg_camp_closed".GetStableHashCode();
 
@@ -80,16 +81,19 @@ namespace Villagers
         public static int State(Villager v) => v != null && v.IsValid ? v.Zdo.GetInt(K_State, Home) : Home;
         public static bool IsAway(Villager v) => State(v) == Away;
 
-        /// <summary>Where they belong just now: the camp while they're out at one, else home.</summary>
-        internal static Vector3 Base(Villager v) => IsAway(v) ? v.Zdo.GetVec3(K_Camp, v.transform.position) : v.Center;
+        /// <summary>Where they belong just now: the camp while they're out at one, their cart while it's on the road, else home.</summary>
+        internal static Vector3 Base(Villager v) => !IsAway(v) ? v.Center
+            : CartRoad.With(v, out Vagon cart) ? cart.transform.position : ShipVoyage.Aboard(v, out Ship ship) ? ship.transform.position : v.Zdo.GetVec3(K_Camp, v.transform.position);
 
-        /// <summary>Out at a camp, and this spot is further from it than they go in a fight: a little past the sources they work.</summary>
+        /// <summary>How far round a camp counts (CampScanRadius). The game has 128 m of land loaded round a player at the least.</summary>
+        internal static float ScanReach => Mathf.Clamp(VillagerConfig.CampScanRadius.Value, 20f, 120f);
+
+        /// <summary>Out at a camp, and this spot is further from it than they go in a fight: 50 m, or 25 m from the source they're at.</summary>
         internal static bool PastCamp(Villager v, Vector3 at)
         {
             if (!IsAway(v)) return false;
             Vector3 d = at - Base(v);
-            float reach = Mathf.Max(20f, VillagerConfig.ExpeditionCampRadius.Value) + 10f;
-            return d.x * d.x + d.z * d.z > reach * reach;
+            return d.x * d.x + d.z * d.z > 50f * 50f && !(v.m_campWork != null && v.m_campWork.Near(at));
         }
 
         /// <summary>Out at a camp, they can't be called along or sent elsewhere: half the trip is on their boat. Says when they're due.</summary>
@@ -115,10 +119,15 @@ namespace Villagers
             public bool Open;
             public int Miners;
             public float NextBack = -1f;
-            public bool Crypt;
+            public bool Crypt;    // with scrap iron left in it
+            public int CryptIron; // how much
+            public bool CryptDone; // it had a crypt, and that's empty
             public int Kinds; // the kinds it's kept to (bits; 0: all)
             public List<string> NotYet = new List<string>(); // ore here that its builder hasn't picked up yet: not counted below
             public string Waiting = ""; // what a worker of the camp's builder is short of for the trip
+            public CampGrowth Growth = new CampGrowth();
+            public float Shaft; // ore a day, for as long as they dig (counted once with the ore below)
+            public readonly List<TripThere> Trips = new List<TripThere>();
             // what's ready now of each kind, by the tool (or ground) tier it needs
             private readonly int[][] m_all = new int[KindCount][];
             // and of that, what lies in a biome that takes guards: by kind, then biome (null: none), then tier
@@ -187,6 +196,9 @@ namespace Villagers
             }
         }
 
+        /// <summary>A trip to a camp that's under way. Phase: 0 going there, 1 at work, 2 coming home.</summary>
+        internal class TripThere { public long Id, Player; public int Phase, Workers, Guards; public float Minutes; public string Names = ""; }
+
         /// <summary>Fish ready at a camp: which, how many, and the biome that takes guards they're in (0: none).</summary>
         internal struct FishHere { public string Fish; public int N, Needs; }
 
@@ -212,11 +224,17 @@ namespace Villagers
             waits = "";
             waitsAt = null;
             if (!On || v == null || !KindOn(kind)) return null;
+            TripOrder o = TripOrders.Of(v);
+            if (o == null || o.Guard || o.Kind != kind) return null;
             Settlement home = Settlement.For(v.Center, v.Radius);
-            foreach (Camp c in s_camps.Where(x => x.Open && x.Creator == v.OwnerId && x.Allows(kind)).OrderBy(x => Vector3.Distance(x.Pos, v.Center)))
+            foreach (Camp c in s_camps.Where(x => x.Open && x.Creator == v.OwnerId && x.Allows(kind) && (x.Pos - o.Camp).sqrMagnitude < 4f))
             {
+                string food = ShortOfFood(home, o, TripOrders.Party(o.Id).Count);
+                if (food.Length > 0) { waits = food; waitsAt = c; return null; }
                 Trek best = null;
-                if (kind == KindOre && c.Crypt && !home.LabelsFull("IronScrap") && Can(v, c, 2, kind, true, null, ref waits, ref waitsAt)) best = new Trek { Camp = c, Biome = 2, Crypt = true };
+                if (o.Crypt && !c.Crypt) { waits = c.CryptDone ? "the crypt there is empty" : ""; waitsAt = c; return null; }
+                if (o.Crypt)
+                    return c.Crypt && Can(v, c, 2, kind, true, null, ref waits, ref waitsAt) ? new Trek { Camp = c, Biome = 2, Crypt = true } : null;
                 if (best == null && c.HomeIsFull(kind, home))
                 {
                     if (waitsAt == null) { waits = $"every chest at home labelled for {string.Join(" or ", c.Gives[kind].Select(Name))} is full"; waitsAt = c; }
@@ -230,6 +248,20 @@ namespace Villagers
             }
             return null;
         }
+
+        /// <summary>Seconds one way for this order, with this worker as the captain.</summary>
+        private static float OneWay(Villager v, TripOrder o) => TripPlanRules.Travel(o.Metres, o.Sea) * (o.Sea ? LevelPerks.SeaTrip(v) : 1f);
+
+        /// <summary>What the chests are short of to feed this many ("" when there's enough).</summary>
+        public static string ShortOfFood(Settlement home, TripOrder o, int people)
+        {
+            if (!VillagerConfig.CampSupplies.Value) return "";
+            int need = TripPlanRules.Foods(people, TripPlanRules.Total(o.Days, TripPlanRules.Travel(o.Metres, o.Sea), TripOrders.DaySeconds)), have = TripSupplies.Foods(home);
+            return have >= need ? "" : $"they need {need} food in the chests, and there's {have}";
+        }
+
+        /// <summary>What this worker's trip waits for, in their own words.</summary>
+        internal static string WaitsFor(Villager v) => v.Zdo.GetString(K_WaitFor, "");
 
         /// <summary>Everything a trek takes is at home. When it isn't, the first such camp's list is kept in waits.</summary>
         private static bool Can(Villager v, Camp c, int biome, int kind, bool crypt, Func<Camp, int, string> more, ref string waits, ref Camp waitsAt)
@@ -246,7 +278,7 @@ namespace Villagers
         {
             List<Villager> guards = FreeGuards(v);
             return CampRules.Missing(need, Tiers.Of(v) >= Tiers.Homestead, GuardsNeeded, guards.Count, guards.Count(g => InArmor(g, need.ArmorTier)),
-                kind != KindOre || need.Item.Length == 0 || HasItem(v, c, need.Item), !need.Drakkar || FindRide(v, c, crypt, true) != null);
+                kind != KindOre || need.Item.Length == 0 || HasItem(v, c, need.Item), !need.Drakkar || FindRide(v, c, crypt, true) != null, KeepsWatch(v.Center, guards));
         }
 
         /// <summary>In their own pack, in a settlement chest they may take from, or with someone crewing a ship to this camp.</summary>
@@ -270,17 +302,18 @@ namespace Villagers
             var aboard = new List<Villager> { captain };
             if (ride.Sea) // whichever game runs them
                 aboard.AddRange(Crew(ride.Vehicle.GetZDO().m_uid).Where(c => c != captain && c.Zdo.GetLong(K_AboardAt, 0L) > 0L && WantsCamp(c, camp.Pos)));
+            List<Villager> all = FreeGuards(captain); // everyone told to come along does, needed or not
             foreach (int biome in aboard.Select(w => w.Zdo.GetInt(K_WantTrek, 0)).Where(b => b > 0).Distinct().OrderByDescending(b => b))
             {
                 CampNeed need = CampRules.Of(biome);
                 if (need == null || Tiers.Of(captain) < Tiers.Homestead || !Fits(ride, biome)) continue;
                 bool item = need.Item.Length == 0 || aboard.Any(w => w.HasInPack(need.Item));
                 if (!item && aboard.All(w => KindOfJob(w.MainJob) == KindOre || w.Zdo.GetInt(K_WantTrek, 0) != biome)) continue; // only miners meant to
-                List<Villager> along = Escorts(captain, need.ArmorTier).Take(GuardsNeeded).ToList();
-                if (along.Count < GuardsNeeded) continue;
-                guards = along;
+                if (all.Count(g => InArmor(g, need.ArmorTier)) < GuardsNeeded) continue;
+                guards = all;
                 return CampRules.Mark(biome, item);
             }
+            if (all.Count > 0) guards = all;
             return CampRules.Mark(0, true);
         }
 
@@ -303,10 +336,6 @@ namespace Villagers
             z.Set(K_WaitFor, what);
             z.Set(K_WaitAt, Orders.Now);
         }
-
-        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Allows(KindOre) && (c.Crypt || c.NotYet.Count > 0 || c.Amount(KindOre, 7) > 0));
-
-        public static bool AnyCampFor(Villager v, int kind) => On && v != null && KindOn(kind) && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Amount(kind, 7) > 0);
 
         public static bool KindOn(int kind) =>
             kind == KindOre || (kind == KindWood ? VillagerConfig.CampWood.Value : kind == KindGather ? VillagerConfig.CampGathering.Value
@@ -340,30 +369,42 @@ namespace Villagers
         public static bool InArmor(Villager g, int tier) =>
             g != null && g.IsValid && WillDo(g.ShownIn(GearSlots.Chest), tier, s_chests) && WillDo(g.ShownIn(GearSlots.Legs), tier, s_legs);
 
-        /// <summary>Guards of this settlement who could go along on a trip: at work, at home, and not promised to another that's setting off.</summary>
-        public static List<Villager> FreeGuards(Villager miner) =>
-            Villager.Instances.Where(g => g && g != miner && g.IsValid && g.OnDuty(Villager.JobType.Guard) && g.CurrentMode == Villager.Mode.Work
-                    && g.HasHome && Vector3.Distance(g.HomePos, miner.Center) < 3f && State(g) == Home && !g.InCombat
-                    && !s_launches.Any(l => l.V != miner && l.Guards != null && l.Guards.Contains(g)))
-                .OrderBy(g => Vector3.Distance(g.transform.position, miner.transform.position)).ToList();
+        /// <summary>With these guards gone, someone is still on patrol at home. Those promised to another trip don't count; those off duty leave the watch as it is.</summary>
+        internal static bool KeepsWatch(Vector3 home, ICollection<Villager> going)
+        {
+            List<Villager> on = TrainingYard.OnWatch(home).Where(g => going.Contains(g) || !TripOrders.Has(g)).ToList();
+            return CampRules.KeepsWatch(on.Count, on.Count(going.Contains));
+        }
 
-        /// <summary>Those of them in armor from this biome or a later one.</summary>
-        public static List<Villager> Escorts(Villager miner, int armorTier) => FreeGuards(miner).Where(g => InArmor(g, armorTier)).ToList();
+        /// <summary>The guards told to go along on this worker's trip who can: at home, up, and not in a fight.</summary>
+        public static List<Villager> FreeGuards(Villager miner) => !TripOrders.Has(miner) ? new List<Villager>() :
+            TripOrders.Party(TripOrders.IdOf(miner)).Where(g => g != miner && TripOrders.Of(g)?.Guard == true && g.CurrentMode == Villager.Mode.Work
+                    && State(g) == Home && !g.IsDown && !g.InCombat)
+                .OrderBy(g => Vector3.Distance(g.transform.position, miner.transform.position)).ToList();
 
         public static int GuardsNeeded => Mathf.Max(0, VillagerConfig.ExpeditionCryptGuards.Value);
 
-        /// <summary>A guard told to go along: moves out to the camp with the miner (on the game that runs the guard).</summary>
-        internal static void RPC_Escort(Villager g, Vector3 camp, long backAt, Vector3 board)
+        /// <summary>A guard told to go along: leaves with the worker (on the game that runs the guard).</summary>
+        internal static void RPC_Escort(Villager g, ZPackage pkg)
         {
-            if (!g.IsRunHere || State(g) != Home || !g.PackReady) return; // its pack goes too: not while it's open
+            if (!g.IsRunHere || State(g) != Home) return;
+            if (!g.PackReady) { TripOrders.Clear(g); return; } // its pack goes too: not while it's open
+            Vector3 camp, board, at;
+            TripStamp stamp;
+            bool walks;
+            try { camp = pkg.ReadVector3(); board = pkg.ReadVector3(); at = pkg.ReadVector3(); stamp = TripStamp.Read(pkg.ReadPackage()); walks = pkg.ReadBool(); }
+            catch { return; }
+            if (stamp == null) return;
+            TripOrders.Clear(g);
             g.Zdo.Set(K_Escort, true);
             g.Zdo.Set(K_DockAt, board);
             Speech.Say(g, "I'll watch your back out there.");
-            SendAway(g, camp, backAt);
+            g.LayDownWork();
+            SendAway(g, camp, stamp, walks && Geo.FlatDist(g.transform.position, at) < DockWork.Near ? g.transform.position : at); // they come on foot from where they are
         }
 
         /// <summary>What a ship's crew is told as it sails. Their own game may not hear of the ship again once it's far off.</summary>
-        private sealed class Sailed { public ZDOID Ship; public int Prefab, Mark; public Vector3 Park, Camp; public long BackAt; public float At; }
+        private sealed class Sailed { public ZDOID Ship; public int Prefab, Mark; public Vector3 Park, Camp; public long BackAt; public float At; public TripStamp Stamp; public bool Sails; }
         private static readonly Dictionary<ZDOID, Sailed> s_sailed = new Dictionary<ZDOID, Sailed>(); // by crew member
 
         /// <summary>The ship they crew has sailed: they follow on their job's next run (FollowCrew), which knows what tools they have.</summary>
@@ -374,7 +415,7 @@ namespace Villagers
             try
             {
                 s = new Sailed { Ship = new ZDOID(pkg.ReadLong(), (uint)pkg.ReadLong()), Prefab = pkg.ReadInt(), Park = pkg.ReadVector3(),
-                    Camp = pkg.ReadVector3(), BackAt = pkg.ReadLong(), Mark = pkg.ReadInt(), At = Time.time };
+                    Camp = pkg.ReadVector3(), BackAt = pkg.ReadLong(), Mark = pkg.ReadInt(), Stamp = TripStamp.Read(pkg.ReadPackage()), Sails = pkg.ReadBool(), At = Time.time };
             }
             catch { return; } // a malformed message
             s_sailed[v.Zdo.m_uid] = s;
@@ -400,6 +441,10 @@ namespace Villagers
             ZRoutedRpc.instance.Register<string>(CampsRpc, RPC_Camps);
             ZRoutedRpc.instance.Register<ZDOID>(CampNoticeRpc, RPC_CampNotice);
             ZRoutedRpc.instance.Register<long, string>(NotYetRpc, RPC_NotYet);
+            ZRoutedRpc.instance.Register<ZPackage>(LandRpc, (s, pkg) => { if (ShipVoyage.FromServer(s)) RPC_Land(pkg); });
+            ZRoutedRpc.instance.Register<ZPackage>(StampRpc, (s, pkg) => { if (ShipVoyage.FromServer(s)) RPC_Stamp(pkg); });
+            ZRoutedRpc.instance.Register<long, long>(RecallRpc, RPC_Recall);
+            ShipVoyage.Register();
         }
 
         internal static void ResetWorld()
@@ -408,11 +453,15 @@ namespace Villagers
             s_campScan.Reset();
             s_campList.Clear();
             s_campListed = false;
+            s_crypts.Clear();
+            s_scales.Clear();
             s_notYet.Clear();
             s_notYetSent = null;
             s_notYetAt = 0f;
             s_sendAt = 0f;
             s_launches.Clear();
+            s_landing.Clear();
+            s_troubleTold.Clear();
             s_sailed.Clear();
             s_needAt.Clear();
             foreach (ZdoScan s in s_vehScans) s.Reset();
@@ -479,6 +528,7 @@ namespace Villagers
 
         private static readonly int[] s_ships = { "Karve".GetStableHashCode(), "VikingShip".GetStableHashCode(), "VikingShip_Ashlands".GetStableHashCode() };
         private static readonly int s_cart = "Cart".GetStableHashCode();
+        internal static int CartPrefab => s_cart;
         private static System.Reflection.FieldInfo s_carts;
 
         /// <summary>How a miner gets to the camp: the vehicle, where to board it, and what walking there times out on.</summary>
@@ -495,9 +545,9 @@ namespace Villagers
         /// <summary>Will this vehicle do for a trip to this biome? Only a drakkar goes to the Ashlands.</summary>
         public static bool Fits(Ride r, int biome) => r != null && (CampRules.Of(biome)?.Drakkar != true || r.Drakkar);
 
-        private static bool Free(ZNetView nv) => nv != null && nv.IsValid() && !nv.GetZDO().GetBool(K_VehAway, false);
+        private static bool Free(ZNetView nv) => nv != null && nv.IsValid() && !nv.GetZDO().GetBool(K_VehAway, false) && !ShipVoyage.Under(nv.GetZDO());
 
-        private static IEnumerable<Vagon> Carts()
+        internal static IEnumerable<Vagon> Carts()
         {
             if (s_carts == null) s_carts = HarmonyLib.AccessTools.Field(typeof(Vagon), "m_instances");
             return (s_carts?.GetValue(null) as List<Vagon>) ?? Enumerable.Empty<Vagon>();
@@ -509,19 +559,24 @@ namespace Villagers
         /// </summary>
         public static Ride FindRide(Villager v, Camp camp, bool alone, bool drakkar = false)
         {
-            bool ships = Tiers.Of(v) >= Tiers.Homestead; // ships from the Dock open at Village; carts at Hamlet
-            if (ships)
+            TripOrder o = TripOrders.Of(v);
+            if (o == null) return null;
+            List<SeaPoint> way = o.Way.Length > 0 ? ShipCourse.Unpack(o.Way) : null;
+            bool picked = !o.With.IsNone() && ZDOMan.instance.GetZDO(o.With) != null; // ids change with a restart: then any at the start of the way
+            if (o.Sea)
             foreach (RoleSign sign in DockSigns.In(v.Center, v.Radius).OrderBy(x => Vector3.Distance(x.transform.position, v.transform.position)))
                 foreach (IMonoUpdater u in Ship.Instances)
                 {
                     if (!(u is Ship ship) || !ship || !ship.CanBeRemoved()) continue; // nobody aboard
                     ZNetView nv = ship.GetComponent<ZNetView>();
                     if (!Free(nv) || Array.IndexOf(s_ships, nv.GetZDO().GetPrefab()) < 0) continue;
+                    if (picked && nv.GetZDO().m_uid != o.With) continue;
+                    if (way != null && way[0].To(new SeaPoint(ship.transform.position.x, ship.transform.position.z)) > 45f) continue; // the way was planned for another
                     if (drakkar && nv.GetZDO().GetPrefab() != s_ships[2]) continue;
                     List<Villager> others = Crew(nv.GetZDO().m_uid);
                     others.Remove(v);
                     if (others.Count >= Seats(nv)) continue; // a full crew
-                    if (others.Count > 0 && (alone || others.Any(o => !WantsCamp(o, camp.Pos)))) continue;
+                    if (others.Count > 0 && (alone || others.Any(w => !WantsCamp(w, camp.Pos) || TripOrders.IdOf(w) != o.Id))) continue;
                     if (Vector3.Distance(ship.transform.position, sign.transform.position) > sign.Reach + 15f) continue;
                     FishSpots.Spot edge = DockSigns.Spots(sign).OrderBy(e => Vector3.Distance(e.Stand, ship.transform.position)).FirstOrDefault();
                     return new Ride
@@ -531,7 +586,7 @@ namespace Villagers
                         Key = edge != null && edge.Key ? (UnityEngine.Object)edge.Key : sign,
                     };
                 }
-            if (drakkar) return null;
+            if (drakkar || o.Sea) return null;
             foreach (Vagon cart in Carts())
             {
                 if (!cart || cart.InUse()) continue;
@@ -542,6 +597,30 @@ namespace Villagers
             return null;
         }
 
+        /// <summary>What a trip from this settlement can go with now: the ships at its Docks, then the carts in it.</summary>
+        public static List<Ride> RidesHere(Vector3 center, float radius)
+        {
+            var l = new List<Ride>();
+            foreach (RoleSign sign in DockSigns.In(center, radius))
+                foreach (IMonoUpdater u in Ship.Instances)
+                {
+                    if (!(u is Ship ship) || !ship || !ship.CanBeRemoved()) continue;
+                    ZNetView nv = ship.GetComponent<ZNetView>();
+                    if (!Free(nv) || !IsShip(nv.GetZDO().GetPrefab()) || Crew(nv.GetZDO().m_uid).Count > 0 || l.Exists(r => r.Vehicle == nv)) continue;
+                    if (Vector3.Distance(ship.transform.position, sign.transform.position) <= sign.Reach + 15f) l.Add(new Ride { Vehicle = nv, Sea = true, Board = sign.transform.position, Key = sign });
+                }
+            foreach (Vagon cart in Carts())
+            {
+                if (!cart || cart.InUse()) continue;
+                ZNetView nv = cart.GetComponent<ZNetView>();
+                if (Free(nv) && nv.GetZDO().GetPrefab() == s_cart && Vector3.Distance(cart.transform.position, center) <= radius) { l.Add(new Ride { Vehicle = nv, Board = cart.transform.position, Key = cart }); break; } // one is as good as another
+            }
+            return l;
+        }
+
+        /// <summary>What a trip waits for when what it was to go with isn't there.</summary>
+        public static string NoRide(Villager v) => TripOrders.Of(v)?.Sea == true ? "the ship isn't at the Dock, or it's in use" : "there's no free cart in the settlement";
+
         /// <summary>Still there, free and near where the miner boards it.</summary>
         public static bool StillOk(Ride r) =>
             r != null && Free(r.Vehicle) && Vector3.Distance(r.Vehicle.transform.position, r.Board) < (r.Sea ? 40f : 4f) && !InUse(r);
@@ -550,6 +629,13 @@ namespace Villagers
         private static bool InUse(Ride r) =>
             (r.Sea && r.Vehicle.GetComponent<Ship>() is Ship s && !s.CanBeRemoved())
             || (!r.Sea && r.Vehicle.GetComponent<Vagon>() is Vagon c && c.InUse());
+
+        /// <summary>This trip is seen from the start, on the water or the road: no need to act out setting off (Launch).</summary>
+        public static bool SeenAllTheWay(Villager v, Ride r)
+        {
+            TripOrder o = TripOrders.Of(v);
+            return o != null && r != null && r.Vehicle != null && (r.Sea ? ShipVoyage.On && o.Way.Length > 0 : CartRoad.Fits(o, r.Vehicle.transform.position));
+        }
 
         // ---------- setting off ----------
         // Before vanishing to the camp, they're seen to go: a boat sails out about 30 m from the dock with the miner aboard
@@ -582,7 +668,7 @@ namespace Villagers
         }
 
         /// <summary>On a trip that isn't over: in a ship's crew, riding out, or back with a load to carry in.</summary>
-        public static bool MidTrip(Villager v) => State(v) == Back || InCrew(v) || RidingOut(v);
+        public static bool MidTrip(Villager v) => State(v) == Back || TripOrders.Has(v) || InCrew(v) || RidingOut(v);
 
         /// <summary>This miner is riding out on deck in someone else's launch.</summary>
         public static bool RidingOut(Villager v)
@@ -591,6 +677,8 @@ namespace Villagers
             return false;
         }
 
+        internal static bool IsShip(int prefab) => Array.IndexOf(s_ships, prefab) >= 0;
+
         private static readonly List<Launch> s_launches = new List<Launch>();
         private const float LaunchDistance = 30f;
 
@@ -598,8 +686,7 @@ namespace Villagers
         {
             ZNetView nv = ride.Vehicle;
             nv.ClaimOwnership();
-            Rigidbody rb = nv.GetComponent<Rigidbody>();
-            if (rb != null) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; }
+            Letting(nv, true);
             Transform t = nv.transform;
             var l = new Launch { V = v, Ride = ride, Start = t.position, StartRot = t.rotation, Began = Time.time, SeenAt = Time.time };
             Vector3 dir;
@@ -617,7 +704,7 @@ namespace Villagers
             }
             else
             {
-                dir = campPos - t.position;
+                dir = CartRoad.Ahead(TripOrders.Of(v), LaunchDistance + 5f, campPos) - t.position;
                 dir.y = 0f;
                 l.WalkTo = v.transform.position + dir.normalized * LaunchDistance;
             }
@@ -664,8 +751,7 @@ namespace Villagers
             nv.transform.rotation = l.StartRot;
             nv.GetZDO().SetPosition(l.Start);
             nv.GetZDO().SetRotation(l.StartRot);
-            Rigidbody rb = nv.GetComponent<Rigidbody>();
-            if (rb != null) { rb.isKinematic = false; rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+            Letting(nv, false);
             var aboard = new List<Villager>(l.Crew);
             if (l.V != null) aboard.Add(l.V);
             foreach (Villager c in aboard)
@@ -674,6 +760,13 @@ namespace Villagers
                 LeaveCrew(c);
                 if (l.Ride.Sea) c.TeleportTo(l.Ride.Board + Vector3.up * 0.3f);
             }
+        }
+
+        /// <summary>Held still, or given back to the game's physics: a cart with its wheels.</summary>
+        private static void Letting(ZNetView nv, bool hold)
+        {
+            if (nv.GetComponent<Vagon>() is Vagon cart && cart) CartRoad.Hold(cart, hold);
+            else if (nv.GetComponent<Rigidbody>() is Rigidbody rb && rb) ShipVoyage.Free(rb, hold);
         }
 
         /// <summary>A vehicle that's setting off, on this game: moved by the launch, not by the waves.</summary>
@@ -706,13 +799,13 @@ namespace Villagers
             Transform t = nv.transform;
             l.Speed = Mathf.MoveTowards(l.Speed, 5f, 1.5f * dt);
             Vector3 next = t.position + l.Dir * l.Speed * dt;
+            Ship boat = nv.GetComponent<Ship>();
             float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : t.position.y;
             bool shallow = ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(next + l.Dir * 6f, out float g) && g > water - 1.2f;
             if (!shallow)
             {
-                t.position = next;
-                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(l.Dir, Vector3.up), 25f * dt);
-                nv.GetZDO().SetPosition(next);
+                ShipFloat.Move(boat, next.x, next.z, Mathf.MoveTowardsAngle(t.eulerAngles.y, ShipCourse.Heading(l.Dir), 25f * dt), dt);
+                nv.GetZDO().SetPosition(t.position);
                 nv.GetZDO().SetRotation(t.rotation);
             }
             // The miner rides on the deck, and the rest of the crew beside them, a step apart along the boat.
@@ -741,17 +834,15 @@ namespace Villagers
         {
             Transform t = nv.transform;
             Vector3 me = l.V.transform.position;
-            Vector3 behind = me - l.Dir * 2.4f;
-            if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(behind, out float h, 1000)) behind.y = h + 0.1f;
-            t.position = Vector3.Lerp(t.position, behind, 8f * Time.deltaTime);
-            t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(l.Dir, Vector3.up), 90f * Time.deltaTime);
+            Vagon cart = nv.GetComponent<Vagon>();
+            CartHitch.Touch(cart, l.V);
+            CartHitch.Step(cart, me + cart.m_attachOffset, Time.deltaTime);
             nv.GetZDO().SetPosition(t.position);
             nv.GetZDO().SetRotation(t.rotation);
             Vector3 moved = me - l.Start; moved.y = 0f;
             return moved.magnitude >= LaunchDistance - 3f || Time.time - l.Began > 30f;
         }
 
-        /// <summary>Sends the villager, their pack and the vehicle to the camp. Runs on the game that runs the villager.</summary>
         /// <summary>A hunter whose armor is under what the camp's hardest ground they'll hunt asks for (8 a biome tier).</summary>
         private static bool Underarmed(Villager v, Camp camp, int tier, int mark)
         {
@@ -761,65 +852,135 @@ namespace Villagers
             return v.m_humanoid.GetBodyArmor() < hardest * 8f;
         }
 
+        /// <summary>
+        /// The villager, their crew, their guards and the vehicle leave for the camp, with food for everyone out of the chests.
+        /// Runs on the game that runs the villager.
+        /// </summary>
         /// <param name="mark">What the trip has guards for (TrekNow).</param>
         public static bool Depart(Villager v, Camp camp, int tier, Ride ride, List<Villager> escorts, int mark, bool crypt, bool launched = false)
         {
             if (!v.IsRunHere || !(launched ? ride != null && ride.Vehicle != null && ride.Vehicle.IsValid() && !InUse(ride) : StillOk(ride))) return false;
             // the pack goes along: not while someone has it open, or another game runs it
             if (!v.PackReady) return false;
+            TripOrder o = TripOrders.Of(v);
+            if (o == null) return false;
             ZDO z = v.Zdo;
+            ZNetView nv = ride.Vehicle;
+            var crew = new List<Villager> { v };
+            if (ride.Sea && !crypt) crew.AddRange(Crew(nv.GetZDO().m_uid).Where(c => c != v && c.Zdo.GetLong(K_AboardAt, 0L) > 0L && WantsCamp(c, camp.Pos)));
+            escorts = escorts ?? new List<Villager>();
+            float oneWay = OneWay(v, o), total = TripPlanRules.Total(o.Days, oneWay, TripOrders.DaySeconds), mead = 1f;
+            if (VillagerConfig.CampSupplies.Value && !TripSupplies.Pack(Settlement.For(v.Center, v.Radius), crew.Count + escorts.Count, total, out mead)) return false;
+
+            TripStamp stamp = Stamp(o, camp, mark, crew, escorts, oneWay, total, mead);
+            Container hold = nv.GetComponentInChildren<Container>(true);
+            stamp.Slots = TripPlanRules.Share(hold != null ? hold.m_width * hold.m_height : 4, crew.Count);
             int kind = KindOfJob(v.MainJob);
+            if (kind == KindOre && !crypt && VillagerConfig.CampSupplies.Value)
+            {
+                int wood = SeamRules.Props(camp.On(kind, tier, mark) - camp.Shaft, crew.Sum(w => Load(camp, w, ride.Sea, kind)), o.Days, camp.Shaft > 0f);
+                stamp.Props = TripSupplies.Props(Settlement.For(v.Center, v.Radius), wood);
+            }
             z.Set(K_Kind, kind);
             z.Set(K_Weak, kind == KindGame && Underarmed(v, camp, tier, mark));
-            float minutes = Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value);
-            if (ride.Sea && !crypt) minutes *= LevelPerks.SeaTrip(v); // a level 10 miner's ship crew is 15 % quicker
-            long backAt = Orders.Now + (long)(minutes * TimeSpan.TicksPerMinute);
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
             z.Set(K_Haul, "");
             z.Set(K_CryptTrip, crypt);
             z.Set(K_Trek, mark);
-            z.Set(K_Bait, kind == KindFish ? TakeBait(v, camp, mark) : "");
+            z.Set(K_Bait, kind == KindFish ? TakeBait(v, camp, mark, o.Days) : "");
             z.Set(K_TripNotYet, string.Join(",", camp.NotYet));
             z.Set(K_TripFull, FullAtHome(v));
             NoteWaiting(v, null, "");
             z.Set(K_DockAt, ride.Board);
             z.Set(K_BySea, ride.Sea); // ShipOre or CartOre
-            LeaveCrew(v);
 
-            // The vehicle goes too: noted where it stood, then out to the camp.
-            ZNetView nv = ride.Vehicle;
+            // The vehicle: noted where it stood before it was seen to go.
+            Launch seen = s_launches.FirstOrDefault(l => l.Ride == ride);
             nv.ClaimOwnership();
             ZDO vz = nv.GetZDO();
-            List<Villager> crew = ride.Sea && !crypt ? Crew(vz.m_uid).Where(c => c != v && c.Zdo.GetLong(K_AboardAt, 0L) > 0L && WantsCamp(c, camp.Pos)).ToList() : null;
-            vz.Set(K_VehHome, nv.transform.position);
-            vz.Set(K_VehRot, nv.transform.rotation.eulerAngles);
+            Vector3 board = ride.Board;
+            vz.Set(K_VehHome, seen != null ? seen.Start : nv.transform.position);
+            vz.Set(K_VehRot, (seen != null ? seen.StartRot : nv.transform.rotation).eulerAngles);
             vz.Set(K_VehAway, true);
             vz.Set(K_CrewCamp, ride.Sea && !crypt ? camp.Pos : Vector3.zero); // the rest of the crew follow
-            vz.Set(K_CrewBack, ride.Sea && !crypt ? backAt : 0L);
+            vz.Set(K_CrewBack, ride.Sea && !crypt ? stamp.BackAt : 0L);
             vz.Set(K_Trek, mark);
-            vz.Set(K_VehBack, backAt); // every trip, carts and crypt runs too
-            Vector3 park = ParkAt(camp.Pos, vz.GetPrefab());
-            Rigidbody rb = nv.GetComponent<Rigidbody>();
-            if (rb != null) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; }
-            nv.transform.position = park;
-            vz.SetPosition(park);
+            vz.Set(K_VehBack, stamp.BackAt); // every trip, carts and crypt runs too
+            stamp.Write(vz);
             ZdoLinks.Set(z, K_VehicleLink, vz.m_uid);
-            if (crew != null)
-                foreach (Villager c in crew)
-                {
-                    var pkg = new ZPackage();
-                    pkg.Write(vz.m_uid.UserID); pkg.Write((long)vz.m_uid.ID); pkg.Write(vz.GetPrefab()); pkg.Write(park);
-                    pkg.Write(camp.Pos); pkg.Write(backAt); pkg.Write(mark);
-                    c.m_nview.InvokeRPC(SailsRpc, pkg);
-                }
-            vz.SetOwner(0L);
+            bool walks = CartRoad.Fits(o, vz.GetVec3(K_VehHome, nv.transform.position));
+            bool sails = walks || (ShipVoyage.On && ride.Sea && o.Way.Length > 0);
+            Vector3 deck = nv.transform.position + Vector3.up;
+            if (!ride.Sea && CartRoad.UnloadAt(v.Center, v.Radius, nv, out Vector3 store, out Vector3 turned)) // it comes back to the Storehouse
+            {
+                vz.Set(K_VehHome, store);
+                vz.Set(K_VehRot, turned);
+                board = store;
+                z.Set(K_DockAt, board);
+            }
+            if (sails) ShipVoyage.Begin(vz, ShipVoyage.Out, o.Way, v.OwnerId, stamp.From);
+            else
+            {
+                ShipVoyage.NoWay(vz);
+                Vector3 park = ParkAt(camp.Pos, vz.GetPrefab());
+                Letting(nv, true);
+                nv.transform.position = park;
+                vz.SetPosition(park);
+                ZdoLinks.Set(z, K_VehicleLink, vz.m_uid);
+                vz.SetOwner(0L);
+            }
+            foreach (Villager c in crew)
+            {
+                if (c == v) continue;
+                var tell = new ZPackage();
+                tell.Write(vz.m_uid.UserID); tell.Write((long)vz.m_uid.ID); tell.Write(vz.GetPrefab()); tell.Write(vz.GetPosition());
+                tell.Write(camp.Pos); tell.Write(stamp.BackAt); tell.Write(mark); tell.Write(stamp.Pack()); tell.Write(sails);
+                c.m_nview.InvokeRPC(SailsRpc, tell);
+            }
 
-            Speech.Say(v, crypt ? $"Down into the crypt for iron. Guards, to the {ride.Name}!"
-                : (CampRules.BiomeOf(mark) > 0 ? $"Off to the {CampRules.Of(CampRules.BiomeOf(mark))?.Place} camp. Guards, to the {ride.Name}! " : $"Off to the camp by {ride.Name}. ") + $"Back with {(kind == KindOre ? "ore" : kind == KindWood ? "timber" : kind == KindGather ? "a full basket" : kind == KindFish ? "a good catch" : "meat and hides")}!");
-            if (escorts != null) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt, ride.Board); // hunters' guards too
-            SendAway(v, camp.Pos, backAt);
+            string guards = escorts.Count == 0 ? "" : escorts.Count == 1 ? "Guard, " : "Guards, ";
+            Speech.Say(v, crypt ? $"Down into the crypt for iron. {guards}{(guards.Length > 0 ? "to" : "To")} the {ride.Name}!"
+                : $"Off to the {(CampRules.BiomeOf(mark) > 0 ? CampRules.Of(CampRules.BiomeOf(mark))?.Place + " " : "")}camp by {ride.Name}. Back with {(kind == KindOre ? "ore" : kind == KindWood ? "timber" : kind == KindGather ? "a full basket" : kind == KindFish ? "a good catch" : "meat and hides")}!");
+            var gone = new List<Villager>(crew);
+            gone.AddRange(escorts);
+            TripOrders.LeftBehind(o.Id, gone);
+            foreach (Villager g in escorts)
+            {
+                var pkg = new ZPackage();
+                pkg.Write(camp.Pos);
+                pkg.Write(board);
+                pkg.Write(sails ? deck : Vector3.zero);
+                pkg.Write(stamp.Pack());
+                pkg.Write(sails);
+                g.m_nview.InvokeRPC(EscortRpc, pkg);
+            }
+            TripOrders.Clear(v);
+            LeaveCrew(v);
+            SendAway(v, camp.Pos, stamp, sails ? v.transform.position : Vector3.zero);
             return true;
+        }
+
+        /// <summary>The trip's times, and what's going to go wrong on it.</summary>
+        private static TripStamp Stamp(TripOrder o, Camp camp, int mark, List<Villager> crew, List<Villager> guards, float oneWay, float total, float mead)
+        {
+            long way = TripOrders.Ticks(oneWay);
+            var s = new TripStamp { Id = o.Id, From = Orders.Now + way, Days = o.Days, OneWay = oneWay, Mead = mead, Crew = crew.Count, Guards = guards.Count };
+            s.To = s.From + TripOrders.Ticks(o.Days * TripOrders.DaySeconds);
+            if (VillagerConfig.CampTrouble.Value)
+            {
+                bool harsh = CampSources.BiomeTier(camp.Pos) >= 2 || CampRules.BiomeOf(mark) >= 2;
+                float chance = TripPlanRules.Chance(total, harsh, guards.Count, VillagerConfig.CampGrowth.Value ? camp.Growth.Calm : 1f);
+                s.Trouble = TripPlanRules.Roll(chance, UnityEngine.Random.value, UnityEngine.Random.value);
+                if (s.Trouble == Trouble.Late) s.To += TripOrders.Ticks(TripPlanRules.LateDays * TripOrders.DaySeconds);
+                if (s.Trouble == Trouble.Wounded)
+                {
+                    List<Villager> all = crew.Concat(guards).ToList();
+                    s.Hurt = TombReclaim.EnsureUid(all[UnityEngine.Random.Range(0, all.Count)].Zdo);
+                }
+            }
+            s.BackAt = s.To + way;
+            return s;
         }
 
         // ---------- ship crews ----------
@@ -911,26 +1072,17 @@ namespace Villagers
         }
 
         /// <summary>
-        /// How many the ship waits for: a full crew, or every miner of this owner at this settlement who could go to this
-        /// camp now if that's fewer (at home, at work as a miner, and not short of a pickaxe lately).
+        /// How many the ship waits for: every worker told to go on this trip who can (at home, up, and not short of a
+        /// pickaxe lately).
         /// </summary>
         public static int CrewWanted(Villager v, ZNetView ship, Camp camp)
         {
+            long id = TripOrders.IdOf(v), noPickSince = Orders.Now - 2L * TimeSpan.TicksPerMinute;
             int could = 0;
-            long noPickSince = Orders.Now - 2L * TimeSpan.TicksPerMinute;
-            foreach (Villager w in Villager.Instances)
+            foreach (Villager w in TripOrders.Party(id))
             {
-                if (!w || !w.IsValid || w.OwnerId != v.OwnerId || w.CurrentMode != Villager.Mode.Work || State(w) != Home) continue;
-                if (!w.HasHome || Vector3.Distance(w.HomePos, v.HomePos) > 3f) continue;
-                ZDOID other = CrewShip(w);
-                if (other == ship.GetZDO().m_uid) { if (GoesOut(w) && WantsCamp(w, camp.Pos)) could++; continue; } // already crewing it, whichever of the jobs that go out
-                if (w.ActiveJob != Villager.JobType.Miner) continue;
-                if (w.Zdo.GetLong(K_NoPick, 0L) > noPickSince) continue;
-                // the nearest with ore for them: this one, unless one that takes no guards is nearer
-                if (s_camps.Any(c => c.Open && c.Creator == w.OwnerId && c.Free(KindOre, 7) > 0
-                    && (c.Pos - camp.Pos).sqrMagnitude > 4f && Vector3.Distance(c.Pos, w.Center) < Vector3.Distance(camp.Pos, w.Center))) continue;
-                if (camp.Amount(KindOre, 7) <= 0) continue;
-                if (!other.IsNone() && other != ship.GetZDO().m_uid) continue; // crewing another ship
+                if (TripOrders.Of(w)?.Guard != false || w.CurrentMode != Villager.Mode.Work || State(w) != Home || w.IsDown) continue;
+                if (w != v && CrewShip(w).IsNone() && w.Zdo.GetLong(K_NoPick, 0L) > noPickSince) continue; // no pickaxe for it
                 could++;
             }
             return Mathf.Clamp(could, 1, Seats(ship));
@@ -969,14 +1121,16 @@ namespace Villagers
             if (told == null && (ship == null || !ship.GetBool(K_VehAway, false))) return false;
             Vector3 camp = told != null ? told.Camp : ship.GetVec3(K_CrewCamp, Vector3.zero);
             long backAt = told != null ? told.BackAt : ship.GetLong(K_CrewBack, 0L);
+            TripStamp stamp = told != null ? told.Stamp : TripStamp.Read(ship);
             Camp c = CampAt(camp);
             int kind = KindOfJob(v.MainJob);
             bool aboard = told != null || v.Zdo.GetLong(K_AboardAt, 0L) > 0L; // else it sailed without them
             int mark = told != null ? told.Mark : ship.GetInt(K_Trek, 0); // what it has guards for
-            if (!aboard || camp == Vector3.zero || backAt <= Orders.Now || c == null || !c.Open || c.Creator != v.OwnerId || !KindOn(kind)
+            if (!aboard || stamp == null || camp == Vector3.zero || backAt <= Orders.Now || c == null || !c.Open || c.Creator != v.OwnerId || !KindOn(kind)
                 || c.On(kind, tier, mark) <= 0)
             {
                 // nothing for them there: they stay home (and off the deck, if they had sailed out on it)
+                TripOrders.Clear(v);
                 LeaveCrew(v);
                 Vector3 dock = v.Zdo.GetVec3(K_DockAt, Vector3.zero);
                 if (aboard && dock != Vector3.zero && Vector3.Distance(dock, v.transform.position) is float d && d > 12f && d < 60f) v.TeleportTo(dock + Vector3.up * 0.3f);
@@ -988,7 +1142,7 @@ namespace Villagers
             z.Set(K_Haul, "");
             z.Set(K_CryptTrip, false);
             z.Set(K_Trek, mark);
-            z.Set(K_Bait, kind == KindFish ? TakeBait(v, c, mark) : "");
+            z.Set(K_Bait, kind == KindFish ? TakeBait(v, c, mark, stamp != null ? Mathf.Max(1, Mathf.RoundToInt(stamp.Days)) : 1) : "");
             z.Set(K_TripNotYet, string.Join(",", c.NotYet));
             z.Set(K_TripFull, FullAtHome(v));
             NoteWaiting(v, null, "");
@@ -997,8 +1151,11 @@ namespace Villagers
             z.Set(K_Weak, false);
             if (told != null) ZdoLinks.Set(z, K_VehicleLink, id, told.Prefab, told.Park);
             else ZdoLinks.Set(z, K_VehicleLink, id);
+            TripOrders.Clear(v);
             LeaveCrew(v);
-            SendAway(v, camp, backAt);
+            // their own game may not know yet that she's under sail: aboard where the captain's game says she lay
+            Vector3 deck = told != null ? (told.Sails ? told.Park + Vector3.up : Vector3.zero) : ShipVoyage.Under(ship) ? ship.GetPosition() + Vector3.up : Vector3.zero;
+            SendAway(v, camp, stamp, deck != Vector3.zero && Geo.FlatDist(v.transform.position, deck) < DockWork.Near ? v.transform.position : deck);
             return true;
         }
 
@@ -1008,7 +1165,7 @@ namespace Villagers
         internal class BaitNeed { public string Fish, Bait, Shared; public int N; }
 
         /// <summary>The bait for everything a trip to this camp may fish for.</summary>
-        internal static List<BaitNeed> BaitPlan(Camp c, int mark)
+        internal static List<BaitNeed> BaitPlan(Camp c, int mark, int days)
         {
             var list = new List<BaitNeed>();
             foreach (FishHere f in c.Fish)
@@ -1016,7 +1173,7 @@ namespace Villagers
                 if (f.N <= 0 || !CampRules.Covers(mark, false, f.Needs)) continue;
                 FishSpots.Catch k = FishSpots.Table.Values.FirstOrDefault(x => x.Fish == f.Fish && x.BaitShared.Length > 0);
                 if (k == null) continue;
-                int n = CampRules.BaitFor(f.N, VillagerConfig.FishChance.Value);
+                int n = CampRules.BaitFor(f.N * days, VillagerConfig.FishChance.Value);
                 BaitNeed had = list.FirstOrDefault(x => x.Fish == f.Fish);
                 if (had != null) had.N += n;
                 else list.Add(new BaitNeed { Fish = k.Fish, Bait = k.Bait, Shared = k.BaitShared, N = n });
@@ -1025,11 +1182,11 @@ namespace Villagers
         }
 
         /// <summary>Out of their pack as they go. The server lands the fish with it at the end, and what's left comes home in the load.</summary>
-        private static string TakeBait(Villager v, Camp c, int mark)
+        private static string TakeBait(Villager v, Camp c, int mark, int days)
         {
             var took = new List<string>();
             if (v.PackReady)
-                foreach (BaitNeed b in BaitPlan(c, mark))
+                foreach (BaitNeed b in BaitPlan(c, mark, days))
                 {
                     int n = Mathf.Min(b.N, v.Pack.CountItems(b.Shared));
                     if (n <= 0) continue;
@@ -1051,28 +1208,50 @@ namespace Villagers
             return d;
         }
 
-        /// <summary>Moves a villager and their pack out to the camp, with nobody running them.</summary>
-        private static void SendAway(Villager v, Vector3 campPos, long backAt)
+        /// <summary>A villager and their pack leave: aboard the ship at 'deck', or (zero) straight to the camp, with nobody running them.</summary>
+        private static void SendAway(Villager v, Vector3 campPos, TripStamp stamp, Vector3 deck)
         {
             ZDO z = v.Zdo;
+            stamp.Write(z);
+            z.Set(ShipVoyage.K_Errand, false);
+            z.Set(DockWork.K_Deck, 0L);
             z.Set(K_State, Away);
             z.Set(K_Camp, campPos);
-            z.Set(K_BackAt, backAt);
+            z.Set(K_BackAt, stamp.BackAt);
             Vector2 r = UnityEngine.Random.insideUnitCircle * 3f;
-            Vector3 at = campPos + new Vector3(r.x, 0.2f, r.y);
-            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_PackLink));
-            if (pack != null)
-            {
-                pack.Set(K_PackAway, true);
-                pack.SetPosition(at + Vector3.up);
-                GameObject pgo = ZNetScene.instance.FindInstance(pack.m_uid);
-                if (pgo) pgo.transform.position = at + Vector3.up;
-                pack.SetOwner(0L);
-            }
+            PutAt(v, deck != Vector3.zero ? deck : campPos + new Vector3(r.x, 0.2f, r.y));
+        }
+
+        /// <summary>How far from the camp still counts as being there.</summary>
+        internal static float CampReach => ScanReach + 25f;
+
+        /// <summary>Puts a villager this game runs, and their pack, at a spot. Out of this game's reach nobody runs them there.</summary>
+        internal static void PutAt(Villager v, Vector3 at)
+        {
+            v.m_pose.Release(false);
             v.StopMoving();
-            z.SetPosition(at);
+            ZDO z = v.Zdo;
+            MovePack(z, at);
             v.transform.position = at;
-            z.SetOwner(0L); // nobody runs them out there unless a player goes to the camp
+            Rigidbody body = v.GetComponent<Rigidbody>();
+            if (body) { body.position = at; body.linearVelocity = Vector3.zero; }
+            z.SetPosition(at);
+            if (!ZNetScene.InActiveArea(at, ZNet.instance.GetReferencePosition())) z.SetOwner(0L);
+        }
+
+        /// <summary>Their pack goes where they go. away: out on a trip, or (false) home again.</summary>
+        internal static void MovePack(ZDO v, Vector3 at, bool away = true)
+        {
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_PackLink));
+            if (pack == null) return;
+            bool had = pack.IsOwner();
+            if (!had && pack.HasOwner() && !(Net.IsServer && !Net.RunsThere(pack))) return; // the game that has it brings it
+            if (!had) pack.SetOwner(Net.MyUid);
+            if (pack.GetBool(K_PackAway, false) != away) pack.Set(K_PackAway, away);
+            pack.SetPosition(at + Vector3.up);
+            GameObject go = Net.Find(pack.m_uid);
+            if (go) go.transform.position = at + Vector3.up;
+            if (!had || !ZNetScene.InActiveArea(at, ZNet.instance.GetReferencePosition())) pack.SetOwner(0L);
         }
 
         /// <summary>What's still in the vehicle, by item.</summary>
@@ -1122,11 +1301,13 @@ namespace Villagers
         /// <summary>From the villager's AI while away (only when a player's game has the camp loaded): they work the camp.</summary>
         public static void AwayTick(Villager v, float dt)
         {
+            if (ShipVoyage.Landing(v, dt)) return; // the ship is there: ashore
+            TripStamp trip = TripStamp.Read(v.Zdo);
             float left = MinutesLeft(v.Zdo);
-            if (left <= 0f)
+            if (left <= 0f || (trip != null && Orders.Now > trip.To))
             {
                 v.StopMoving();
-                v.SetStatus("packing up at the camp; sails home once you leave");
+                v.SetStatus(trip != null && ShipVoyage.ShipOf(v.Zdo) is ZDO s && ShipVoyage.HasWay(s) ? "going aboard" : "packing up at the camp; leaves once you do");
                 return;
             }
             if (v.m_campWork == null) v.m_campWork = new CampWork(v);
@@ -1176,6 +1357,10 @@ namespace Villagers
         {
             ClientTick();
             LaunchTick();
+            ShipVoyage.Tick();
+            CartRoad.Tick();
+            FishingGrounds.Tick();
+            TripOrders.Tick();
             if (!Net.IsServer || ZDOMan.instance == null || ZRoutedRpc.instance == null) return;
             if (!s_campListed)
             {
@@ -1190,6 +1375,8 @@ namespace Villagers
                 ReturnDue();
             }
             VehiclesDue();
+            ShipVoyage.ScanDocks();
+            ShipVoyage.ServerTick();
             if (Time.time >= s_sendAt)
             {
                 s_sendAt = Time.time + 10f;
@@ -1275,26 +1462,31 @@ namespace Villagers
                 var wood = new int[8];
                 var game = new int[8];
                 int gather = 0;
+                float shaft = 0f;
                 var fish = new Dictionary<int, Dictionary<string, int>>(); // by the guarded biome they're in (0: none)
                 double now = ZNet.instance.GetTimeSeconds();
                 var ores = new Dictionary<string, int>();
                 var held = new SortedDictionary<int, int[]>(); // by kind * 8 + the guarded biome
                 HashSet<string> skip = Skipped(c);
                 var amounts = new SortedDictionary<int, Dictionary<string, float>>(); // of each kind, how much of what
+                float iron = c.GetBool(K_Crypt, false) ? CryptLeft(p) : -1f;
+                if (iron >= 0f && CryptRules.Empty(iron)) DigForIron(c);
                 foreach (Vein vein in ParseVeins(c.GetString(K_Veins, "")))
                 {
-                    vein.Refill(now); // what has grown back counts
+                    if (vein.Seam) vein.Ore = new Dictionary<string, float>(vein.Full); // a day of it
+                    else vein.Refill(now); // what has grown back counts
                     if (Gone(vein)) continue;
                     int needs = NeedOf(vein);
                     foreach (KeyValuePair<string, float> kv in vein.Ore)
                     {
                         if (skip.Contains(kv.Key)) continue; // left where it is
-                        int n = Mathf.FloorToInt(kv.Value);
+                        float much = kv.Value * RateOf(kv.Key, vein.Kind);
+                        int n = Mathf.FloorToInt(much);
                         int t = Mathf.Clamp(vein.Tier, 0, 7);
                         if (vein.Kind == KindOre && notYet.Contains(kv.Key)) { if (n > 0) lacking.Add(kv.Key); continue; }
                         if (!amounts.TryGetValue(vein.Kind, out Dictionary<string, float> of)) amounts[vein.Kind] = of = new Dictionary<string, float>();
                         of.TryGetValue(kv.Key, out float sum);
-                        of[kv.Key] = sum + kv.Value;
+                        of[kv.Key] = sum + much;
                         if (vein.Kind == KindFish)
                         {
                             if (!fish.TryGetValue(needs, out Dictionary<string, int> here)) fish[needs] = here = new Dictionary<string, int>();
@@ -1312,13 +1504,15 @@ namespace Villagers
                         if (vein.Kind == KindGather) { gather += n; continue; }
                         if (vein.Kind == KindGame) { game[t] += n; continue; }
                         byTier[t] += n;
+                        if (vein.Seam) shaft += much;
                         ores.TryGetValue(kv.Key, out int had);
                         ores[kv.Key] = had + n;
                     }
                 }
-                bool crypt = c.GetBool(K_Crypt, false) && !skip.Contains("IronScrap");
+                bool crypt = iron >= 0f && !CryptRules.Empty(iron) && !skip.Contains("IronScrap");
                 if (crypt && notYet.Contains("IronScrap")) { crypt = false; lacking.Add("IronScrap"); }
                 int miners = 0;
+                var trips = new SortedDictionary<long, TripThere>();
                 float next = -1f;
                 string waiting = "";
                 long recent = Orders.Now - 10L * TimeSpan.TicksPerMinute;
@@ -1327,8 +1521,18 @@ namespace Villagers
                     if (v != null && v.IsValid() && v.GetInt(K_State, Home) == Home && v.GetString(K_WaitFor, "").Length > waiting.Length // the longest list says most
                         && v.GetLong(K_WaitAt, 0L) > recent && (v.GetVec3(K_WaitCamp, Vector3.zero) - p).sqrMagnitude < 4f)
                         waiting = v.GetString(K_WaitFor, "").Replace(';', ',').Replace('|', '/');
-                    if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetBool(K_Escort, false)
+                    if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetBool(ShipVoyage.K_Errand, false)
                         || (v.GetVec3(K_Camp, Vector3.zero) - p).sqrMagnitude > 4f) continue;
+                    bool guard = v.GetBool(K_Escort, false);
+                    if (TripStamp.Read(v) is TripStamp trip)
+                    {
+                        if (!trips.TryGetValue(trip.Id, out TripThere there))
+                            trips[trip.Id] = there = new TripThere { Id = trip.Id, Player = v.GetLong(Villager.K_Owner, 0L), Phase = Orders.Now < trip.From ? 0 : Orders.Now < trip.To ? 1 : 2, Minutes = MinutesLeft(v) };
+                        if (guard) there.Guards++; else there.Workers++;
+                        string name = Plain(v.GetString(Villager.K_Name, ""));
+                        there.Names = there.Names.Length == 0 ? name : guard ? there.Names + ", " + name : name + ", " + there.Names; // workers first
+                    }
+                    if (guard) continue;
                     miners++;
                     float left = MinutesLeft(v);
                     if (next < 0f || left < next) next = left;
@@ -1345,6 +1549,10 @@ namespace Villagers
                   .Append('|').Append(string.Join("/", fish.Select(kv => kv.Key + ":" + string.Join("+", kv.Value.Select(x => x.Key + "=" + x.Value)))))
                   .Append('|').Append(string.Join(",", lacking))
                   .Append('|').Append(string.Join("/", amounts.Select(kv => kv.Key + ":" + string.Join("+", TripIsFor(kv.Key, kv.Value)))))
+                  .Append('|').Append(c.GetString(K_Grown, ""))
+                  .Append('|').Append(string.Join("/", trips.Values.Select(t => string.Join(":", t.Id.ToString(CI), t.Player.ToString(CI), t.Phase.ToString(CI), t.Workers.ToString(CI), t.Guards.ToString(CI), t.Minutes.ToString("0.#", CI), t.Names))))
+                  .Append('|').Append(shaft.ToString("0.#", CI))
+                  .Append('|').Append(iron < 0f ? -1 : Mathf.FloorToInt(iron * RateOf("IronScrap", KindOre)))
                   .Append(';');
             }
             return sb.ToString();
@@ -1417,6 +1625,22 @@ namespace Villagers
                                 c.Gives[k] = kv[1].Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                         }
                     if (f.Length > 15) c.NotYet.AddRange(f[15].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
+                    if (f.Length > 18)
+                    {
+                        c.Growth = CampGrowth.Parse(f[17]);
+                        foreach (string part in f[18].Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string[] x = part.Split(':');
+                            if (x.Length == 7) c.Trips.Add(new TripThere { Id = long.Parse(x[0], CI), Player = long.Parse(x[1], CI), Phase = int.Parse(x[2], CI), Workers = int.Parse(x[3], CI), Guards = int.Parse(x[4], CI), Minutes = float.Parse(x[5], CI), Names = x[6] });
+                        }
+                    }
+                    if (f.Length > 19) c.Shaft = float.Parse(f[19], CI);
+                    if (f.Length > 20)
+                    {
+                        int iron = int.Parse(f[20], CI);
+                        c.CryptIron = Mathf.Max(0, iron);
+                        c.CryptDone = iron == 0;
+                    }
                     list.Add(c);
                 }
                 catch (FormatException) { }
@@ -1424,19 +1648,36 @@ namespace Villagers
             s_camps = list;
         }
 
-        /// <summary>Brings home every miner whose time is up and whom no player's game is running out at the camp.</summary>
+        /// <summary>Brings home everyone whose time is up: once their ship is in, or, by cart, once no player's game runs them at the camp.</summary>
         private static void ReturnDue()
         {
             List<ZDO> villagers = Ownership.AllVillagers;
-            if (villagers == null) return;
+            if (villagers == null || s_vehScans.Any(s => !s.Ready)) return; // after a restart: the ships first, one may still be under way
             long now = Orders.Now;
             foreach (ZDO v in villagers)
             {
-                if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetLong(K_BackAt, 0L) > now) continue;
-                if (Net.RunsThere(v) || InTrouble(v)) continue; // a player is at the camp with them: once they leave
+                if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away) continue;
+                bool errand = v.GetBool(ShipVoyage.K_Errand, false);
+                ZDO ship = ShipVoyage.ShipOf(v) ?? VehicleZdo(v);
+                if (ship != null && TripStamp.IdOf(ship) == TripStamp.IdOf(v) && (ShipVoyage.Under(ship) || (ship.GetBool(K_VehAway, false) && ShipVoyage.HasWay(ship)))) continue; // still out with her
+                if (errand && !ShipVoyage.ErrandBegun(v)) continue;
+                bool ashore = errand || ShipVoyage.InDock(v, ship); // back at the dock, seen or not, and a little early maybe
+                if (!ashore && v.GetLong(K_BackAt, 0L) > now) continue;
+                if ((Net.RunsThere(v) && !ashore) || InTrouble(v)) continue; // a player is at the camp with them: once they leave
                 try { Return(v); }
-                catch (Exception e) { VLog.Once("exp-return", "Villagers: an expedition couldn't come back: " + e.Message); }
+                catch (Exception e) { VLog.Once("exp-return", "Villagers: a trip couldn't come back: " + e); }
             }
+            if (s_landing.Count > 0)
+                foreach (ZDOID id in s_landing.Keys.Where(k => !(ZDOMan.instance.GetZDO(k) is ZDO v) || v.GetInt(K_State, Home) != Away).ToList()) s_landing.Remove(id);
+        }
+
+        private static ZDO VehicleZdo(ZDO v) { ZDOID id = ZdoLinks.Get(v, K_VehicleLink); return id.IsNone() ? null : ZDOMan.instance.GetZDO(id); }
+
+        /// <summary>On the server: every karve, longship and drakkar of the world, as last looked over.</summary>
+        internal static IEnumerable<ZDO> EveryShip()
+        {
+            foreach (ZdoScan s in s_vehScans)
+                foreach (ZDO z in s.Last) if (z != null && z.IsValid() && IsShip(z.GetPrefab())) yield return z;
         }
 
         /// <summary>Run by this game (single player, or the host's) and in a fight or knocked out: not in the middle of that.</summary>
@@ -1463,13 +1704,15 @@ namespace Villagers
             List<ZDO> villagers = Ownership.AllVillagers;
             if (villagers == null) return;
             HashSet<ZDOID> theirs = null;
+            var trips = new HashSet<long>();
             long now = Orders.Now;
             foreach (ZdoScan s in s_vehScans)
             {
                 if (!s.Ready) continue;
                 foreach (ZDO veh in s.Last)
                 {
-                    if (veh == null || !veh.IsValid() || !veh.GetBool(K_VehAway, false)) continue;
+                    ShipVoyage.Seen(veh);
+                    if (veh == null || !veh.IsValid() || !veh.GetBool(K_VehAway, false) || ShipVoyage.Under(veh) || ShipVoyage.HasWay(veh)) continue; // a ship with a way sails home by herself
                     // one parked before 1.1.0 has no time of its own (0): it's due once no worker away is linked to it
                     long back = Math.Max(veh.GetLong(K_VehBack, 0L), veh.GetLong(K_CrewBack, 0L));
                     if (back + TimeSpan.TicksPerMinute > now) continue; // its workers first
@@ -1477,9 +1720,9 @@ namespace Villagers
                     {
                         theirs = new HashSet<ZDOID>();
                         foreach (ZDO v in villagers)
-                            if (v != null && v.IsValid() && v.GetInt(K_State, Home) == Away) theirs.Add(ZdoLinks.Get(v, K_VehicleLink));
+                            if (v != null && v.IsValid() && v.GetInt(K_State, Home) == Away) { theirs.Add(ZdoLinks.Get(v, K_VehicleLink)); trips.Add(TripStamp.IdOf(v)); }
                     }
-                    if (theirs.Contains(veh.m_uid) || Net.RunsThere(veh) || Aboard(veh)) continue; // comes home with them, or once the player there leaves
+                    if (theirs.Contains(veh.m_uid) || (TripStamp.IdOf(veh) != 0L && trips.Contains(TripStamp.IdOf(veh))) || Net.RunsThere(veh) || Aboard(veh)) continue; // comes home with them, or once the player there leaves
                     BringHome(veh, veh.GetPosition());
                     Plugin.Log.LogInfo("Villagers: a vehicle left at a work camp came home without its workers");
                 }
@@ -1502,29 +1745,70 @@ namespace Villagers
             veh.SetOwner(0L);
         }
 
+        // someone who comes home in view is run by a player's game, and only that game can write on them: it's sent what they bring,
+        // worked out once, until it shows
+        private const string LandRpc = "VLG_TripHome";
+        private class Landing { public ZPackage Pkg; public float At; }
+        private static readonly Dictionary<ZDOID, Landing> s_landing = new Dictionary<ZDOID, Landing>();
+        private static readonly HashSet<long> s_troubleTold = new HashSet<long>();
+
+        /// <summary>What went wrong on this trip, told once.</summary>
+        private static void TellTrouble(ZDO v, TripStamp t)
+        {
+            if (t == null || t.Trouble == Trouble.None || !s_troubleTold.Add(t.Id)) return;
+            string who = "Someone";
+            if (t.Trouble == Trouble.Wounded && Ownership.AllVillagers != null)
+                foreach (ZDO o in Ownership.AllVillagers) if (o != null && o.IsValid() && o.GetLong(TombReclaim.K_Uid, 0L) == t.Hurt) who = o.GetString(Villager.K_Name, who);
+            string what = t.Trouble == Trouble.Late ? "The crew ran into bad weather at the work camp, and it cost them half a day"
+                : t.Trouble == Trouble.Lost ? "The crew lost a quarter of their load on the way" : $"{who} was hurt at the work camp and needs a day's rest";
+            Net.Tell(v.GetLong(Villager.K_Owner, 0L), what, false);
+            Saga.Note(v.GetVec3(Villager.K_Home, v.GetPosition()), what);
+        }
+
         private static void Return(ZDO v)
         {
+            if (s_landing.TryGetValue(v.m_uid, out Landing sent))
+            {
+                if (Time.time - sent.At < 5f) return;
+                sent.At = Time.time;
+                ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, LandRpc, sent.Pkg);
+                return;
+            }
+            TripStamp stamp = TripStamp.Read(v);
+            TellTrouble(v, stamp);
+            float days = stamp != null ? stamp.Days : 1f, mead = stamp != null ? stamp.Mead : 1f;
             Vector3 campPos = v.GetVec3(K_Camp, Vector3.zero);
             ZDO camp = s_campList.FirstOrDefault(c => IsCamp(c) && (c.GetPosition() - campPos).sqrMagnitude < 4f);
             var load = new Dictionary<string, int>();
             bool escort = v.GetBool(K_Escort, false), crypt = v.GetBool(K_CryptTrip, false);
             Dictionary<string, BaitNeed> bait = BaitOf(v);
+            bool wounded = stamp != null && stamp.Trouble == Trouble.Wounded && stamp.Hurt != 0L && stamp.Hurt == v.GetLong(TombReclaim.K_Uid, 0L), hurt = wounded;
             if (escort) { } // a guard brings nothing back
-            else if (crypt && camp != null) // a crypt run: scrap iron, and no deposit is touched
-                load["IronScrap"] = Mathf.Max(1, Mathf.RoundToInt(VillagerConfig.ExpeditionCryptIron.Value));
+            else if (crypt && camp != null) // a crypt run: scrap iron, as long as there's some down there
+            {
+                float rate = RateOf("IronScrap", KindOre);
+                int iron = CryptRules.Load(CryptADay(Grown(camp)), days, mead, Mathf.Max(0f, CryptLeft(campPos)) * rate, stamp != null ? TripPlanRules.Room(load, StackOf, "IronScrap", stamp.Slots) : int.MaxValue);
+                TookFromCrypts(campPos, iron / rate);
+                if (iron > 0) load["IronScrap"] = iron;
+                if (CryptsEmpty(campPos))
+                {
+                    DigForIron(camp);
+                    Net.Tell(camp.GetLong(ZDOVars.s_creator, 0L), VillagerConfig.CampShaft.Value > 0 ? "The crypt by your work camp is empty. Miners there dig a shaft for iron from now on" : "The crypt by your work camp is empty", false);
+                }
+            }
             else if (camp != null)
             {
                 int tier = v.GetInt(K_Tier, 0);
                 int level = Mathf.Max(1, v.GetInt(Leveling.K_Level, 1));
                 int kind = v.GetInt(K_Kind, KindOre);
-                // by ship or by cart, each +5% a level above 1 (the old ExpeditionOre was one number for both)
-                float baseOre = v.GetBool(K_BySea, false) ? VillagerConfig.ShipOre.Value : VillagerConfig.CartOre.Value;
-                float want = Mathf.Max(1f, baseOre) * (1f + 0.05f * (level - 1));
-                if (kind == KindWood) want *= 2f; // logs: light and plenty
+                float want = ADay(v.GetBool(K_BySea, false), level, kind);
                 bool weak = kind == KindGame && v.GetBool(K_Weak, false);
                 if (weak) want *= 0.5f; // hunting ground too hard for their gear: half, and home hurt
+                float aDay = want; // a day's load always goes in, however small the ship
+                want *= days * mead * Grown(camp).LoadFactor(kind);
                 double now = ZNet.instance.GetTimeSeconds();
                 List<Vein> veins = ParseVeins(camp.GetString(K_Veins, ""));
+                KeepSeams(veins, SeamStage(camp), CryptSeam(camp));
                 HashSet<string> skip = Skipped(camp);
                 if (kind == KindOre) // and what they set off without leave to bring, unless the builder has found it since
                 {
@@ -1535,6 +1819,9 @@ namespace Villagers
                 skip.UnionWith(NotYetAt(v, K_TripFull)); // no room for it at home
                 int mark = v.GetInt(K_Trek, 0); // what it had guards for (0: a trip from before 1.3.4, for anything)
                 // metal first, whichever deposit it's in, and then the stone that fills up the rest
+                if (stamp != null)
+                    foreach (Vein vein in veins)
+                        if (vein.Kind == kind && vein.Renews && vein.Tier <= tier && CampRules.Covers(mark, kind == KindOre, NeedOf(vein))) WhileThere(vein, stamp);
                 var worked = new HashSet<Vein>();
                 var took = new Dictionary<Vein, float>(); // ore: how much, for the rock itself (CampRocks)
                 for (int pass = 0; pass < 2 && want > 0f; pass++)
@@ -1542,7 +1829,7 @@ namespace Villagers
                     {
                         if (want <= 0f) break;
                         if (vein.Kind != kind || vein.Done) continue;
-                        vein.Refill(now);
+                        if (stamp == null) vein.Refill(now);
                         if (vein.Tier > tier) continue;
                         if (Gone(vein)) { vein.Done = true; continue; }
                         if (!CampRules.Covers(mark, kind == KindOre, NeedOf(vein))) continue;
@@ -1552,7 +1839,8 @@ namespace Villagers
                             if (want <= 0f) break;
                             if (CampRules.Filler(ore) != (pass == 1)) continue;
                             if (skip.Contains(ore)) continue; // the builder said not to bring it
-                            float take = Mathf.Min(want, vein.Ore[ore]);
+                            float take = Mathf.Min(want, vein.Ore[ore]), rate = RateOf(ore, kind); // taken as the camp lists it, brought home as the world gives it
+                            if (stamp != null) take = Mathf.Min(take, Mathf.Max(aDay * KindRate(kind) - load.Values.Sum(), TripPlanRules.Room(load, StackOf, ore, stamp.Slots)) / rate);
                             if (kind == KindFish) // no more than their bait lands
                             {
                                 bait.TryGetValue(ore, out BaitNeed b);
@@ -1564,7 +1852,7 @@ namespace Villagers
                             if (kind == KindOre) { took.TryGetValue(vein, out float t); took[vein] = t + take; }
                             want -= take;
                             load.TryGetValue(ore, out int had);
-                            load[ore] = had + Mathf.RoundToInt(take);
+                            load[ore] = had + Mathf.RoundToInt(take * rate);
                         }
                     }
                 foreach (Vein vein in worked)
@@ -1574,19 +1862,26 @@ namespace Villagers
                         if (took.TryGetValue(vein, out float t)) CampRocks.Took(FindDeposit(vein), t); // it shrinks by that much
                         continue;
                     }
-                    if (vein.Renews) { if (vein.ReadyAt <= 0.0) vein.ReadyAt = now + vein.Renew; } // grows back
-                    else { vein.Done = true; RemoveDeposit(vein); } // ore, and trees
+                    if (vein.Seam || (kind == KindWood && vein.ReadyAt > 0.0)) continue; // a sapling still growing
+                    if (kind == KindWood && CampSources.Replant(vein, vein.Renews ? FindTree(vein.Pos) : FindDeposit(vein), now)) continue; // a sapling where it stood
+                    if (vein.Renews && kind != KindWood) { if (vein.ReadyAt <= 0.0) vein.ReadyAt = (stamp != null ? vein.Last : now) + vein.Renew; } // grows back
+                    else { vein.Done = true; if (!vein.Renews) RemoveDeposit(vein); } // ore, and trees that can't be planted
                 }
                 if (weak)
                 {
-                    float max = v.GetFloat(ZDOVars.s_maxHealth, 0f);
-                    if (max > 0f) v.Set(ZDOVars.s_health, max * 0.4f);
-                    v.Set(K_Weak, false);
+                    hurt = true;
                     Saga.Note(v.GetVec3(Villager.K_Home, v.GetPosition()), $"{v.GetString(Villager.K_Name, "A hunter")} came back from the hunting ground hurt: the game there was too much for their gear");
                 }
                 if (!camp.IsOwner()) camp.SetOwner(Net.MyUid);
                 camp.Set(K_Veins, VeinsText(veins.Where(x => !x.Done)));
                 if (camp.GetOwner() == Net.MyUid) camp.SetOwner(0L);
+            }
+
+            if (!escort && camp != null)
+            {
+                Grow(camp, crypt ? KindOre : v.GetInt(K_Kind, KindOre), days);
+                if (stamp != null && stamp.Trouble == Trouble.Lost)
+                    foreach (string k in load.Keys.ToList()) load[k] = Mathf.CeilToInt(load[k] * (1f - TripPlanRules.LostShare));
             }
 
             // Back where they left (the dock's edge, or by the cart), else beside their stone.
@@ -1596,51 +1891,302 @@ namespace Villagers
             to += new Vector3(r.x, 0.3f, r.y);
 
             // The vehicle comes back to where it stood.
-            ZDO veh = escort ? null : ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_VehicleLink));
-            if (veh != null)
+            ZDO veh = v.GetBool(ShipVoyage.K_Errand, false) ? null : ShipVoyage.ShipOf(v) ?? VehicleZdo(v);
+            ZDOID keep = ZDOID.None;
+            if (veh != null && !escort)
             {
                 bool out_ = veh.GetBool(K_VehAway, false);
                 long trip = veh.GetLong(K_VehBack, 0L);
                 // the rest of its crew may have brought it home already, and it may be out again: only this trip's vehicle is moved
                 bool ours = out_ && (trip == 0L || trip == v.GetLong(K_BackAt, 0L));
                 if (ours) BringHome(veh, to);
-                if (!v.IsOwner()) v.SetOwner(Net.MyUid);
-                if (ours || !out_) ZdoLinks.Set(v, K_VehicleLink, veh.m_uid); // now where it stands at home
-                else ZdoLinks.Clear(v, K_VehicleLink); // gone again: the load is waiting at the dock
+                if (ours || !out_) keep = veh.m_uid; // now where it stands at home; else gone again, and the load is waiting at the dock
             }
 
-            v.SetOwner(Net.MyUid);
-            if (v.GetLong(KnockOut.K_DownAt, 0L) != 0L) // knocked out there when the player left: the others got them on their feet
-            {
-                v.Set(KnockOut.K_DownAt, 0L);
-                float max = v.GetFloat(ZDOVars.s_maxHealth, 0f);
-                if (max > 0f) v.Set(ZDOVars.s_health, Mathf.Max(1f, max * Mathf.Clamp01(VillagerConfig.ReviveHealth.Value)));
-            }
-            v.Set(K_Escort, false);
-            v.Set(K_CryptTrip, false);
-            v.Set(K_Trek, 0);
-            v.Set(K_BySea, false);
-            v.Set(K_State, escort ? Home : Back);
             string haul = string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value));
             foreach (BaitNeed b in bait.Values) // the bait they didn't use, carried in with the rest but nothing to boast of
             {
                 load.TryGetValue(b.Bait, out int had);
                 load[b.Bait] = had + b.N;
             }
-            v.Set(K_Bait, "");
-            string loadText = string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value));
-            v.Set(K_Load, loadText);
-            v.Set(K_Haul, haul);
-            v.SetPosition(to);
-            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_PackLink));
-            if (pack != null)
+            var pkg = new ZPackage();
+            pkg.Write(v.m_uid);
+            pkg.Write(TripStamp.IdOf(v));
+            pkg.Write(to);
+            pkg.Write(string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value)));
+            pkg.Write(haul);
+            pkg.Write(escort);
+            pkg.Write(hurt);
+            pkg.Write(wounded ? Orders.Now + TripOrders.Ticks(TripOrders.DaySeconds) : 0L);
+            pkg.Write(keep);
+            s_landing[v.m_uid] = new Landing { Pkg = pkg, At = Time.time };
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, LandRpc, pkg);
+        }
+
+        /// <summary>What one worker of this level brings home for a day's work, by ship or by cart: +5% a level above 1.</summary>
+        internal static float ADay(bool sea, int level, int kind) =>
+            Mathf.Max(1f, sea ? VillagerConfig.ShipOre.Value : VillagerConfig.CartOre.Value) * (1f + 0.05f * (Mathf.Max(1, level) - 1)) * (kind == KindWood ? 2f : 1f); // logs: light and plenty
+
+        /// <summary>A day's load for this worker at this camp, as far as it has grown, at the world's resource setting.</summary>
+        internal static float Load(Camp c, Villager v, bool sea, int kind) => ADay(sea, Leveling.Level(v), kind) * KindRate(kind) * (VillagerConfig.CampGrowth.Value ? c.Growth.LoadFactor(kind) : 1f);
+
+        /// <summary>How far along the camp's shaft is. Camps that don't grow have a work camp's from the start.</summary>
+        internal static int SeamStage(ZDO camp) => VillagerConfig.CampGrowth.Value ? Grown(camp).Stage : 1;
+
+        private static int StackOf(string prefab) => UiKit.ItemData(prefab)?.m_shared.m_maxStackSize ?? 1;
+
+        /// <summary>Home, on the game that runs them, or the server when nobody does.</summary>
+        private static void RPC_Land(ZPackage pkg)
+        {
+            if (ZDOMan.instance == null) return;
+            ZDOID id, veh;
+            long trip, rest;
+            Vector3 to;
+            string load, haul;
+            bool escort, hurt;
+            try { id = pkg.ReadZDOID(); trip = pkg.ReadLong(); to = pkg.ReadVector3(); load = pkg.ReadString(); haul = pkg.ReadString(); escort = pkg.ReadBool(); hurt = pkg.ReadBool(); rest = pkg.ReadLong(); veh = pkg.ReadZDOID(); }
+            catch { return; }
+            ZDO v = ZDOMan.instance.GetZDO(id);
+            if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || TripStamp.IdOf(v) != trip || !ShipVoyage.Mine(v, out bool lend)) return;
+            float max = v.GetFloat(ZDOVars.s_maxHealth, 0f);
+            if (v.GetLong(KnockOut.K_DownAt, 0L) != 0L) // knocked out there when the player left: the others got them on their feet
             {
-                pack.SetOwner(Net.MyUid);
-                pack.Set(K_PackAway, false);
-                pack.SetPosition(to + Vector3.up);
-                pack.SetOwner(0L);
+                v.Set(KnockOut.K_DownAt, 0L);
+                if (max > 0f) v.Set(ZDOVars.s_health, Mathf.Max(1f, max * Mathf.Clamp01(VillagerConfig.ReviveHealth.Value)));
             }
-            v.SetOwner(0L);
+            Villager here = Net.Find<Villager>(id);
+            if (hurt && max > 0f)
+            {
+                if (here != null && !lend) here.m_humanoid.SetHealth(max * 0.4f);
+                else v.Set(ZDOVars.s_health, max * 0.4f);
+            }
+            if (rest > 0L) v.Set(TripOrders.K_RestTill, rest);
+            if (!veh.IsNone()) ZdoLinks.Set(v, K_VehicleLink, veh);
+            else ZdoLinks.Clear(v, K_VehicleLink);
+            v.Set(K_Weak, false);
+            v.Set(K_Escort, false);
+            v.Set(ShipVoyage.K_Errand, false);
+            v.Set(K_CryptTrip, false);
+            v.Set(K_Trek, 0);
+            v.Set(K_BySea, false);
+            v.Set(K_Bait, "");
+            v.Set(K_Load, load);
+            v.Set(K_Haul, haul);
+            v.Set(K_State, escort ? Home : Back);
+            TripStamp.Clear(v);
+            if (here != null && !lend) PutAt(here, to = DockWork.Ashore(here, to));
+            else v.SetPosition(to);
+            MovePack(v, to, false);
+            if (lend) v.SetOwner(0L);
+        }
+
+        // ---------- the camp's own shaft ----------
+
+        internal static readonly int SeamPrefab = "vlg_seam".GetStableHashCode();
+
+        /// <summary>
+        /// The camp's shaft on its list, one line for each ore: every metal found here so far, or the building stone where
+        /// there's no metal. It stays when the rocks are gone. stage: how far the camp has grown. crypt: where a crypt that's
+        /// empty now stands, for a shaft with its iron (zero: none).
+        /// </summary>
+        internal static void KeepSeams(List<Vein> veins, int stage, Vector3 crypt)
+        {
+            List<Vein> seams = veins.Where(v => v.Seam && v.Full.Count == 1).ToList();
+            veins.RemoveAll(v => v.Seam);
+            float rate = SeamRules.Rate(VillagerConfig.CampShaft.Value, stage);
+            if (rate <= 0f) return;
+            foreach (Vein v in veins.Where(x => x.Kind == KindOre && !x.Renews))
+                foreach (string ore in v.Ore.Keys)
+                    if (!seams.Exists(s => s.Full.ContainsKey(ore)))
+                        seams.Add(new Vein { Kind = KindOre, Prefab = SeamPrefab, Pos = v.Pos, Tier = v.Tier, Ore = { [ore] = 0f }, Full = { [ore] = 0f } });
+            if (crypt != Vector3.zero && !seams.Exists(s => s.Full.ContainsKey("IronScrap")))
+                seams.Add(new Vein { Kind = KindOre, Prefab = SeamPrefab, Pos = crypt, Ore = { ["IronScrap"] = 0f }, Full = { ["IronScrap"] = 0f } });
+            if (seams.Exists(s => !CampRules.Filler(s.Full.Keys.First()))) seams.RemoveAll(s => CampRules.Filler(s.Full.Keys.First()));
+            foreach (Vein s in seams)
+            {
+                s.Full[s.Full.Keys.First()] = rate / seams.Count;
+                s.Renew = TripOrders.DaySeconds;
+                s.ReadyAt = 0.0;
+                veins.Add(s); // last: the open rock goes first
+            }
+        }
+
+        /// <summary>The empty crypt this camp digs for iron by, or zero.</summary>
+        internal static Vector3 CryptSeam(ZDO camp) =>
+            camp.GetBool(K_Crypt, false) && CryptsEmpty(camp.GetPosition()) ? Crypts(camp.GetPosition())[0].GetPosition() : Vector3.zero;
+
+        /// <summary>On the server: the crypt by this camp is empty, so its shaft goes after the iron. Nothing to do once it does.</summary>
+        private static void DigForIron(ZDO camp)
+        {
+            string was = camp.GetString(K_Veins, "");
+            List<Vein> veins = ParseVeins(was);
+            if (VillagerConfig.CampShaft.Value <= 0 || veins.Exists(v => v.Seam && v.Full.ContainsKey("IronScrap"))) return;
+            KeepSeams(veins, SeamStage(camp), CryptSeam(camp));
+            long owner = camp.GetOwner();
+            camp.SetOwner(Net.MyUid);
+            camp.Set(K_Veins, VeinsText(veins));
+            camp.SetOwner(owner); // back to the game that has it loaded, if one does
+        }
+
+        /// <summary>What a crew's stay adds to a source that grows back, or to the shaft. Counted once, however many come home.</summary>
+        private static void WhileThere(Vein vein, TripStamp stamp)
+        {
+            double from = stamp.From / (double)TimeSpan.TicksPerSecond, end = from + stamp.Days * TripOrders.DaySeconds;
+            if (vein.Seam)
+                foreach (string k in vein.Full.Keys)
+                {
+                    vein.Ore.TryGetValue(k, out float dug);
+                    vein.Ore[k] = SeamRules.Dug(dug, vein.Full[k], vein.Renew, vein.Last, from, end, stamp.Props);
+                }
+            else
+            {
+                int more = SeamRules.Regrown(vein.Renew, vein.ReadyAt, vein.Last, from, end);
+                if (vein.Last < from)
+                {
+                    vein.Refill(end);
+                    foreach (string k in vein.Ore.Keys.ToList()) if (vein.Full.TryGetValue(k, out float full)) vein.Ore[k] = Mathf.Min(vein.Ore[k], full);
+                }
+                if (more > 0)
+                {
+                    foreach (KeyValuePair<string, float> kv in vein.Full) { vein.Ore.TryGetValue(kv.Key, out float had); vein.Ore[kv.Key] = had + kv.Value * more; }
+                    vein.ReadyAt = 0.0;
+                }
+            }
+            vein.Last = Math.Max(vein.Last, end);
+        }
+
+        // ---------- a camp that grows ----------
+
+        private static readonly int K_Grown = "vlg_camp_days".GetStableHashCode(); // on a camp: the days worked there, by kind
+
+        internal static CampGrowth Grown(ZDO camp) => VillagerConfig.CampGrowth.Value && camp != null ? CampGrowth.Parse(camp.GetString(K_Grown, "")) : new CampGrowth();
+
+        /// <summary>On the server: one worker's days at the camp.</summary>
+        private static void Grow(ZDO camp, int kind, float days)
+        {
+            if (!VillagerConfig.CampGrowth.Value) return;
+            CampGrowth g = Grown(camp);
+            int stage = g.Stage, known = g.Known;
+            g.Add(kind, days);
+            long owner = camp.GetOwner();
+            if (!camp.IsOwner()) camp.SetOwner(Net.MyUid);
+            camp.Set(K_Grown, g.ToString());
+            if (g.Stage != stage) // the shaft gives more now
+            {
+                List<Vein> veins = ParseVeins(camp.GetString(K_Veins, ""));
+                KeepSeams(veins, g.Stage, CryptSeam(camp));
+                camp.Set(K_Veins, VeinsText(veins));
+            }
+            if (!camp.IsOwner() || owner != Net.MyUid) camp.SetOwner(owner);
+            if (g.Stage != stage || g.Known != known) Net.Tell(camp.GetLong(ZDOVars.s_creator, 0L), $"Your work camp in the {CampSources.BiomeName(camp.GetPosition())} is now a {g.Name.ToLowerInvariant()}", false);
+            s_sendAt = Mathf.Min(s_sendAt, Time.time + 1f);
+        }
+
+        /// <summary>A name as it goes in a message of the server's, without the signs that divide it.</summary>
+        private static string Plain(string name)
+        {
+            foreach (char c in ";|/:,") name = name.Replace(c, ' ');
+            return name.Trim();
+        }
+
+        /// <summary>On the server: who is out on this trip.</summary>
+        internal static string NamesOn(long trip) => trip == 0L || Ownership.AllVillagers == null ? "" : string.Join(", ", Ownership.AllVillagers
+            .Where(v => v != null && v.IsValid() && v.GetInt(K_State, Home) == Away && TripStamp.IdOf(v) == trip).Select(v => Plain(v.GetString(Villager.K_Name, ""))));
+
+        // ---------- called home early ----------
+
+        private const string RecallRpc = "VLG_TripRecall", StampRpc = "VLG_TripStamp";
+
+        public static void Recall(Player p, long trip)
+        {
+            if (p != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), RecallRpc, p.GetPlayerID(), trip);
+        }
+
+        /// <summary>On the server: they stop work now, and bring what they have.</summary>
+        private static void RPC_Recall(long sender, long player, long trip)
+        {
+            if (!Net.IsServer || trip == 0L || !Net.SentBy(sender, player)) return;
+            var all = new List<ZDO>();
+            TripStamp t = null;
+            ZDO ride = null;
+            foreach (ZDO v in Ownership.AllVillagers ?? new List<ZDO>())
+            {
+                if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || TripStamp.IdOf(v) != trip || v.GetLong(Villager.K_Owner, 0L) != player) continue;
+                all.Add(v);
+                t = t ?? TripStamp.Read(v);
+                ZDO veh = ShipVoyage.ShipOf(v) ?? VehicleZdo(v);
+                if (veh != null && TripStamp.IdOf(veh) == trip && !all.Contains(veh)) { all.Add(veh); ride = veh; }
+            }
+            if (t == null) return;
+            long now = Orders.Now;
+            if (ride != null && CargoRun.Carries(ride))
+            {
+                if (CargoRun.What(ride) != CargoRun.Fishing) { Net.Tell(player, "She has a deal to keep", true); return; }
+                t = TripStamp.Read(ride) ?? t; // her own times are the right ones: they count from when she got there
+            }
+            int way = ShipVoyage.Purpose(ride);
+            if (way == ShipVoyage.Home || (way == ShipVoyage.None && now >= t.To)) { Net.Tell(player, "They're on the way home already", true); return; }
+            bool turn = way == ShipVoyage.Out;
+            float share = 0f, home = t.OneWay;
+            if (turn || now < t.From) // not there yet: about, with nothing to show for it
+            {
+                home = turn ? Mathf.Clamp(t.OneWay - ShipVoyage.Left(ride), 0f, t.OneWay) : Mathf.Clamp(t.OneWay - (float)((t.From - now) / (double)TimeSpan.TicksPerSecond), 0f, t.OneWay);
+                t.Days = 0f;
+                t.From = now;
+            }
+            else
+            {
+                float worked = (float)((now - t.From) / (double)TimeSpan.TicksPerSecond) / TripOrders.DaySeconds;
+                share = t.Days > 0f ? Mathf.Clamp01(worked / t.Days) : 1f;
+                t.Days = Mathf.Min(t.Days, worked);
+            }
+            t.To = now;
+            t.BackAt = now + TripOrders.Ticks(home);
+            foreach (ZDO z in all)
+            {
+                var pkg = new ZPackage();
+                pkg.Write(z.m_uid);
+                pkg.Write(t.Pack());
+                pkg.Write(turn);
+                pkg.Write(share);
+                ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, StampRpc, pkg);
+            }
+            string names = NamesOn(trip);
+            Net.Tell(player, $"{names}: {(turn ? "turning round" : "packing up")}. Home in about {TripPlanRules.Time(home)}", true);
+            s_sendAt = Mathf.Min(s_sendAt, Time.time + 1f);
+        }
+
+        private static void RPC_Stamp(ZPackage pkg)
+        {
+            ZDOID id;
+            TripStamp t;
+            bool turn;
+            float share;
+            try { id = pkg.ReadZDOID(); t = TripStamp.Read(pkg.ReadPackage()); turn = pkg.ReadBool(); share = pkg.ReadSingle(); }
+            catch { return; }
+            ZDO z = ZDOMan.instance?.GetZDO(id);
+            if (t == null || z == null || TripStamp.IdOf(z) != t.Id || !ShipVoyage.Mine(z, out bool lend)) return;
+            t.Write(z);
+            if (z.GetBool(K_VehAway, false))
+            {
+                z.Set(K_VehBack, t.BackAt);
+                if (turn) ShipVoyage.Turn(z);
+                else if (CargoRun.Carries(z)) CargoRun.Cut(z, share);
+            }
+            else z.Set(K_BackAt, t.BackAt);
+            if (lend) z.SetOwner(0L);
+        }
+
+        /// <summary>A tree or a sapling standing here, whatever it has grown into since.</summary>
+        private static ZDO FindTree(Vector3 pos)
+        {
+            foreach (ZDO z in AllNear(ZoneSystem.GetZone(pos)))
+            {
+                if (z == null || !z.IsValid() || Geo.FlatDist(z.GetPosition(), pos) > 1.5f) continue;
+                GameObject go = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab(z.GetPrefab()) : null;
+                if (go != null && (go.GetComponent<TreeBase>() != null || go.GetComponent<Plant>() != null)) return z;
+            }
+            return null;
         }
 
         private static void RemoveDeposit(Vein vein)
@@ -1700,7 +2246,7 @@ namespace Villagers
         }
 
         /// <summary>On the server: a deposit the camp counted that isn't there any more (players mined it out, or a spire went under).</summary>
-        private static bool Gone(Vein vein) => vein.Kind == KindOre && FindDeposit(vein) == null;
+        private static bool Gone(Vein vein) => vein.Kind == KindOre && !vein.Seam && FindDeposit(vein) == null;
 
         /// <summary>The biome of this spot when work there takes guards (CampRules), else 0. The sea takes none.</summary>
         internal static int NeedAt(Vector3 pos)
@@ -1726,7 +2272,7 @@ namespace Villagers
             int kinds = camp.GetInt(K_Kinds, 0);
             bool Serves(int kind) => KindOn(kind) && (kinds == 0 || (kinds & (1 << kind)) != 0);
             var ore = new SortedDictionary<int, bool>(); // by biome: is some of it ore?
-            if (camp.GetBool(K_Crypt, false) && !skip.Contains("IronScrap") && Serves(KindOre)) ore[2] = true;
+            if (camp.GetBool(K_Crypt, false) && !CryptsEmpty(camp.GetPosition()) && !skip.Contains("IronScrap") && Serves(KindOre)) ore[2] = true;
             foreach (Vein v in veins)
             {
                 if (!Serves(v.Kind) || v.Ore.Keys.All(skip.Contains)) continue;
@@ -1764,7 +2310,10 @@ namespace Villagers
             public Dictionary<string, float> Full = new Dictionary<string, float>();
             public float Renew;
             public int Count;
+            public double Last; // up to when a crew's stay was counted here
             public bool Renews => Renew > 0f;
+            /// <summary>The camp's own shaft, not a rock: Full is what it gives a day, Ore what's dug and not carried off yet.</summary>
+            public bool Seam => Prefab == SeamPrefab;
 
             /// <summary>Full again once its time has come.</summary>
             public void Refill(double now)
@@ -1833,6 +2382,7 @@ namespace Villagers
                         v.Renew = float.Parse(f[9], CI);
                         v.Count = int.Parse(f[10], CI);
                     }
+                    if (f.Length >= 12) v.Last = double.Parse(f[11], CI);
                     if (v.Kind == KindGame) // camps counted before 1.3.4 may still have black metal on their list
                     {
                         foreach (string k in v.Ore.Keys.Where(CampRules.NeverHunted).ToList()) v.Ore.Remove(k);
@@ -1855,7 +2405,7 @@ namespace Villagers
                   .Append(v.Pos.z.ToString("0.##", CI)).Append(',').Append(v.Tier).Append(',')
                   .Append(string.Join("+", v.Ore.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI)))).Append(',')
                   .Append(v.Kind).Append(',').Append(v.ReadyAt.ToString("0", CI)).Append(',').Append(Amounts(v.Full)).Append(',')
-                  .Append(v.Renew.ToString("0", CI)).Append(',').Append(v.Count).Append(';');
+                  .Append(v.Renew.ToString("0", CI)).Append(',').Append(v.Count).Append(',').Append(v.Last.ToString("0", CI)).Append(';');
             }
             return sb.ToString();
         }
@@ -1910,29 +2460,34 @@ namespace Villagers
 
         private static void Hold(ZNetView nv)
         {
-            if (nv == null || !nv.IsValid() || Launching(nv)) return;
-            Rigidbody rb = nv.GetComponent<Rigidbody>();
-            if (rb == null) return;
+            if (nv == null || !nv.IsValid() || Launching(nv) || ShipVoyage.Under(nv.GetZDO())) return;
             bool away = nv.GetZDO().GetBool(K_VehAway, false);
-            if (rb.isKinematic != away) rb.isKinematic = away;
+            if (nv.GetComponent<Vagon>() || (nv.GetComponent<Rigidbody>() is Rigidbody rb && rb && rb.isKinematic != away)) Letting(nv, away);
         }
 
     }
 
     /// <summary>
-    /// The work camp: notes the ore deposits around it when its area is loaded: twice (once the nearest have loaded, and
-    /// again once the rest of the area has), then not again until the next time the area loads.
+    /// The work camp: looks once at what's around it, as far as the game has the land loaded (Expedition.ScanReach), and keeps
+    /// that list for good. Crews and players take from it, saplings and berries come back on it; nothing new is looked for
+    /// unless its owner presses Rescan.
     /// </summary>
     public class WorkCamp : MonoBehaviour, Hoverable, Interactable
     {
         private ZNetView m_nview;
         private Piece m_piece;
         private float m_scanAt;
-        private int m_scans;
+        private float m_scanFrom;     // waiting for the land since
         private float m_rocksAt;      // the next look at the rocks counted, and whether any was mined since
         private string m_rocksFor;    // the list the rocks here were last checked against
-        private readonly List<KeyValuePair<Component, int>> m_rocks = new List<KeyValuePair<Component, int>>(); // and their pieces
+        private readonly List<Rock> m_rocks = new List<Rock>(); // the rocks on it that are loaded here
+        private struct Rock { public Component C; public int Pieces; public Vector3 Pos; }
         private bool m_noticed;
+        private float m_lookAt;       // how it looks (CampLooks): checked again then, and how it was built last
+        private int m_lookKey = -1;
+        private GameObject m_look;
+        private string m_shaftFor;    // the list last looked at for a shaft, and whether one has been dug at
+        private bool m_shaft;
 
         internal bool IsValid => m_nview != null && m_nview.IsValid();
         internal ZNetView View => m_nview;
@@ -1954,8 +2509,10 @@ namespace Villagers
         internal void ScanNow()
         {
             if (!IsValid) return;
+            float r = Loaded();
+            if (r <= 0f) { Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The land here is still loading"); return; } // or half the list would go
             if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
-            try { Scan(); Expedition.Notice(m_nview); }
+            try { Scan(r); Expedition.Notice(m_nview); }
             catch (Exception e) { VLog.Once("camp-scan", "Villagers: the work camp couldn't look at its deposits: " + e.Message); }
         }
 
@@ -1966,20 +2523,46 @@ namespace Villagers
             m_scanAt = Time.time + 3f;
         }
 
+        /// <summary>How far round the camp everything is loaded, up to ScanReach (0: not even 40 m).</summary>
+        private float Loaded()
+        {
+            float most = Expedition.ScanReach;
+            for (float r = most; r >= Mathf.Min(40f, most); r -= 20f) if (Net.AreaLoaded(transform.position, r)) return r;
+            return 0f;
+        }
+
         private void Update()
         {
             if (!m_noticed && IsValid) { m_noticed = true; Expedition.Notice(m_nview); } // placed or loaded
             if (IsValid && Time.time >= m_rocksAt) RocksTick();
-            if (m_scans >= 2 || !IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
-            if (!Net.AreaLoaded(transform.position, Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value)))
-            {
-                m_scanAt = Time.time + 3f; // a tree or deposit not loaded yet was forgotten, and came back full later
-                return;
-            }
-            m_scans++;
+            if (IsValid && Time.time >= m_lookAt) LookTick();
+            if (!IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
+            if (m_nview.GetZDO().GetInt(Expedition.K_Scanned, 0) > 0) { m_scanAt = Time.time + 60f; return; }
+            m_scanAt = Time.time + 3f;
+            if (m_scanFrom <= 0f) m_scanFrom = Time.time;
+            // the whole way if it can: its one look waits a minute for a builder who stands just over the border of the next zone
+            float r = Loaded();
+            if (r < Expedition.ScanReach && (r <= 0f || Time.time - m_scanFrom < 60f)) return;
             m_scanAt = Time.time + 20f;
-            try { Scan(); }
+            try { Scan(r); }
             catch (Exception e) { VLog.Once("camp-scan", "Villagers: the work camp couldn't look at its deposits: " + e.Message); }
+        }
+
+        /// <summary>Every 5 s: the things round the fire, when it has grown, or a crew came or went.</summary>
+        private void LookTick()
+        {
+            m_lookAt = Time.time + 5f;
+            CampGrowth g = Expedition.Grown(m_nview.GetZDO());
+            Expedition.Camp c = Expedition.CampAt(transform.position);
+            bool crew = c != null && c.Trips.Exists(t => t.Phase == 1);
+            string list = m_nview.GetZDO().GetString(Expedition.K_Veins, "");
+            if (list != m_shaftFor) { m_shaftFor = list; m_shaft = Expedition.ParseVeins(list).Exists(v => v.Seam && v.Last > 0.0); }
+            int key = CampLooks.Key(g, crew, m_shaft);
+            if (key == m_lookKey) return;
+            if (!Net.AreaLoaded(transform.position, 12f)) return; // the ground first
+            m_lookKey = key;
+            if (m_look) Destroy(m_look);
+            m_look = CampLooks.Build(transform, g, crew, m_shaft);
         }
 
         /// <summary>
@@ -1995,12 +2578,51 @@ namespace Villagers
                 if (list != m_rocksFor)
                 {
                     m_rocksFor = list;
-                    foreach (Component rock in RocksWithin(Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value))) CampRocks.Watch(rock.GetComponentInParent<ZNetView>());
+                    m_rocks.Clear();
+                    List<Expedition.Vein> ore = Expedition.ParseVeins(list).Where(v => v.Kind == Expedition.KindOre && !v.Seam).ToList();
+                    foreach (Component rock in RocksWithin(Expedition.ScanReach))
+                    {
+                        ZNetView nv = rock.GetComponentInParent<ZNetView>();
+                        CampRocks.Watch(nv);
+                        if (nv != null && nv.IsValid() && ore.Exists(v => Lists(v, nv))) m_rocks.Add(new Rock { C = rock, Pieces = CampRocks.Alive(rock, out _), Pos = nv.transform.position });
+                    }
                 }
-                if (m_scans < 1 || !m_nview.IsOwner() || !m_rocks.Any(r => !r.Key || CampRocks.Alive(r.Key, out _) != r.Value)) return;
-                if (Net.AreaLoaded(transform.position, Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value))) Scan();
+                if (m_nview.IsOwner()) Mined();
             }
             catch (Exception e) { VLog.Once("camp-rocks", "Villagers: the work camp couldn't look at its rocks: " + e.Message); }
+        }
+
+        /// <summary>This listed deposit is that rock, or what it turned into on its first hit.</summary>
+        private static bool Lists(Expedition.Vein v, ZNetView nv) =>
+            CampRocks.Same(v.Prefab, nv.GetZDO().GetPrefab()) && Geo.FlatDist(v.Pos, nv.transform.position) <= 1f;
+
+        /// <summary>What players mined since the last look comes off the list. Only the deposits already on it: this is no scan.</summary>
+        private void Mined()
+        {
+            List<Rock> hit = m_rocks.Where(r => !r.C || CampRocks.Alive(r.C, out _) != r.Pieces).Where(r => Net.AreaLoaded(r.Pos, 5f)).ToList(); // gone, not only out of sight
+            if (hit.Count == 0) return;
+            List<Component> here = RocksWithin(Expedition.ScanReach);
+            List<Expedition.Vein> veins = Expedition.ParseVeins(m_nview.GetZDO().GetString(Expedition.K_Veins, ""));
+            foreach (Rock r in hit)
+            {
+                int i = veins.FindIndex(v => v.Kind == Expedition.KindOre && !v.Seam && Geo.FlatDist(v.Pos, r.Pos) <= 1f);
+                if (i < 0) continue;
+                Component now = here.Find(c => c.GetComponentInParent<ZNetView>() is ZNetView n && n.IsValid() && Lists(veins[i], n));
+                Dictionary<string, float> left = null;
+                if (now)
+                {
+                    ZNetView nv = now.GetComponentInParent<ZNetView>();
+                    int prefab = nv.GetZDO().GetPrefab();
+                    left = CampRules.Left(CampRocks.Full(prefab), veins[i].Ore, CampRocks.Share(now, nv), out _);
+                    if (left.Values.Sum() >= 1f) veins[i] = new Expedition.Vein { Prefab = prefab, Pos = nv.transform.position, Tier = veins[i].Tier, Ore = left };
+                    else left = null;
+                }
+                if (left == null) veins.RemoveAt(i);
+            }
+            Expedition.KeepSeams(veins, Expedition.SeamStage(m_nview.GetZDO()), Expedition.CryptSeam(m_nview.GetZDO()));
+            m_nview.GetZDO().Set(Expedition.K_Veins, Expedition.VeinsText(veins)); // the next look counts the rocks again
+            m_rocksFor = null;
+            Expedition.Notice(m_nview);
         }
 
         /// <summary>Everything within r that can be mined: rocks in pieces, and whole ones.</summary>
@@ -2015,18 +2637,17 @@ namespace Villagers
             return all;
         }
 
-        /// <summary>The deposits within ExpeditionCampRadius, how much ore each holds; a deposit already worked, by miners or players, has what's left.</summary>
-        private void Scan()
+        /// <summary>The deposits within r, how much ore each holds; a deposit already worked, by miners or players, has what's left.</summary>
+        private void Scan(float r)
         {
-            float r = Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value);
             Vector3 c = transform.position;
             Dictionary<string, Expedition.Vein> old = Expedition.ParseVeins(m_nview.GetZDO().GetString(Expedition.K_Veins, ""))
                 .GroupBy(v => VeinKey(v.Prefab, v.Pos)).ToDictionary(g => g.Key, g => g.First());
+            List<Expedition.Vein> seams = Expedition.ParseVeins(m_nview.GetZDO().GetString(Expedition.K_Veins, "")).Where(v => v.Seam).ToList();
             var veins = new List<Expedition.Vein>();
 
             // the first look since deposits shrink: what miners took before still has to come off the rocks
             bool first = !m_nview.GetZDO().GetBool(Expedition.K_Rocks, false);
-            m_rocks.Clear();
             foreach (Component d in RocksWithin(r))
             {
                 ZNetView nv = d.GetComponentInParent<ZNetView>(); // a flametal spire's rock may sit under it
@@ -2046,7 +2667,6 @@ namespace Villagers
                 }
                 Dictionary<string, float> full = CampRocks.Full(prefab);
                 if (full.Count == 0 || full.Values.Sum() < 1f) continue;
-                m_rocks.Add(new KeyValuePair<Component, int>(d, CampRocks.Alive(d, out _)));
                 Vector3 at = nv.transform.position;
                 if (!old.TryGetValue(VeinKey(prefab, at), out Expedition.Vein was)) // or as it was listed before its first hit
                     was = old.Values.FirstOrDefault(v => v.Kind == Expedition.KindOre && CampRocks.Same(v.Prefab, prefab)
@@ -2057,12 +2677,13 @@ namespace Villagers
                 veins.Add(new Expedition.Vein { Prefab = prefab, Pos = at, Tier = tier, Ore = ore });
             }
             if (first) m_nview.GetZDO().Set(Expedition.K_Rocks, true);
-            // the nearest 40, those with metal before those with only stone (cliffs of grausten would leave no room for it)
-            veins = veins.OrderBy(v => v.Ore.Keys.All(CampRules.Filler)).ThenBy(v => Vector3.Distance(v.Pos, c)).Take(40).ToList();
+            // the nearest 80, those with metal before those with only stone (cliffs of grausten would leave no room for it)
+            veins = veins.OrderBy(v => v.Ore.Keys.All(CampRules.Filler)).ThenBy(v => Vector3.Distance(v.Pos, c)).Take(CampSources.Most).ToList();
             // trees, what grows back, and game
             int before = veins.Count;
             try { veins.AddRange(CampSources.Scan(c, r, old)); }
             catch (Exception e) { VLog.Once("camp-sources", "Villagers: the work camp couldn't look at its trees, plants or game: " + e.Message); }
+            veins.AddRange(seams);
             if (veins.Count > before && Player.m_localPlayer != null && Vector3.Distance(Player.m_localPlayer.transform.position, c) < 40f) Hugin.Tip(Hugin.CampKinds);
             // a sunken crypt's entrance close by (its inside is built far overhead, so its scrap piles aren't counted above).
             bool crypt = false;
@@ -2071,11 +2692,14 @@ namespace Villagers
                 if (!l || !l.name.StartsWith("SunkenCrypt", StringComparison.OrdinalIgnoreCase)) continue;
                 Vector3 d = l.transform.position - c;
                 d.y = 0f;
-                if (d.magnitude <= Mathf.Max(30f, l.m_exteriorRadius + 10f)) { crypt = true; break; }
+                if (d.magnitude <= Expedition.CryptReach(l.m_exteriorRadius)) { crypt = true; break; }
             }
             if (crypt != m_nview.GetZDO().GetBool(Expedition.K_Crypt, false)) m_nview.GetZDO().Set(Expedition.K_Crypt, crypt);
+            Expedition.KeepSeams(veins, Expedition.SeamStage(m_nview.GetZDO()), Expedition.CryptSeam(m_nview.GetZDO()));
             string text = Expedition.VeinsText(veins);
             if (text != m_nview.GetZDO().GetString(Expedition.K_Veins, "")) m_nview.GetZDO().Set(Expedition.K_Veins, text);
+            m_nview.GetZDO().Set(Expedition.K_Scanned, Mathf.RoundToInt(r));
+            m_rocksFor = null; // the rocks on the new list are watched from the next look
             Expedition.Notice(m_nview); // what it found reaches the server's list now
         }
 
@@ -2093,6 +2717,7 @@ namespace Villagers
             Expedition.Camp camp = Expedition.CampAt(transform.position);
             int here = camp != null ? camp.Miners : 0;
             var sb = new StringBuilder("Work camp");
+            if (VillagerConfig.CampGrowth.Value) sb = new StringBuilder(Expedition.Grown(z).Name);
             sb.Append($"\n<color={KitLook.HexSoft}>In the {CampSources.BiomeName(transform.position)}, ").Append(here == 0 ? "empty" : $"{here} here, next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min").Append("</color>");
             string bad = !Expedition.On ? "Trips are off" : closed ? "Closed" : camp != null ? VillagerPanel.Sure(camp.Waiting) : "";
             if (bad.Length > 0) sb.Append($"\n<color={KitLook.HexNeeds}>{bad}</color>");

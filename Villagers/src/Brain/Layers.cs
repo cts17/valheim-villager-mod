@@ -144,6 +144,73 @@ namespace Villagers
         }
     }
 
+    /// <summary>Aboard a ship that sails without a player (ShipVoyage): at her helm, or along for the ride.</summary>
+    internal class VoyageLayer : BrainLayer
+    {
+        public VoyageLayer(Villager v) : base(v) { }
+        public override string Name => "sailing";
+        public override bool AtCamp => true;
+        public override bool Wants() => ShipVoyage.Aboard(V, out _) && !ShipVoyage.ToBoard(V, out _);
+
+        public override bool Tick(float dt)
+        {
+            if (ShipVoyage.Aboard(V, out Ship ship)) ShipVoyage.RideTick(V, ship);
+            return false;
+        }
+
+        public override void Leave() => V.m_pose.Release(false);
+    }
+
+    /// <summary>Their ship lies at the dock for them: they run to her.</summary>
+    internal class BoardLayer : BrainLayer
+    {
+        public BoardLayer(Villager v) : base(v) { }
+        public override string Name => "to the ship";
+        public override bool AtCamp => true;
+        public override bool Wants() => ShipVoyage.ToBoard(V, out _);
+
+        public override bool Tick(float dt)
+        {
+            if (ShipVoyage.ToBoard(V, out Ship ship)) ShipVoyage.BoardTick(V, ship, dt);
+            return false;
+        }
+
+        public override void Leave() => V.StopMoving();
+    }
+
+    /// <summary>Back from a ship with goods from her hold in their pack: into the chests with them.</summary>
+    internal class DockLayer : BrainLayer
+    {
+        public DockLayer(Villager v) : base(v) { }
+        public override string Name => "carrying goods in";
+        public override bool Wants() => DockWork.Carrying(V);
+
+        public override bool Tick(float dt)
+        {
+            DockWork.PutAway(V, dt);
+            return false;
+        }
+
+        public override void Leave() => V.StopMoving();
+    }
+
+    /// <summary>With a cart on its way to a work camp or back (CartRoad): pulling it, or walking along.</summary>
+    internal class RoadLayer : BrainLayer
+    {
+        public RoadLayer(Villager v) : base(v) { }
+        public override string Name => "on the road";
+        public override bool AtCamp => true;
+        public override bool Wants() => CartRoad.With(V, out _);
+
+        public override bool Tick(float dt)
+        {
+            if (CartRoad.With(V, out Vagon cart)) CartRoad.RoadTick(V, cart, dt);
+            return false;
+        }
+
+        public override void Leave() => V.StopMoving();
+    }
+
     /// <summary>Out at a work camp, with a player's game running them there: they work the camp (CampWork), or keep watch.</summary>
     internal class CampLayer : BrainLayer
     {
@@ -178,7 +245,8 @@ namespace Villagers
             if (PackWait && !(BardJob.Playing(V) && BardJob.OnStage(V))) return true; // a Bard plays on while you look: likely for the next song
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // called over
             if (V.KitBusy) return true; // fetching a role's gear kit
-            return V.CurrentMode != Villager.Mode.Work || V.OnDuty(Villager.JobType.Guard); // off duty, a guard has evenings and nights like the rest
+            if (V.CurrentMode == Villager.Mode.Work && TripOrders.BoardOf(V, out _)) return true; // told to go along on a trip
+            return V.CurrentMode != Villager.Mode.Work || (V.OnDuty(Villager.JobType.Guard) && !TripOrders.Leaving(V)); // off duty, a guard has evenings and nights like the rest
         }
 
         public override bool Tick(float dt)
@@ -219,9 +287,17 @@ namespace Villagers
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Follow && V.m_combat.RecoverClearTick(dt)) return false; // just helped up: clear of the fight
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
+            if (V.CurrentMode == Villager.Mode.Work && TripOrders.BoardOf(V, out Vector3 board)) // to the ship with the crew
+            {
+                V.LayDownWork();
+                if (V.MoveTo(board, 5f, dt)) V.StopMoving();
+                V.SetStatus("going along to the work camp");
+                return false;
+            }
             bool watch = V.CurrentMode == Villager.Mode.Work && V.OnDuty(Villager.JobType.Guard);
             if (watch) V.LayDownWork(); // one who guards only some of the day: their other job waits
             if (watch && V.ServiceTick(dt)) return false; // called by the smith, or something made for them is ready
+            if (watch && !TripOrders.Has(V) && V.m_teach.Tick(dt)) return false; // the Weaponmaster, or a guard learning from them
             if (watch && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
             // no route, or none of its lights are there any more (the panel says so)
             if (watch && V.m_patrol.TickAuto(dt)) return false;

@@ -12,10 +12,32 @@ namespace Villagers
             RivalTalks(b);
             RoadTalks(b);
             Tales(b);
+            Visits(b);
             Remarks(b);
             Reactions(b);
             Greetings(b);
             return b;
+        }
+
+        // ---------- a Priest on their round (A), to whoever needs it (B) ----------
+
+        private static void Visits(LineBook k)
+        {
+            const string v = "visit";
+            k.Add(v, "visit:grief", "A: You're carrying something heavy, <b>.", "B: It's quieter without them. {despair}", "A: Then let's be quiet together a while.");
+            k.Add(v, "visit:grief", "A: Tell me about them, <b>.", "B: They laughed at everything. Even my jokes.", "A: Then they were kind as well. {>shrug}");
+            k.Add(v, "visit:grief shrine", "A: The All-father keeps a place at his table, <b>.", "B: They'd complain about the seat. {laugh}", "A: Good. He likes that sort.");
+            k.Add(v, "visit:grief church", "A: I lit a candle for you both this morning.", "B: Did it stay lit?", "A: All through prayers. {>bow}");
+            k.Add(v, "visit:rivals", "A: Still not talking to <other>, <b>?", "B: There's nothing to say.", "A: Then start with good morning. It costs nothing. {>shrug}");
+            k.Add(v, "visit:rivals", "A: What did <other> do, <b>?", "B: ...I've forgotten. But it was bad.", "A: Then it can't still be your trouble. {laugh}");
+            k.Add(v, "visit:rivals shrine", "A: A feud feeds nobody but ravens, <b>.", "B: Tell <other> that.", "A: I'm telling you first. {point}");
+            k.Add(v, "visit:rivals church", "A: Could you forgive <other>, <b>? A little?", "B: How little?", "A: Enough to pass the salt. {>laugh}");
+            k.Add(v, "visit:low", "A: I came to see how you are, <b>.", "B: I've had better weeks.", "A: Tell me about this one. I have time.");
+            k.Add(v, "visit:low", "A: You look tired, <b>.", "B: Is it that plain?", "A: Only to someone looking. That's why I look. {>thumbsup}");
+            k.Add(v, "visit:low b:hungry", "A: When did you last eat, <b>?", "B: What day is it?", "A: Too long ago, then. I'll have a word with the cook. {>bow}");
+            k.Add(v, "visit:low b:nobed", "A: Still no bed of your own, <b>?", "B: The floor knows me well by now. {shrug}", "A: Everyone deserves a better friend than a floor.");
+            k.Add(v, "visit:low shrine", "A: The runes were kind to you this morning, <b>.", "B: What did they say?", "A: That someone would come by to cheer you up. {laugh}");
+            k.Add(v, "visit:low church", "A: You were in my prayers this morning, <b>.", "B: Did you ask for less rain?", "A: I asked for you to be well. The rain is next. {>laugh}");
         }
 
         // ---------- at home ----------

@@ -140,7 +140,7 @@ namespace Villagers
             "Raspberry Blueberries Cloudberry Vineberry Mushroom MushroomYellow MushroomBlue MushroomJotunPuffs MushroomMagecap MushroomSmokePuff " +
             "Dandelion Thistle Fiddleheadfern Honey QueenBee RoyalJelly Guck Sap",
             // Crop
-            "Carrot CarrotSeeds Turnip TurnipSeeds Onion OnionSeeds Barley BarleyFlour " + HomeMenu.Rye + " " + HomeMenu.Flour + " Flax LinenThread VineberrySeeds BeechSeeds BirchSeeds " +
+            "Carrot CarrotSeeds Turnip TurnipSeeds Onion OnionSeeds Barley BarleyFlour " + HomeMenu.Rye + " " + HomeMenu.Flour + " " + CompostNames.Item + " Flax LinenThread VineberrySeeds BeechSeeds BirchSeeds " +
             "PineCone FirCone Acorn AncientSeed",
         };
 

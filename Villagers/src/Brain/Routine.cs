@@ -164,14 +164,17 @@ namespace Villagers
         {
             m_doing = Doing.None;
             if (V.CurrentMode != Villager.Mode.Work) return false;
+            bool trip = TripOrders.Leaving(V); // no evening off, no sheltering, no gathering: only their sleep
             switch (Routine.PhaseOf(V))
             {
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
                 case Routine.Phase.Evening:
+                    if (trip) break;
                     if (V.EveningIsTheirTrade && V.OnDuty(Villager.JobType.Bard) && Routine.BeforeTheOthers(V) && Routine.TavernSpot(V, out _) == null) break; // nowhere to play: works on till dusk
                     if (!V.m_pose.Active && BardJob.OnStage(V)) V.m_social.Release(); // no stopping to talk on the way to play
                     m_doing = Doing.Evening; return true;
             }
+            if (trip) return false;
             if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // the first hour of every third day
             if (V.Part == ShiftRules.Part.Day && V.Holds(Villager.JobType.Priest) && Faith.PrayersDue(V)) { m_doing = Doing.Prayers; return true; }
             if (V.Part == ShiftRules.Part.Evening && FeastWaits()) { m_doing = Doing.Feast; return true; } // their portion, then back to the evening's job

@@ -76,6 +76,9 @@ namespace Villagers
             public float[] Extra;  // stairs, ladder, drop
             public byte[] Kind;
             public int[] Part;     // which joined-up part of the map each spot is in (ways either way)
+            public int[] Round;    // the same, over ways a guard's round may take (PatrolRules)
+            public int[] RoundSize; // by part of Round: how many spots it has
+            public int RoundMost;   // the largest of those parts
             public int Live;       // how many spots are in use: the rest a mend has replaced (they stay, so numbers keep)
             public int Ways(int i) => Off[i + 1] - Off[i];
         }
@@ -256,6 +259,102 @@ namespace Villagers
             if (indoors < 0) return false;
             at = Pos(g.Spots[indoors]);
             return true;
+        }
+
+        // ---------- a guard's round ----------
+
+        private static float SeaLevel => ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : -10000f;
+
+        /// <summary>Whether a round may take way e out of spot i (PatrolRules.Step).</summary>
+        private static bool OnRound(Graph g, int i, int e, float sea)
+        {
+            if (g.Kind[e] == KLadder) return PatrolRules.IsDry(g.Spots[i].Y, sea) && PatrolRules.IsDry(g.Spots[g.To[e]].Y, sea);
+            Spot a = g.Spots[i], b = g.Spots[g.To[e]];
+            float dx = (a.X - b.X) * Cell, dz = (a.Z - b.Z) * Cell;
+            return PatrolRules.Step(a.Y, b.Y, Mathf.Sqrt(dx * dx + dz * dz), a.Piece || b.Piece, g.Kind[e] == KDrop, sea);
+        }
+
+        /// <summary>Changes whenever the map does, a mend included.</summary>
+        public object Stamp => m_ready?.G;
+
+        /// <summary>The part of the settlement its rounds keep to (-1: none), for RoundNear.</summary>
+        public int RoundPart()
+        {
+            Data d = m_ready;
+            Graph g = d?.G;
+            if (g == null || g.Count == 0) return -1;
+            int most = g.RoundMost;
+            if (g.RoundSize[most] == 0) return -1;
+            // round the stone: the largest part that comes within 6 m of it
+            int near = -1, w = Squares(6f);
+            for (int dx = -w; dx <= w; dx++)
+                for (int dz = -w; dz <= w; dz++)
+                    if (d.ByColumn.TryGetValue(ColumnKey(dx, dz), out ColRange col))
+                        for (int i = col.Start; i < col.Start + col.Count; i++)
+                            if (near < 0 || g.RoundSize[g.Round[i]] > g.RoundSize[near]) near = g.Round[i];
+            float metres = Cell * Cell;
+            return near >= 0 && PatrolRules.KeepsToMiddle(g.RoundSize[near] * metres, g.RoundSize[most] * metres) ? near : most;
+        }
+
+        /// <summary>
+        /// The nearest spot to this point in that part of the settlement, open ground first, at most 'search' metres along and
+        /// 'tall' up or down. False when there's none.
+        /// </summary>
+        public bool RoundNear(Vector3 p, float search, float tall, int part, out Vector3 at)
+        {
+            at = p;
+            Data d = m_ready;
+            Graph g = d?.G;
+            if (g == null || part < 0) return false;
+            int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell), w = Squares(search), best = -1;
+            float bestD = float.MaxValue;
+            for (int dx = -w; dx <= w; dx++)
+                for (int dz = -w; dz <= w; dz++)
+                {
+                    float flat = (dx * dx + dz * dz) * Cell * Cell;
+                    if (flat > search * search || flat >= bestD || !d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out ColRange col)) continue;
+                    for (int i = col.Start; i < col.Start + col.Count; i++)
+                    {
+                        if (g.Round[i] != part || g.Ways(i) < 3) continue;
+                        float dy = g.Spots[i].Y - p.y;
+                        if (Mathf.Abs(dy) > tall) continue;
+                        float far = flat + (g.Spots[i].Piece ? 4f : 0f) + dy * dy * 0.25f;
+                        if (far < bestD) { bestD = far; best = i; }
+                    }
+                }
+            if (best < 0) return false;
+            at = Pos(g.Spots[best]);
+            return true;
+        }
+
+        /// <summary>Straight from a to b without a step a round may not take. Gaps of a few steps, a tree's foot say, are let by.</summary>
+        public bool RoundLine(Vector3 a, Vector3 b)
+        {
+            Data d = m_ready;
+            Graph g = d?.G;
+            if (g == null) return false;
+            float sea = SeaLevel, len = Geo.FlatLen(b - a), y = a.y, atY = 0f, last = 0f;
+            int n = Mathf.Max(1, Mathf.CeilToInt(len / Cell));
+            bool had = false, piece = false;
+            for (int k = 0; k <= n; k++)
+            {
+                Vector3 p = Vector3.Lerp(a, b, k / (float)n);
+                float along = len * k / n;
+                int best = -1;
+                if (d.ByColumn.TryGetValue(ColumnKey(Mathf.RoundToInt((p.x - S.Center.x) / Cell), Mathf.RoundToInt((p.z - S.Center.z) / Cell)), out ColRange col))
+                    for (int i = col.Start; i < col.Start + col.Count; i++)
+                        if (Mathf.Abs(g.Spots[i].Y - y) <= 1f && (best < 0 || Mathf.Abs(g.Spots[i].Y - y) < Mathf.Abs(g.Spots[best].Y - y))) best = i;
+                if (best < 0)
+                {
+                    if (along - last > 0.8f) return false; // nowhere to stand: deep water, a drop, a wall
+                    continue;
+                }
+                Spot s = g.Spots[best];
+                if (!PatrolRules.IsDry(s.Y, sea)) return false;
+                if (had && !PatrolRules.Step(atY, s.Y, Mathf.Max(along - last, Cell * 1.42f), s.Piece || piece, Mathf.Abs(s.Y - atY) > MaxRise, sea)) return false;
+                had = true; piece = s.Piece; atY = y = s.Y; last = along;
+            }
+            return len - last <= 0.8f;
         }
 
         /// <summary>How many times this map has been built (a new one means new patrol points).</summary>
@@ -815,9 +914,12 @@ namespace Villagers
                 NewSpots.Add(new Spot { X = KeyX(key), Z = KeyZ(key), Y = p.y, Piece = piece, Path = path });
             }
 
+            private float Sea = -10000f; // read on the main thread, for Freeze
+
             private void StartLinking()
             {
                 Linking = true;
+                Sea = SeaLevel;
                 NextLink = 0;
                 LinkFrom.Clear();
                 for (int i = 0; i < NewSpots.Count; i++) LinkFrom.Add(BaseCount + i);
@@ -1217,6 +1319,10 @@ namespace Villagers
                     g.To[w] = m_et[e]; g.Len[w] = m_el[e]; g.Extra[w] = m_ex[e]; g.Kind[w] = m_ek[e];
                 }
                 g.Part = Components(g);
+                g.Round = Components(g, true, Sea);
+                g.RoundSize = new int[n];
+                for (int i = 0; i < n; i++)
+                    if (g.Off[i + 1] > g.Off[i] && ++g.RoundSize[g.Round[i]] > g.RoundSize[g.RoundMost]) g.RoundMost = g.Round[i];
                 // the column table and the counts for the swap, here instead of on the main thread (a whole
                 // build's swap took 179 ms in one frame). Only this map's builder changes its table, and only in Swap.
                 if (Cols == null) cols = new Dictionary<long, ColRange>(NewCols, s_keys);
@@ -1265,7 +1371,7 @@ namespace Villagers
         /// The joined-up parts of the map (links taken both ways), so a search between two parts that never meet
         /// stops at once instead of looking at every spot it can reach.
         /// </summary>
-        private static int[] Components(Graph g)
+        private static int[] Components(Graph g, bool round = false, float sea = 0f)
         {
             int n = g.Count;
             var part = new int[n];
@@ -1273,6 +1379,7 @@ namespace Villagers
             for (int i = 0; i < n; i++)
                 for (int e = g.Off[i]; e < g.Off[i + 1]; e++)
                 {
+                    if (round && !OnRound(g, i, e, sea)) continue;
                     int a = Root(part, i), b = Root(part, g.To[e]);
                     if (a != b) part[a < b ? b : a] = a < b ? a : b;
                 }
@@ -1332,6 +1439,8 @@ namespace Villagers
             internal Graph G;
             internal int Start, Goal, Limit, Epoch;
             internal float Est, PathCost;
+            internal bool Round;  // a guard's round: only ways it may take
+            internal float Sea;
             internal List<int> Cells;
             internal volatile int State; // 0 waiting, 1 found, 2 no way
             internal string Error;
@@ -1352,7 +1461,7 @@ namespace Villagers
         /// Asks for a way from one point to another, searched in the background. Null when the map isn't built, either point
         /// is off it, or too many are waiting this frame (LastBusy). A ticket may come back already done (no way at all).
         /// </summary>
-        internal RouteTicket RouteAsync(Vector3 from, Vector3 to, int maxSteps = 25000)
+        internal RouteTicket RouteAsync(Vector3 from, Vector3 to, int maxSteps = 25000, bool round = false)
         {
             LastBusy = false;
             Data d = m_ready;
@@ -1364,17 +1473,19 @@ namespace Villagers
             if (s_routesThisFrame >= MaxAskPerFrame || queued >= MaxQueued) { LastBusy = true; return null; }
             s_routesThisFrame++;
             int start = Nearest(d, g, from, 0.9f, 0.6f);
-            int goal = Nearest(d, g, to, 1.2f, 1.2f);
+            int goal = Nearest(d, g, to, 1.2f, 1.2f, round);
             if (start < 0 || goal < 0) { return null; }
             float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
             var t = new RouteTicket
             {
                 Map = this, D = d, G = g, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
                 Limit = Mathf.Min(2500000, Mathf.RoundToInt(maxSteps / (Cell * Cell))), // the same area (m²) on any grid
-                PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f),
+                Round = round, Sea = SeaLevel, PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f),
             };
             // Parts of the map that never meet: no way, at once.
             if (g.Part[start] != g.Part[goal]) { t.State = 2; return t; }
+            // the same for a round, unless they stand in the water or on a ledge now: the first steps lead out of it
+            if (round && g.Round[start] != g.Round[goal] && g.RoundSize[g.Round[start]] > 25 / (Cell * Cell)) { t.State = 2; return t; }
             EnsureWorker();
             lock (s_queue) s_queue.Enqueue(t);
             s_wake.Set();
@@ -1409,7 +1520,7 @@ namespace Villagers
                 onPath = new List<bool>(cells.Count);
                 foreach (int c in cells) onPath.Add(g.Spots[c].Path);
             }
-            Simplify(pts, keep, ladder, into, ladderAt, onPath);
+            Simplify(pts, keep, ladder, into, ladderAt, onPath, t.Round ? this : null);
             return into.Count > 0;
         }
 
@@ -1451,7 +1562,7 @@ namespace Villagers
         }
 
         /// <summary>The nearest spot to a point, on its floor: at most `below` under it and `above` over it, within 2 m.</summary>
-        private int Nearest(Data d, Graph g, Vector3 p, float below, float above)
+        private int Nearest(Data d, Graph g, Vector3 p, float below, float above, bool round = false)
         {
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int best = -1;
@@ -1465,7 +1576,7 @@ namespace Villagers
                     {
                         Spot s = g.Spots[i];
                         float dy = s.Y - p.y;
-                        if (dy < -below || dy > above || g.Ways(i) == 0) continue;
+                        if (dy < -below || dy > above || g.Ways(i) == 0 || (round && !PatrolRules.IsDry(s.Y, SeaLevel))) continue;
                         Vector3 q = Pos(s);
                         float dist = new Vector2(q.x - p.x, q.z - p.z).sqrMagnitude + dy * dy * 4f;
                         if (dist < bestD) { bestD = dist; best = i; }
@@ -1528,7 +1639,10 @@ namespace Villagers
                 {
                     int nb = to[e];
                     if (s_done[nb] == mark) continue;
+                    // out of the water or off a ledge first, if that's where they are; from there on only where a round may go
+                    if (t.Round && !OnRound(d, cur, e, t.Sea) && d.Round[cur] == d.Round[goal]) continue;
                     float along = len[e];
+                    if (t.Round && d.Round[cur] != d.Round[goal]) along *= 5f;
                     if (pathCost < 1f)
                     {
                         bool b = spots[nb].Path;
@@ -1546,7 +1660,7 @@ namespace Villagers
         }
 
         /// <summary>Keeps only the corners: a run of spots on one level that can be walked straight is one line.</summary>
-        private static void Simplify(List<Vector3> pts, List<bool> keep, List<Component> ladder, List<Vector3> into, List<Component> ladderAt, List<bool> onPath = null)
+        private static void Simplify(List<Vector3> pts, List<bool> keep, List<Component> ladder, List<Vector3> into, List<Component> ladderAt, List<bool> onPath = null, SettlementMap round = null)
         {
             if (pts.Count == 0) return;
             int i = 0;
@@ -1558,7 +1672,8 @@ namespace Villagers
                 if (ReferenceEquals(ladder[i], null))
                     while (j + 1 < pts.Count && !keep[j] && Mathf.Abs(pts[j + 1].y - pts[i].y) < 0.25f && Mathf.Abs(pts[j].y - pts[i].y) < 0.25f
                            && Vector3.Distance(pts[i], pts[j + 1]) < (onPath != null && onPath[i] ? 5f : 12f)
-                           && (onPath == null || onPath[j + 1] == onPath[i]) && Mover.Clear(pts[i], pts[j + 1]))
+                           && (onPath == null || onPath[j + 1] == onPath[i]) && Mover.Clear(pts[i], pts[j + 1])
+                           && (round == null || round.RoundLine(pts[i], pts[j + 1])))
                         j++;
                 into.Add(pts[j]);
                 ladderAt?.Add(ladder[j]);

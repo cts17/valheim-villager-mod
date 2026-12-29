@@ -19,6 +19,11 @@ namespace Villagers
     ///    starting work. Each gains GatherCheer happiness; players standing at the site are blessed for free.
     ///  - At dusk the Priest holds a rite at the site, which raises the settlement's fallen for free (see Respawner).
     ///  - A steward heals residents SiteHealing times faster inside the site.
+    ///  - The site has a grade (FaithRules.Grade), by its centerpiece, lights, seats and decoration: a better one makes the
+    ///    gathering cheer more and the blessing last longer. The leading Priest looks it over, and it's kept on the sign.
+    ///  - A boss's trophy on an item stand in the site can be dedicated: picked in the sign's window, done by the leading
+    ///    Priest, one at a time. As long as it hangs there, the settlement's villagers take SiteTrophyShield less damage from
+    ///    that boss's biome, at a work camp too, and so do players while blessed here. Shrine or church, only the words differ.
     /// </summary>
     internal static class Faith
     {
@@ -27,12 +32,14 @@ namespace Villagers
         public sealed class Words
         {
             public string Site, Job, Gathering, Greeting;
+            public string Trophy, Doing, Done, News; // a boss's trophy: its line in the window, what the Priest is doing, says, and what the saga says ({0}: the boss)
             public string[] Sayings;
         }
 
         private static readonly Words s_nordic = new Words
         {
             Site = "Nordic shrine", Job = "Godi", Gathering = "Offering", Greeting = "Odin sees you, friend.",
+            Trophy = "Patron", Doing = "dedicating the shrine to {0}", Done = "Hail, {0}! Lend us your strength.", News = "dedicated the shrine to {0}",
             Sayings = new[]
             {
                 "The All-father sees every hand that works.", "May the gods keep your hearth warm.", "Hail to those who sail the long road.",
@@ -43,6 +50,7 @@ namespace Villagers
         private static readonly Words s_church = new Words
         {
             Site = "Church", Job = "Priest", Gathering = "Service", Greeting = "Peace be with you.",
+            Trophy = "Thanksgiving", Doing = "giving thanks for the fall of {0}", Done = "We were delivered from {0}. Give thanks!", News = "gave thanks for the fall of {0}",
             Sayings = new[]
             {
                 "Bless this house and all who work in it.", "Rest comes to the faithful.", "Be kind to one another today.",
@@ -69,8 +77,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// The site's focal point: an item stand first, then a standing brazier or fire, then a table, else the sign. Its
-        /// position and which way it faces.
+        /// The site's focal point: an item stand first (at a shrine the dedicated boss's trophy, else the boss's trophy
+        /// nearest to the sign, before any other), then a standing brazier or fire, then a table, else the sign. Its position and which way it faces.
         /// </summary>
         public static Vector3 Focal(RoleSign site, out Vector3 forward)
         {
@@ -93,15 +101,195 @@ namespace Villagers
         {
             Piece best = null;
             int rank = int.MaxValue;
+            bool shrine = site.Style == Style.Nordic;
             foreach (Piece p in site.PiecesInside())
             {
                 if (p == null) continue;
+                if (shrine && HoldsBoss(p))
+                {
+                    int boss = Holds(p, site.Dedicated) ? -2 : -1; // the patron's before any other
+                    if (boss < rank || (boss == rank && Vector3.Distance(p.transform.position, site.transform.position) < Vector3.Distance(best.transform.position, site.transform.position)))
+                    {
+                        best = p;
+                        rank = boss;
+                    }
+                    continue;
+                }
                 string n = p.gameObject.name.ToLowerInvariant();
                 int r = p.GetComponent<ItemStand>() != null ? 0 : n.Contains("brazier") ? 1 : p.GetComponent<Fireplace>() != null && !n.Contains("torch") && !n.Contains("sconce") ? 2
                       : n.Contains("table") ? 3 : int.MaxValue;
                 if (r < rank) { rank = r; best = p; }
             }
             return best;
+        }
+
+        // ---------- how well the site is kept ----------
+
+        private static readonly HashSet<int> s_bosses = new HashSet<int>(BiomeInfo.BossTrophies.Select(n => n.GetStableHashCode())); // an item stand keeps its item as this number
+
+        private static int ItemOn(Piece p)
+        {
+            ItemStand stand = p.GetComponent<ItemStand>();
+            return stand != null && stand.m_nview != null && stand.m_nview.IsValid() ? stand.GetAttachedItem() : 0;
+        }
+
+        /// <summary>An item stand with a boss's trophy on it.</summary>
+        private static bool HoldsBoss(Piece p) => s_bosses.Contains(ItemOn(p));
+
+        /// <summary>An item stand with this trophy on it.</summary>
+        private static bool Holds(Piece p, string trophy) => !string.IsNullOrEmpty(trophy) && ItemOn(p) == trophy.GetStableHashCode();
+
+        // ---------- the dedicated trophy ----------
+
+        public static bool ShieldOn => VillagerConfig.SiteTrophyShield.Value > 0f;
+
+        /// <summary>The item stand in the site with this trophy on it, or null.</summary>
+        internal static Piece StandOf(RoleSign site, string trophy)
+        {
+            if (!string.IsNullOrEmpty(trophy)) foreach (Piece p in site.PiecesInside()) if (p != null && Holds(p, trophy)) return p;
+            return null;
+        }
+
+        /// <summary>The boss of a trophy, to go inside a sentence ("the Elder").</summary>
+        internal static string BossOf(string trophy)
+        {
+            int i = System.Array.IndexOf(BiomeInfo.BossTrophies, trophy);
+            if (i < 0) return "";
+            string n = BiomeInfo.BossNames[i];
+            return n.StartsWith("The ") ? "the " + n.Substring(4) : n;
+        }
+
+        /// <summary>The biome the site's dedicated trophy protects from while it hangs there, else -1. Looked at every 5 s at most.</summary>
+        public static int ShieldOf(RoleSign site)
+        {
+            if (site == null || !ShieldOn) return -1;
+            if (Time.time < site.ShieldUntil) return site.Shield;
+            string trophy = site.Dedicated;
+            site.Shield = StandOf(site, trophy) != null ? System.Array.IndexOf(BiomeInfo.BossTrophies, trophy) : -1;
+            site.ShieldUntil = Time.time + 5f;
+            return site.Shield;
+        }
+
+        /// <summary>"10% less damage from the Swamp"</summary>
+        internal static string ShieldText(int biome) => $"{VillagerConfig.SiteTrophyShield.Value * 100f:0.#}% less damage from the {BiomeInfo.Names[biome]}";
+
+        private static readonly int K_Shield = "vlg_site_shield".GetStableHashCode(); // on a villager: the biome they're protected from, plus one
+
+        /// <summary>
+        /// Every 10 s, on the game that runs the villager: one at home takes over what the site gives. It's kept on them, so
+        /// it goes along to a work camp, where the site isn't loaded.
+        /// </summary>
+        public static void ShieldTick(Villager v)
+        {
+            if (!v.IsRunHere || !v.HasHome || v.CurrentMode != Villager.Mode.Work || Expedition.IsAway(v)) return;
+            Settlement home = Settlement.For(v.Center, v.Radius);
+            if (home == null) return;
+            int now = ShieldOf(home.SignOf(RoleSign.Role.ReligiousSite)) + 1;
+            if (now == v.Zdo.GetInt(K_Shield, 0)) return;
+            if (!Net.AreaLoaded(v.Center, v.Radius)) return; // the site may only be loading in: next time
+            v.Zdo.Set(K_Shield, now);
+        }
+
+        /// <summary>A hit about to land on a villager or a player (DamagePath, on the game that runs them): less from the biome they're protected from.</summary>
+        internal static void OnHit(Villager v, Player p, HitData hit)
+        {
+            if (!ShieldOn || hit == null) return;
+            int biome = v != null ? (v.CurrentMode == Villager.Mode.Work ? v.Zdo.GetInt(K_Shield, 0) - 1 : -1)
+                : p != null && p == Player.m_localPlayer && IsBlessed(p) ? s_shield : -1;
+            if (biome < 0) return;
+            Character by = hit.GetAttacker();
+            if (by == null || by.IsPlayer() || by.IsTamed() || by.GetComponent<Villager>() != null) return;
+            float f = FaithRules.Shield(biome, Utils.GetPrefabName(by.gameObject), VillagerConfig.SiteTrophyShield.Value);
+            if (f < 1f) hit.ApplyModifier(f);
+        }
+
+        /// <summary>For the building window: the boss trophies hanging here, to pick the one that counts.</summary>
+        public static void TrophyFacts(Parts b, RoleSign site, bool priest, System.Action<string> pick)
+        {
+            Words w = Titles(site.Style);
+            string on = site.Dedicated, next = site.DedicateNext;
+            int biome = ShieldOf(site);
+            if (biome >= 0) b.Fact($"Damage from the {BiomeInfo.Names[biome]}", $"-{VillagerConfig.SiteTrophyShield.Value * 100f:0.#} %");
+            List<string> here = Trophies.In(site).Where(Trophies.IsBoss).ToList();
+            foreach (string t in here)
+            {
+                string trophy = t;
+                int i = System.Array.IndexOf(BiomeInfo.BossTrophies, t);
+                bool active = t == on, waits = t == next;
+                b.Row(VillagerIcons.Find(t), BiomeInfo.BossNames[i], BiomeInfo.Names[i], active ? "Active" : waits ? "Next" : "", active, () => pick(active ? "" : trophy)).About =
+                    active ? "Protects your people" : waits ? $"The {w.Job} will see to it" : $"Ask the {w.Job}";
+            }
+            if (here.Count == 0) b.Text("Hang a boss trophy on an item stand in here");
+            if (on.Length > 0 && !here.Contains(on)) b.Text(UiKit.Col(KitLook.HexNeeds, $"The trophy of {BossOf(on)} is down"));
+            if (next.Length > 0 && !here.Contains(next)) b.Text(UiKit.Col(KitLook.HexNeeds, $"The trophy of {BossOf(next)} is down"));
+            else if (next.Length > 0 && !priest) b.Text(UiKit.Col(KitLook.HexNeeds, $"Needs a {w.Job}"));
+            b.More($"Villagers who live here take less damage from that boss's biome for as long as the trophy hangs. So do players while blessed here.\nOne at a time. The {w.Job} sees to it at work.");
+        }
+
+        /// <summary>What stands in the site now, counted at most every 5 s.</summary>
+        public static FaithRules.Site Count(RoleSign site)
+        {
+            if (Time.time < site.CountedUntil) return site.Counted;
+            Focal(site, out _);
+            var c = new FaithRules.Site { Centre = site.Focal != null };
+            bool church = site.Style == Style.Church;
+            var kinds = new HashSet<string>();
+            foreach (Piece p in site.PiecesInside())
+            {
+                if (p == null) continue;
+                Fireplace fire = p.GetComponent<Fireplace>();
+                if (fire != null && fire.m_nview != null && fire.m_nview.IsValid() && fire.IsBurning()) c.Lights++;
+                int seats = p.GetComponentsInChildren<Chair>().Length;
+                c.Seats += seats;
+                string name = Utils.GetPrefabName(p.gameObject);
+                if (p.m_comfort > 0 && fire == null && seats == 0 && p.GetComponent<Bed>() == null) kinds.Add(name);
+                if (!c.Fine)
+                    c.Fine = church ? (p.GetComponent<ItemStand>() != null || name.ToLowerInvariant().Contains("table")) && RoleSign.UnderRoof(p.transform.position)
+                                    : HoldsBoss(p);
+            }
+            c.Kinds = kinds.Count;
+            site.Counted = c;
+            site.CountedUntil = Time.time + 5f;
+            return c;
+        }
+
+        /// <summary>The site's grade as the Priest last found it (Plain with SiteGrades off, or no site).</summary>
+        public static FaithRules.Grade GradeOf(RoleSign site) =>
+            site == null || !VillagerConfig.SiteGrades.Value ? FaithRules.Grade.Plain : site.SiteGrade;
+
+        /// <summary>From the leading Priest at work, once the fires are seen to: a better grade counts at once, a worse one the next morning.</summary>
+        internal static void LookOver(RoleSign site)
+        {
+            if (!VillagerConfig.SiteGrades.Value || !site.AllHere) return; // half a building would count for less
+            int today = Pastimes.Today;
+            bool first = site.GradedDay != today;
+            site.CountedUntil = 0f;
+            FaithRules.Grade had = site.SiteGrade, now = FaithRules.Keep(had, FaithRules.Of(Count(site)), first);
+            if (first || now != had) site.SetGrade(now, today);
+        }
+
+        /// <summary>Happiness from a gathering at this site.</summary>
+        public static float CheerAt(RoleSign site) => FaithRules.With(VillagerConfig.GatherCheer.Value, VillagerConfig.SiteGradeCheer.Value, GradeOf(site));
+
+        /// <summary>Minutes a blessing lasts from a Priest of this site (null: a settlement without one).</summary>
+        public static float BlessMinutes(RoleSign site) => Mathf.Max(1f, FaithRules.With(VillagerConfig.BlessMinutes.Value, VillagerConfig.SiteGradeBless.Value, GradeOf(site)));
+
+        /// <summary>For the building window: the grade, what it gives, then what the next one asks (the best one: what keeps it).</summary>
+        public static void GradeFacts(Parts b, RoleSign site)
+        {
+            FaithRules.Grade g = GradeOf(site);
+            FaithRules.Site c = Count(site);
+            b.Fact("Gathering", $"+{CheerAt(site):0} happiness");
+            b.Fact("Blessing", $"{BlessMinutes(site):0} min");
+            FaithRules.Grade to = g == FaithRules.Grade.Hallowed ? g : g + 1;
+            b.Cap(to == g ? "Keeps it" : $"For {to}");
+            b.Done(to == FaithRules.Grade.Kept ? "Stand, brazier, fire or table" : site.Style == Style.Church ? "Table or item stand under a roof" : "Boss trophy on an item stand", FaithRules.Centre(c, to));
+            void Need(string what, int have, int want) => b.Done($"{what} {have}/{want}", have >= want);
+            Need("Lights burning", c.Lights, FaithRules.Lights(to));
+            Need("Seats", c.Seats, FaithRules.Seats(to));
+            Need("Kinds of decoration", c.Kinds, FaithRules.Kinds(to));
+            if (to != g && FaithRules.Meets(c, to)) b.Text("Counts once the Priest has seen it");
+            b.More("Rugs, banners or tables: anything that adds comfort. Each kind counts once.\nLosing something counts the next morning.");
         }
 
         /// <summary>For the building window: whether anyone serves here, then how many fallen wait for the rite.</summary>
@@ -179,7 +367,9 @@ namespace Villagers
                 {
                     v.Zdo.Set(K_Gathered, today);
                     if (v.Holds(Villager.JobType.Priest) && MayPray(v)) v.Zdo.Set(K_Prayed, today); // the gathering is the morning prayers
-                    if (VillagerConfig.GatherCheer.Value > 0f) Needs.RPC_Cheer(v, VillagerConfig.GatherCheer.Value);
+                    float cheer = CheerAt(site);
+                    if (cheer > 0f) Mood.Add(v, Mood.Gathering, $"the {w.Gathering}", Mathf.Min(cheer, 30f), 2f);
+                    if (v.Holds(Villager.JobType.Priest)) Leveling.Work(v, leads ? 5f : 2f); // the others said their prayers
                     if (!leads) Emotes.Play(v, "kneel");
                     if (leads) Saga.Note(v.HomePos, $"{v.FullName} led the {w.Gathering}");
                 }
@@ -269,6 +459,7 @@ namespace Villagers
             p.Said += dt;
             if (p.Said < PrayerSeconds) return "saying the morning prayers";
             v.Zdo.Set(K_Prayed, Pastimes.Today);
+            Leveling.Work(v, 2f);
             Emotes.Stop(v);
             return "said the morning prayers";
         }
@@ -305,8 +496,9 @@ namespace Villagers
             Vector3 at = Focal(site, out _);
             if (Vector3.Distance(p.transform.position, at) > 12f && !site.Covers(p.transform.position)) return;
             Words w = Titles(site.Style);
-            Apply(p);
-            p.Message(MessageHud.MessageType.Center, $"You joined the {w.Gathering}. Blessed {VillagerConfig.BlessMinutes.Value:0} min: no skill loss");
+            float minutes = BlessMinutes(site);
+            string gives = Apply(p, minutes, site);
+            p.Message(MessageHud.MessageType.Center, $"You joined the {w.Gathering}. Blessed {minutes:0} min: {gives}");
         }
 
         // ---------- Blessed ----------
@@ -315,6 +507,7 @@ namespace Villagers
         private const string K_BlessDay = "vlg_blessed_day"; // on the player: the game day of their last blessing
         private static StatusEffect s_effect;
         private static float s_until;
+        private static int s_shield = -1; // the biome this player's blessing protects from
 
         /// <summary>Plugin.Awake: the Blessed status effect, shown with the others.</summary>
         public static void RegisterEffect()
@@ -359,18 +552,30 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, notYet);
                 return;
             }
-            Apply(p);
+            RoleSign site = priest != null ? SiteSign(priest.Center, priest.Radius) : null;
+            float minutes = BlessMinutes(site);
+            string gives = Apply(p, minutes, site);
             if (priest != null)
             {
                 Speech.Say(priest, w.Greeting);
                 priest.m_ai.LookAt(p.transform.position);
             }
-            p.Message(MessageHud.MessageType.Center, $"{w.Greeting} Blessed {VillagerConfig.BlessMinutes.Value:0} min: no skill loss");
+            p.Message(MessageHud.MessageType.Center, $"{w.Greeting} Blessed {minutes:0} min: {gives}");
         }
 
-        private static void Apply(Player p)
+        /// <summary>Blesses them, and says in words what it gives.</summary>
+        private static string Apply(Player p, float minutes, RoleSign site)
         {
-            float seconds = Mathf.Max(60f, VillagerConfig.BlessMinutes.Value * 60f);
+            int biome = ShieldOf(site);
+            string gives = biome >= 0 ? $"no skill loss, {ShieldText(biome)}" : "no skill loss";
+            if (p == Player.m_localPlayer) s_shield = biome;
+            Show(p, minutes, char.ToUpper(gives[0]) + gives.Substring(1));
+            return gives;
+        }
+
+        private static void Show(Player p, float minutes, string tooltip)
+        {
+            float seconds = minutes * 60f;
             if (p.m_customData != null) p.m_customData[K_BlessDay] = Pastimes.Today.ToString(CultureInfo.InvariantCulture);
             if (p == Player.m_localPlayer) s_until = Time.time + seconds;
             if (s_effect == null) return;
@@ -379,15 +584,16 @@ namespace Villagers
                 SEMan seman = p.GetSEMan();
                 if (s_effect.m_icon == null) s_effect.m_icon = VillagerIcons.Find("Thunderstone|TrophyEikthyr|SurtlingCore");
                 s_effect.m_ttl = seconds;
+                s_effect.m_tooltip = tooltip;
                 StatusEffect have = seman.GetStatusEffect(s_effect.NameHash());
-                if (have != null) { have.m_ttl = seconds; have.ResetTime(); return; }
+                if (have != null) { have.m_ttl = seconds; have.m_tooltip = tooltip; have.ResetTime(); return; }
                 seman.AddStatusEffect(s_effect, true);
             }
             catch (System.Exception e) { VLog.Once("blessed-se", "The Blessed effect couldn't be shown (the blessing still works): " + e.Message); }
         }
 
         /// <summary>A world left or joined: the timer belongs to the last character.</summary>
-        internal static void ResetWorld() { s_until = 0f; s_nextAct.Clear(); s_prayers.Clear(); }
+        internal static void ResetWorld() { s_until = 0f; s_shield = -1; s_nextAct.Clear(); s_prayers.Clear(); }
     }
 
     /// <summary>While Blessed, dying lowers no skills.</summary>
@@ -405,7 +611,8 @@ namespace Villagers
 
     /// <summary>
     /// The Priest (Godi at a Nordic shrine). Tends the Religious site: keeps its fires lit from the settlement's
-    /// chests (the site's own first), then stands at its focal point. Players get a blessing from them (Faith.Bless); they
+    /// chests (the site's own first), goes to see whoever needs them (the round: the grieving, rivals, the unhappy; whom is
+    /// up to FaithRules), and stands at its focal point between visits. Players get a blessing from them (Faith.Bless); they
     /// lead the gathering every few mornings, read the omens at dusk in place of the steward, and hold the dusk rite that
     /// raises the settlement's fallen. With more than one Priest, the one with the lowest id leads and the others tend.
     /// </summary>
@@ -418,8 +625,22 @@ namespace Villagers
         private Fireplace m_fire;
         private float m_lookAt, m_actAt;
 
-        protected override bool Busy => m_fire != null;
-        protected override string BusyWith => m_fire != null ? "the site's fire" : "the site";
+        protected override bool Busy => m_fire != null || m_soul != null;
+        protected override string BusyWith => m_fire != null ? "the site's fire" : m_soul ? "a visit to " + m_soul.VName : "the site";
+
+        protected override void Abandon()
+        {
+            if (m_fire) Ignore(m_fire, 120f);
+            m_fire = null;
+            DropVisit(120f);
+            base.Abandon();
+        }
+
+        public override void Leave()
+        {
+            base.Leave();
+            DropVisit(0f);
+        }
 
         /// <summary>True when this settlement has a Priest at work.</summary>
         public static bool Present(Vector3 center, float radius) =>
@@ -461,12 +682,15 @@ namespace Villagers
             if (V.Part == ShiftRules.Part.Evening) // on duty in the evening: the omens and the dusk rite, as for one with the evening off
             {
                 Omens.Evening(V);
-                if (Rite(V, dt, out string rite)) { V.SetStatus(rite); Progress(); return; }
+                if (Rite(V, dt, out string rite)) { DropVisit(0f); V.SetStatus(rite); Progress(); return; }
             }
-            if (TendFire(site, dt, w)) return;
+            if (m_soul == null && TendFire(site, dt, w)) return;
+            bool leads = IsLeader(V);
+            if (leads && V.IsRunHere && m_firesDay == Pastimes.Today && Time.time >= m_gradeAt) { m_gradeAt = Time.time + 60f; Faith.LookOver(site); }
+            if (m_soul == null && leads && DedicateTick(site, dt, w)) return;
+            if (VisitTick(site, dt)) return;
 
             Vector3 at = Faith.Focal(site, out Vector3 fwd);
-            bool leads = IsLeader(V);
             Vector3 spot = Spot(V, at, fwd, leads);
             Go g = GoTo(site, spot, 1.2f, dt, false);
             if (g == Go.GaveUp) { Idle($"can't reach the {w.Site.ToLowerInvariant()}", dt); return; }
@@ -479,6 +703,188 @@ namespace Villagers
             m_actAt = Time.time + Random.Range(60f, 120f);
             if (Random.value < 0.5f) Emotes.Play(V, "kneel");
             else if (Players.AnyWithin(V.transform.position, 12f)) Speech.Chat(V, w.Sayings[Random.Range(0, w.Sayings.Length)]);
+        }
+
+        // ---------- the boss's trophy ----------
+
+        private string m_trophy = "";   // the one being dedicated
+        private float m_trophyTill = -1f, m_trophyTick, m_trophyAt;
+        private bool m_fromAfar;        // no way to its stand: done from the Priest's own place
+
+        /// <summary>Dedicates the trophy picked in the site's window: goes up to it, kneels a while, then it counts. False when there's none to see to.</summary>
+        private bool DedicateTick(RoleSign site, float dt, Faith.Words w)
+        {
+            if (!V.IsRunHere || !Faith.ShieldOn || Time.time < m_trophyAt) return false;
+            string trophy = site.DedicateNext;
+            Piece stand = Faith.StandOf(site, trophy);
+            if (stand == null) return false; // taken down since: once it hangs again
+            if (trophy != m_trophy) { m_trophy = trophy; m_fromAfar = false; m_trophyTill = -1f; }
+            if (Time.time - m_trophyTick > 6f) m_trophyTill = -1f; // something came between: kneel again
+            m_trophyTick = Time.time;
+            string boss = Faith.BossOf(trophy);
+            if (m_trophyTill < 0f)
+            {
+                V.SetStatus($"going to the trophy of {boss}");
+                Vector3 at = Faith.Focal(site, out Vector3 fwd);
+                Go g = m_fromAfar ? GoTo(site, Spot(V, at, fwd, true), 1.2f, dt, false) : GoTo(stand, stand.transform.position, 2.5f, dt, false);
+                if (g == Go.GaveUp)
+                {
+                    if (m_fromAfar) m_trophyAt = Time.time + 120f;
+                    m_fromAfar = !m_fromAfar;
+                    return m_fromAfar;
+                }
+                if (g != Go.Arrived) return true;
+                m_trophyTill = Time.time + 10f;
+                V.StopMoving();
+                V.Face(stand.transform.position - V.transform.position);
+                Emotes.Play(V, "kneel");
+            }
+            V.StopMoving();
+            V.SetStatus(string.Format(w.Doing, boss));
+            Progress();
+            if (Time.time < m_trophyTill) return true;
+            m_trophyTill = -1f;
+            site.Dedicate(trophy);
+            Emotes.Stop(V);
+            Speech.Say(V, string.Format(w.Done, boss));
+            Saga.Note(V.HomePos, $"{V.FullName} {string.Format(w.News, boss)}");
+            Leveling.Work(V, 3f);
+            return true;
+        }
+
+        // ---------- the daily round ----------
+
+        private int m_firesDay = -1; // the last day a look round the site found every fire lit, or out of reach
+        private float m_gradeAt;
+        private Villager m_soul, m_rival; // whom they're going to see, and the one that person has fallen out with
+        private FaithRules.Visit m_why = FaithRules.Visit.None;
+        private float m_visitAt = Time.time + 20f, m_visitTick;
+        private float m_talkTill = -1f; // -1: not with them yet
+        private const float RivalsNear = 25f;
+        private static readonly int K_Visited = "vlg_visit_day".GetStableHashCode(); // on the one visited: the day of the last visit
+
+        /// <summary>A resident at home who can be spoken to: not asleep, fighting, down, at a gathering, at the training yard, or on a trip or about to leave on one.</summary>
+        private bool MayVisit(Villager o) =>
+            o && o != V && o.IsValid && o.IsRunHere && o.HasHome && o.CurrentMode == Villager.Mode.Work && Vector3.Distance(o.HomePos, V.HomePos) < 1f
+            && Social.Usable(o) && !o.InCombat && Expedition.State(o) == Expedition.Home && !Expedition.MidTrip(o) && !TrainingYard.Called(o, out _) && Routine.PhaseOf(o) != Routine.Phase.Sleep && !Social.Occupied(o)
+            && Vector3.Distance(o.transform.position, V.Center) <= V.Radius + 5f;
+
+        private void DropVisit(float leaveAlone)
+        {
+            if (m_soul == null && m_why == FaithRules.Visit.None) return;
+            if (m_soul && leaveAlone > 0f) Ignore(m_soul, leaveAlone);
+            m_soul = m_rival = null;
+            m_why = FaithRules.Visit.None;
+            m_talkTill = -1f;
+            Claims.Release(V);
+        }
+
+        /// <summary>Who needs a visit most, if anyone (FaithRules.Next).</summary>
+        private bool FindSoul()
+        {
+            var who = new List<Villager>();
+            var souls = new List<FaithRules.Soul>();
+            var near = new List<Villager>();
+            foreach (Villager o in Villager.Instances) if (MayVisit(o)) near.Add(o);
+            foreach (Villager o in near)
+            {
+                if (o.OnDuty(Villager.JobType.Priest) || Time.time < o.HurryUntil || Talks.Talking(o) || !Free(o)) continue;
+                who.Add(o);
+                souls.Add(new FaithRules.Soul
+                {
+                    Grief = Needs.On ? Mood.GriefOf(o) : 0f, Rival = RivalOf(o, near) != null, Happy = Needs.On ? Needs.Happiness(o) : 100f,
+                    LastVisit = o.Zdo.GetInt(K_Visited, -100), Far = Vector3.Distance(o.transform.position, V.transform.position),
+                });
+            }
+            int i = FaithRules.Next(souls, Pastimes.Today, out m_why);
+            if (i < 0) return false;
+            m_soul = who[i];
+            m_rival = m_why == FaithRules.Visit.Rivals ? RivalOf(m_soul, near) : null;
+            return true;
+        }
+
+        private static Villager RivalOf(Villager o, List<Villager> near)
+        {
+            if (!Bonds.On || VillagerConfig.VisitMends.Value <= 0f) return null;
+            foreach (Villager r in near)
+                if (r != o && Vector3.Distance(r.transform.position, o.transform.position) < RivalsNear && Bonds.MayMend(o, r)) return r;
+            return null;
+        }
+
+        /// <summary>Goes to see whoever needs it, talks with them, then waits a while before the next. False when there's nobody to see now.</summary>
+        private bool VisitTick(RoleSign site, float dt)
+        {
+            if (!V.IsRunHere) return false;
+            if (m_soul == null)
+            {
+                DropVisit(0f); // someone who's gone since
+                if (!VillagerConfig.PriestVisits.Value || Time.time < m_visitAt) return false;
+                m_visitAt = Time.time + 5f;
+                if (RaidAlarm.On(V.Center, V.Radius) || !FindSoul()) return false;
+                Progress();
+            }
+            else if (!MayVisit(m_soul) || RaidAlarm.On(V.Center, V.Radius)) { DropVisit(30f); return false; }
+
+            Claims.Claim(V, m_soul);
+            bool cameBetween = Time.time - m_visitTick > 6f; // a fight, a meal: begin the talk again
+            m_visitTick = Time.time;
+            if (m_talkTill < 0f || cameBetween || Vector3.Distance(V.transform.position, m_soul.transform.position) > 4f)
+            {
+                m_talkTill = -1f;
+                V.SetStatus($"going to visit {m_soul.VName}");
+                Go g = GoTo(m_soul, m_soul.transform.position, 1.8f, dt, false);
+                if (g == Go.GaveUp) { DropVisit(120f); return false; }
+                if (g != Go.Arrived) return true;
+                m_talkTill = Time.time + Greet(site);
+            }
+            V.StopMoving();
+            V.Face(m_soul.transform.position - V.transform.position);
+            m_soul.m_social.Hold(3f, V.transform); // far from players a Priest looks every 2 to 3 s
+            V.SetStatus($"visiting {m_soul.VName}");
+            Progress();
+            if (Time.time < m_talkTill) return true;
+            Visited(site);
+            return true;
+        }
+
+        /// <summary>Begins the talk, in words when someone is near enough to hear. Returns how long it takes.</summary>
+        private float Greet(RoleSign site)
+        {
+            const float usual = 12f;
+            Vector3 at = V.transform.position;
+            if (Social.Heard(at) && Speech.MayChat(at))
+            {
+                HashSet<string> f = Social.Facts(V);
+                Social.About(m_soul, "b:", f);
+                f.Add(site.Style == Faith.Style.Church ? "church" : "shrine");
+                string why = m_why == FaithRules.Visit.Grief ? "visit:grief" : m_why == FaithRules.Visit.Rivals ? "visit:rivals" : "visit:low";
+                f.Add(why);
+                var names = new Dictionary<string, string> { ["a"] = V.VName, ["b"] = m_soul.VName };
+                if (m_rival) names["other"] = m_rival.VName;
+                float said = Talks.Start(Talks.Pick("visit", f, 2, why), new List<Villager> { V, m_soul }, names, false);
+                if (said > 0f) return Mathf.Clamp(said, 8f, 18f);
+            }
+            Social.Gesture(V, m_why == FaithRules.Visit.Grief ? "bow" : "wave", true);
+            return usual;
+        }
+
+        private void Visited(RoleSign site)
+        {
+            Villager o = m_soul;
+            switch (m_why)
+            {
+                case FaithRules.Visit.Grief: Mood.EaseGrief(o); break;
+                case FaithRules.Visit.Rivals: if (MayVisit(m_rival)) Bonds.Mend(o, m_rival, VillagerConfig.VisitMends.Value); break;
+                default:
+                    if (VillagerConfig.VisitCheer.Value > 0f)
+                        Mood.Add(o, Mood.Visit, $"a visit from the {Faith.Titles(site.Style).Job}", Mathf.Min(VillagerConfig.VisitCheer.Value, 30f), FaithRules.VisitDays);
+                    break;
+            }
+            o.Zdo.Set(K_Visited, Pastimes.Today);
+            WorkLog.Add(V, "#visit", 1);
+            Leveling.Work(V, 2f);
+            DropVisit(0f);
+            m_visitAt = Time.time + Mathf.Max(10f, VillagerConfig.VisitMinutes.Value * 60f);
         }
 
         /// <summary>A fire, brazier or torch at the site that has gone out: fuel from the chests, then into it.</summary>
@@ -495,7 +901,7 @@ namespace Villagers
                     if (f == null || f.m_fuelItem == null || f.m_nview == null || !f.m_nview.IsValid() || !Free(f)) continue;
                     if (Refuel.Dead(Fuel(f)) && f.m_maxFuel >= 1f) { m_fire = f; break; }
                 }
-                if (m_fire == null) return false;
+                if (m_fire == null) { m_firesDay = Pastimes.Today; return false; }
             }
             string fuel = m_fire.m_fuelItem.m_itemData.m_shared.m_name;
             int need = Mathf.Max(1, Mathf.FloorToInt(m_fire.m_maxFuel - Fuel(m_fire)));
@@ -513,7 +919,7 @@ namespace Villagers
             if (g != Go.Arrived) return true;
             int n = Mathf.Min(V.Pack.CountItems(fuel), need);
             for (int i = 0; i < n; i++) m_fire.m_nview.InvokeRPC("RPC_AddFuel");
-            if (n > 0) { V.Pack.RemoveItem(fuel, n); Progress(); WorkLog.Add(V, "#lit", 1); }
+            if (n > 0) { V.Pack.RemoveItem(fuel, n); Progress(); WorkLog.Add(V, "#lit", 1); Leveling.Work(V, 0.5f); m_gradeAt = Time.time + 10f; } // it takes a moment to burn
             m_fire = null;
             return true;
         }
@@ -567,6 +973,7 @@ namespace Villagers
             v.StopMoving();
             v.Face(at - v.transform.position);
             v.Zdo.Set(K_RiteDay, today);
+            Leveling.Work(v, 3f);
             Emotes.Play(v, "kneel");
             Speech.Say(v, site.Style == Faith.Style.Church ? "Rise, all who fell in our service." : "Rise, you who fell. The All-father sends you back.");
             SettlementBanner b = SettlementBanner.FindAtHome(v.HomePos);

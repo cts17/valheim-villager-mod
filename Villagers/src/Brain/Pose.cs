@@ -57,6 +57,7 @@ namespace Villagers
         {
             if (piece == null) return false;
             if (s_inUse.TryGetValue(piece.GetInstanceID(), out Villager v) && v != null && v != by && v.m_pose.On == piece) return true;
+            if (piece is ShipControlls) return false; // a player at the rudder is asked about first; one only standing there gets nudged aside
             // s_inUse only knows villagers run on this game. A player sitting there, or a villager run on another PC,
             // shows as someone already at the seat's attach point.
             Vector3 seat = SeatPoint(piece);
@@ -81,6 +82,7 @@ namespace Villagers
             {
                 t = null;
                 if (piece is Chair ch) t = ch.m_attachPoint;
+                else if (piece is ShipControlls helm) t = helm.m_attachPoint;
                 else if (piece is Bed bed) t = bed.m_spawnPoint; // directly
                 if (s_seatPoints.Count > 512) s_seatPoints.Clear();
                 s_seatPoints[id] = t;

@@ -104,7 +104,7 @@ namespace Villagers
         private static string Doing(Villager v)
         {
             if (v.IsDown) return UiKit.Col(KitLook.HexBad, "Down");
-            string job = v.Shifts.Day >= 0 ? Villager.JobName((Villager.JobType)v.Shifts.Day) : "Watch";
+            string job = TrainingYard.IsMaster(v) ? "Weaponmaster" : v.Shifts.Day >= 0 ? Villager.JobName((Villager.JobType)v.Shifts.Day) : "Watch";
             if (v.CurrentMode == Villager.Mode.Follow) return job + ", following";
             if (v.CurrentMode == Villager.Mode.Wait) return job + ", waiting";
             string status = v.Status;
@@ -469,7 +469,7 @@ namespace Villagers
             "Watches the settlement, fights what comes", "Wood", "Stone, ore", "Picks berries, mushrooms, herbs", "Fires, smelting",
             "Shop", "Crops", "Meals", "Hauling", "Smelts bars, forges gear, repairs",
             "Brings home meat, hides, trophies", "Fish", "Animals", "Brews meads, beers", "Carries, sorts, pays wages",
-            "Carries, sorts, pays wages", "Leather gear", "Blessings", "Errands, music",
+            "Carries, sorts, pays wages", "Leather gear", "Blessings, visits", "Errands, music",
         };
 
         private static string About(int job) => job >= 0 && job < s_about.Length ? s_about[job] : "";

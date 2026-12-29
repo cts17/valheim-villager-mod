@@ -78,6 +78,8 @@ namespace Villagers
             // ---------- work ----------
             new Tip { Key = "vlg_fieldgate", Topic = "The field gate", Text =
                 "Close a fence with this gate to make a *field*. A Farmer plants it, weeds it, and brings in the harvest.\n\nPress *{alt} + {use}* on the gate to choose what grows. Using a seed on it works too." },
+            new Tip { Key = "vlg_farm", Topic = "The Farm", Text =
+                "Press *{use}* on a Farm's sign to see its *fields*, its *animals*, and its *compost*.\n\nBuild a compost bin in there, then choose which crops may rot. Farmers spread the compost on fields that use it, for a bigger harvest." },
             new Tip { Key = "vlg_pen", Topic = "Keeping animals", Text =
                 "Lead your tamed animals in here, then shut them in. A *Herder* feeds them so they breed. With a butcher knife, the Herder turns the extra ones into meat.\n\nThey always leave you enough to breed from." },
             new Tip { Key = "vlg_forest", Topic = "A forest of your own", Text =
@@ -85,9 +87,15 @@ namespace Villagers
             new Tip { Key = "vlg_fishing", Topic = "Fishing grounds", Text =
                 "This marker shows your *Fishers* where to cast their lines. Once one stands, they fish nowhere else.\n\nPlace it by the shore, where the water isn't too shallow." },
             new Tip { Key = "vlg_camp", Topic = "The work camp", Text =
-                "Your workers come here by themselves, as long as they have a cart, or a ship at your *Dock*. Give them time. They'll bring home what they found.\n\nMiners fetch only ore you've picked up before. Wilder lands call for guards in good armor." },
+                "Nobody comes here by themselves. *Send* a crew from your settlement's *Dock*: press *{use}* on its sign. They go by cart, or by a ship moored there.\n\nMiners fetch only ore you've picked up before. Wilder lands call for guards in good armor." },
+            new Tip { Key = "vlg_trips", Topic = "Sending a crew", Text =
+                "Pick a camp, then say what they should fetch, for how many days, with how many guards. They take *food* along from your chests, so keep those full.\n\nThe more days worked at a camp, the better it gets. A crew by ship sails there for real. Watch for her on your map." },
+            new Tip { Key = "vlg_ships", Topic = "Calling a ship", Text =
+                "A ship at your *Dock* can come to you. Hold the wheel key, choose Group, then *Ships*. Someone who lives by that Dock sails her over, only through water you've explored.\n\nDone with her? The same page sends her home." },
+            new Tip { Key = "vlg_cargo", Topic = "Goods by sea", Text =
+                "Too much here, too little there? Pick another *settlement* of yours, then the goods. One of your people sails them over. Both places need a *Dock*. Choose *Bring back* for what you want from there.\n\nA *trader* you've found is on the list too. So is the *Fishing boat*, for your fishers." },
             new Tip { Key = "vlg_campkinds", Topic = "What a camp can give", Text =
-                "There's more than ore to be found here. *Woodcutters* come for the trees, *Gatherers* for what grows back, *Hunters* for the game, *Fishers* for the water.\n\nPress *{use}* on the camp to choose who may come." },
+                "There's more than ore to be found here. *Woodcutters* come for the trees, *Gatherers* for what grows back, *Hunters* for the game, *Fishers* for the water. Once the rocks are gone, *Miners* dig a shaft that never runs dry. A crypt holds only so much iron.\n\nPress *{use}* on the camp to choose who may come." },
             new Tip { Key = "vlg_board", Topic = "The quest board", Text =
                 "Beasts to hunt, trophies to bring in: there is always work for a warrior. *Accept* a quest before you hunt, or your kills won't count.\n\nIt pays in coins. Every quest you finish cheers up your workers too. New ones appear each day." },
             new Tip { Key = "vlg_trader", Topic = "A trader of your own", Text =

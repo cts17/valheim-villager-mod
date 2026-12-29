@@ -51,7 +51,7 @@ namespace Villagers
             Leveling.OnDamage(__instance, hurt, __1);
             if (hurt == null)
             {
-                if (__instance is Player p) Specialisations.OnPlayerHit(p, __1); // a Protector nearby
+                if (__instance is Player p) { Specialisations.OnPlayerHit(p, __1); Faith.OnHit(null, p, __1); } // a Protector nearby; the Religious site's trophy, while blessed
                 else { Ambush(__instance, __1); Specialisations.OnCreatureHit(__instance, __1); } // the attacker's paths
                 return true;
             }
@@ -63,6 +63,7 @@ namespace Villagers
                 SwingTimes.LearnHit(by, SwingTimes.CharacterDamage(__1));
             if (!DodgeGuard.Lands(hurt, __1)) return false;
             Specialisations.OnVillagerHit(hurt, __1); // Vanguard, Holdfast, a Protector nearby
+            Faith.OnHit(hurt, null, __1); // the Religious site's trophy
             VillagerArmor.Before(__instance, hurt, __1);
             GameRules.QuietBegin();
             __state = 2;

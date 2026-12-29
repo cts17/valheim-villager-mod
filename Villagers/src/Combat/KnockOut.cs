@@ -154,9 +154,18 @@ namespace Villagers
             }
         }
 
+        private static bool Dummy(Character c) => c.m_faction == Character.Faction.TrainingDummy;
+        private static bool Ours(Character c) => c.m_faction == Character.Faction.Players && c.GetComponent<Villager>() != null;
+
         // Positional: __0 and __1 are the two characters.
         private static bool EnemyPrefix(Character __0, Character __1, ref bool __result)
         {
+            // a training dummy swings back, so the game calls it an enemy: villagers called the guards on it
+            if (__0 != null && __1 != null && (Dummy(__0) ? Ours(__1) : Dummy(__1) && Ours(__0)))
+            {
+                __result = false;
+                return false;
+            }
             if (s_down.Count == 0) return true;
             if ((__0 != null && s_down.Contains(__0)) || (__1 != null && s_down.Contains(__1)))
             {

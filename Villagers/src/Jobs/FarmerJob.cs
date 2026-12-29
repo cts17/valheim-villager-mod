@@ -7,17 +7,18 @@ namespace Villagers
     /// Harvests ripe crops inside the settlement a whole field at a time, then replants each spot with the right seed,
     /// a square at a stop (GridSize).
     /// Inside fenced fields (field gates) it also cultivates the ground and plants new crops on its own,
-    /// using seeds from its pack or the settlement chests. Stores the harvest.
+    /// using seeds from its pack or the settlement chests. Stores the harvest. Compost: Composting.cs.
     /// </summary>
-    internal class FarmerJob : VillagerJob
+    internal partial class FarmerJob : VillagerJob
     {
-        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // level 10
+        protected override float StoreBonusChance(string prefab) => CompostItem.Is(prefab) ? 0f : LevelPerks.StoreBonus(V); // level 10
 
         public FarmerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Farmer;
 
         private static bool IsProduce(string prefab) => PlantTable.Produce.Contains(prefab);
-        private static bool IsProduce(ItemDrop.ItemData it) => IsProduce(ItemUtil.PrefabName(it));
+        /// <summary>What goes to the chests: the harvest, compost, and what a trip to the bin was cut short with.</summary>
+        private bool ToStore(ItemDrop.ItemData it) => IsProduce(ItemUtil.PrefabName(it)) || CompostItem.Is(it) || (m_rot.Length > 0 && it.m_shared.m_name == m_rot);
 
         /// <summary>A picked spot waiting for its new seed. The villager holds the list, so a spell at another job doesn't lose it.</summary>
         internal class Replant
@@ -47,13 +48,15 @@ namespace Villagers
             }
             KeepSpots();
 
-            if (HandleStore(dt, IsProduce, false)) return;
-            if (HandlePickup(dt, n => IsProduce(n) && !Full(n))) return;
+            if (HandleStore(dt, ToStore, false)) return;
+            if (HandlePickup(dt, n => CompostItem.Is(n) || (IsProduce(n) && !Full(n)))) return;
             if (Spots.Count == 0) m_sowing = false;
             if (!m_sowing && DoHarvest(dt)) return;
             if (DoReplant(dt)) return;
             if (PlantInAreas(dt, AreaMarker.Kind.Field)) return;
-            if (StoreWhenIdle(dt, IsProduce)) return;
+            if (SpreadCompost(dt)) return;
+            if (TendBin(dt)) return;
+            if (StoreWhenIdle(dt, ToStore)) return;
 
             if (Waiting) return;
             Idle(m_skipped.Length > 0 ? m_skipped : AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
@@ -104,7 +107,10 @@ namespace Villagers
                 Vector3 pos = m_harvest.transform.position;
                 Quaternion rot = m_harvest.transform.rotation;
                 if (WardIsLove.Pick(V, m_harvest, out bool stopped) && info != null)
+                {
+                    Composted(pos, info);
                     Spots.Add(new Replant { Pos = pos, Rot = rot, Info = info, NotBefore = Time.time + 2f });
+                }
                 Ignore(m_harvest, stopped ? 120f : 10f);
                 m_harvest = null;
                 Progress();
@@ -183,10 +189,27 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>The field gates here with a crop chosen on them.</summary>
+        private List<AreaMarker> ChosenFields() =>
+            AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).FindAll(m => PlantTable.BySeed(m.Seed) != null);
+
+        /// <summary>The spot's field is set to another crop now. Such a spot isn't sown again: PlantInAreas plants the
+        /// chosen crop there, with the room that crop needs.</summary>
+        private static bool CropChanged(Replant r, List<AreaMarker> chosen)
+        {
+            List<string> seeds = null; // a field may have more than one gate
+            foreach (AreaMarker m in chosen)
+                if (m && m.Covers(r.Pos)) (seeds ?? (seeds = new List<string>())).Add(m.Seed);
+            return SowRules.CropChanged(r.Info.SeedPrefab, seeds);
+        }
+
         /// <summary>The nearest spot that can be sown. Drops those of a crop that isn't wanted now, or outside this settlement.</summary>
         private Replant NextSpot()
         {
+            if (Spots.Count == 0) return null;
             Spots.RemoveAll(x => Utils.DistanceXZ(x.Pos, V.Center) > V.Radius + 5f); // they've moved since
+            List<AreaMarker> chosen = ChosenFields();
+            if (chosen.Count > 0) Spots.RemoveAll(x => CropChanged(x, chosen));
             while (true)
             {
                 Replant r = Nearest(V.transform.position, x => true);
@@ -233,6 +256,7 @@ namespace Villagers
         private void Sow(Replant r)
         {
             Spots.Remove(r);
+            if (CropChanged(r, ChosenFields())) return; // changed on the way here, or halfway through a square
             Vector3 pos = r.Pos;
             if (!PlantTable.HasRoom(pos, r.Info, Mathf.Max(0.3f, r.Info.Plant.m_growRadius * 0.9f)) || !PlantTable.Ground(ref pos)
                 || (r.Info.Plant.m_needCultivatedGround && !PlantTable.IsCultivated(pos))) return;

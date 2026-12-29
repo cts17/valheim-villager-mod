@@ -77,6 +77,56 @@ namespace Villagers
 
         private void Own() { if (!m_nview.IsOwner()) m_nview.ClaimOwnership(); }
 
+        // ---------- compost (fields) ----------
+
+        private static readonly int K_Compost = "vlg_compost_left".GetStableHashCode();  // picked crops the compost here still lasts
+        private static readonly int K_UseCompost = "vlg_compost_use".GetStableHashCode(); // farmers spread compost here
+        private const string CompostRpc = "VLG_FieldCompost";
+        public const int MostCompost = 5000;
+
+        private bool IsField => m_fenced && m_kind == Kind.Field;
+        public bool UsesCompost => IsValid && IsField && m_nview.GetZDO().GetBool(K_UseCompost, false);
+        public void SetUsesCompost(bool on) { if (!IsValid || !IsField) return; Own(); m_nview.GetZDO().Set(K_UseCompost, on); }
+
+        /// <summary>How many more picked crops the compost on this gate lasts.</summary>
+        public int CompostLeft => IsValid && IsField ? m_nview.GetZDO().GetInt(K_Compost, 0) : 0;
+
+        /// <summary>The same for the whole field, which may have more gates than this one.</summary>
+        internal int FieldCompost
+        {
+            get
+            {
+                int n = 0;
+                foreach (AreaMarker m in FieldGates()) n += m.CompostLeft;
+                return n;
+            }
+        }
+
+        internal bool FieldUsesCompost => FieldGates().Exists(m => m.UsesCompost);
+        internal void SetFieldUsesCompost(bool on) { foreach (AreaMarker m in FieldGates()) m.SetUsesCompost(on); }
+
+        /// <summary>Every gate of this gate's field, in the same order whichever is asked.</summary>
+        internal List<AreaMarker> FieldGates()
+        {
+            if (!IsField || m_field == null || !m_field.Closed) return new List<AreaMarker> { this };
+            Vector3 mid = m_field.Middle();
+            return All.FindAll(m => m && (m == this || (m.IsValid && m.IsField && m.Covers(mid))));
+        }
+
+        /// <summary>Compost spread (more) or used up by a picked crop (less), written by whichever game owns the gate.</summary>
+        internal void RequestCompost(int by)
+        {
+            if (!IsValid || !IsField || by == 0) return;
+            if (!m_nview.HasOwner()) m_nview.ClaimOwnership();
+            m_nview.InvokeRPC(ZNetView.Everybody, CompostRpc, by);
+        }
+
+        private void RPC_Compost(long sender, int by)
+        {
+            if (!IsValid || !m_nview.IsOwner()) return;
+            m_nview.GetZDO().Set(K_Compost, Mathf.Clamp(CompostLeft + by, 0, MostCompost));
+        }
+
         public void SetPaused(bool paused) { if (!IsValid) return; Own(); m_nview.GetZDO().Set(K_Paused, paused); }
 
         /// <summary>0 goes back to the config's size for this kind.</summary>
@@ -195,6 +245,7 @@ namespace Villagers
             }
             if (!m_ghost) All.Add(this);
             if (m_fenced && !m_ghost) m_field = new FenceField(this);
+            if (IsField && !m_ghost) m_nview.Register<int>(CompostRpc, RPC_Compost);
         }
 
         private void OnDestroy() => All.Remove(this);
@@ -260,6 +311,8 @@ namespace Villagers
             {
                 PlantInfo info = Seed.Length > 0 ? PlantTable.BySeed(Seed) : null;
                 sb.Append(info != null ? info.Label : $"{AreaParts.Worker(this)} choose what grows");
+                int compost = FieldCompost;
+                if (compost > 0) sb.Append($"\nCompost: {compost} crops left");
             }
             else sb.Append("Fishers fish here");
             sb.Append("</color>");
@@ -282,6 +335,7 @@ namespace Villagers
         {
             if (!IsValid || item == null || !Plants) return false;
             if (!PrivateArea.CheckAccess(transform.position)) return true;
+            if (IsField && CompostItem.Is(item)) return Spread(user, item);
             PlantInfo info = PlantTable.BySeed(ItemUtil.PrefabName(item));
             bool fits = info != null && info.IsTree == (m_kind == Kind.Forest);
             if (!fits)
@@ -296,6 +350,20 @@ namespace Villagers
             }
             SetSeed(info.SeedPrefab);
             user.Message(MessageHud.MessageType.Center, $"This {(m_kind == Kind.Field ? "field" : "forest")} will grow {info.Label}");
+            return true;
+        }
+
+        /// <summary>A player puts one compost on the field.</summary>
+        private bool Spread(Humanoid user, ItemDrop.ItemData item)
+        {
+            string bad = !CompostBin.On ? "Compost is off" : m_field == null || !m_field.Closed ? "The fence is open" : FieldCompost + CompostBin.Covers > MostCompost ? "Enough compost here" : "";
+            if (bad.Length == 0 && user.GetInventory().RemoveItem(item, 1))
+            {
+                int left = FieldCompost + CompostBin.Covers;
+                RequestCompost(CompostBin.Covers);
+                bad = $"Compost: {left} crops left";
+            }
+            if (bad.Length > 0) user.Message(MessageHud.MessageType.Center, bad);
             return true;
         }
 

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The Overview: what needs you, the next tier, what happened while you were away, orders for everyone at once, the
+    /// The Overview: what needs you, who's out on a trip, the next tier, what happened while you were away, orders for everyone at once, the
     /// settlement's range, its saga and the server's tools.
     /// </summary>
     internal partial class SettlementPanel
@@ -24,6 +24,8 @@ namespace Villagers
         {
             List<Issue> needs = Needing(people);
             Tag(page, "needs", "Needs\nWhat needs you", N(needs.Count), needs.Count > 0);
+            List<Issue> trips = UnderWay();
+            Tag(page, "trips", "Trips\nWho's out, when they're home", N(trips.Count));
             if (Tiers.On) Tag(page, "tier", "Tier\nThe next tier", TierCount());
             Tag(page, "away", "Away\nWhile you were away");
             Tag(page, "all", "Orders");
@@ -33,6 +35,7 @@ namespace Villagers
             Tag(page, "tools", "Tools");
             switch (Group)
             {
+                case "trips": TripsPage(page, trips); break;
                 case "tier": TierPage(page); break;
                 case "away": AwayPage(page); break;
                 case "all": EveryonePage(page, people); break;
@@ -48,6 +51,7 @@ namespace Villagers
         private void NeedsPage(Page page, List<Issue> needs)
         {
             var calm = new List<Issue>();
+            foreach (Idea i in Ideas(People())) calm.Add(Suggest(i, People()));
             bool alarm = RaidAlarm.On(Center, Radius, out Vector3 trouble);
             Place.Stock().TryGetValue("Coins", out int coins);
             calm.Add(new Issue
@@ -156,6 +160,24 @@ namespace Villagers
                     }
                 });
             }
+            foreach (Villager x in people) // a crew you sent that can't leave: one line for each trip
+            {
+                TripOrder o = TripOrders.Of(x);
+                if (o == null || o.Guard || TripOrders.Party(o.Id).FirstOrDefault() != x) continue;
+                string waits = TripOrders.Party(o.Id).Select(Expedition.WaitsFor).FirstOrDefault(w => w.Length > 0) ?? "";
+                if (waits.Length == 0) continue;
+                l.Add(new Issue
+                {
+                    Id = "trip" + o.Id, Icon = VillagerIcons.Piece(Expedition.CampPrefab), Name = "A crew can't leave", Sub = "For the work camp", About = VillagerPanel.Sure(waits),
+                    Show = (b, f) =>
+                    {
+                        b.Head(VillagerIcons.Piece(Expedition.CampPrefab), "A crew can't leave", "For the work camp");
+                        b.Text(VillagerPanel.Sure(waits) + ".");
+                        ToDock(b, f, BuildingWindow.Camps, $"{o.Camp.x:0}:{o.Camp.z:0}");
+                    }
+                });
+            }
+            CargoNeeds(l);
             List<Roster.Entry> fallen = Fallen().Where(e => e.Waiting).ToList();
             if (fallen.Count > 0)
                 l.Add(new Issue

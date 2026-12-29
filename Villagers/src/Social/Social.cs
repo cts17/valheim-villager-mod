@@ -161,7 +161,7 @@ namespace Villagers
         /// <summary>Has time to stop for someone: nothing to do, an evening, a break, on guard, waiting, or with you while you stand still.</summary>
         public static bool Free(Villager v)
         {
-            if (v.InCombat || Occupied(v) || Time.time < v.HurryUntil || v.m_humanoid.InAttack()) return false;
+            if (v.InCombat || Occupied(v) || TripOrders.Leaving(v) || Time.time < v.HurryUntil || v.m_humanoid.InAttack()) return false;
             if (v.CurrentMode == Villager.Mode.Wait || v.CurrentMode == Villager.Mode.Follow) return v.m_social.OrdersCanWait();
             if (v.CurrentMode != Villager.Mode.Work) return false;
             if (v.OnDuty(Villager.JobType.Guard)) return v.m_social.OrdersCanWait();
@@ -231,7 +231,7 @@ namespace Villagers
             float happy = Needs.Happiness(v);
             if (happy >= 75f) f.Add(who + "happy");
             else if (happy < 35f) f.Add(who + "unhappy");
-            foreach (Mood.Entry e in Mood.Of(v)) if (e.Key == "grief" || e.Key == "missed") f.Add(who + "grieving");
+            foreach (Mood.Entry e in Mood.Of(v)) if (e.Key == Mood.Grief || e.Key == Mood.Missed) f.Add(who + "grieving");
         }
 
         /// <summary>"rain", "storm", "snow", "clear", or "" for anything else.</summary>

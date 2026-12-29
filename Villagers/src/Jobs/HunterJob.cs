@@ -57,7 +57,7 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
-            if (CampTrip(dt, IsHunted)) return; // work camp trips
+            if (CampTrip(dt, IsHunted) || TripWaits(dt)) return; // work camp trips
             if (HandleStore(dt, IsHunted, false)) return;
             if (NoRoomLeft(dt, IsHunted)) return;
             if (HandleLoot(dt)) return;
@@ -149,7 +149,6 @@ namespace Villagers
         private void IdleOrStore(float dt)
         {
             if (StoreWhenIdle(dt, IsHunted)) return;
-            NothingAtHome();
             Idle(NothingLeft($"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m" + (TripNote.Length > 0 ? "; " + TripNote : "")), dt);
         }
 

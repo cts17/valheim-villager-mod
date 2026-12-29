@@ -317,6 +317,62 @@ namespace Villagers
             return Mathf.Max(0f, e.Used - recovered);
         }
 
+        // ---------- traders out in the world, by ship (trade voyages) ----------
+
+        // each of them has a demand of their own, apart from your villagers' at home: the same prices, falling the same way
+        private static string Far(string trader) => ".far." + trader;
+
+        /// <summary>Something a far trader buys. Room: how many they'd take now. One: what the next one (or ten) fetches.</summary>
+        public class FarLine { public string Prefab = ""; public int Room, Lot = 1; public float One; }
+
+        /// <summary>Which of these a far trader buys now. Goods that stack only: nobody ships gear by the piece.</summary>
+        public static List<FarLine> FarLines(Player p, string trader, IEnumerable<string> goods)
+        {
+            var l = new List<FarLine>();
+            if (p == null) return l;
+            Dictionary<string, Entry> market = Load(p, Far(trader));
+            foreach (string prefab in goods)
+            {
+                if (!FarBuy(prefab, out VillagerConfig.StockLine line)) continue;
+                float used = UsedNow(market, prefab, line.Stack);
+                int lot = Lot(line);
+                Quote(Each(line), line.Stack, used, lot, 0f, lot, out int one, out float left);
+                l.Add(new FarLine { Prefab = prefab, Room = MarketRules.Room(used, line.Stack, lot), Lot = lot, One = one + left });
+            }
+            return l;
+        }
+
+        private static bool FarBuy(string prefab, out VillagerConfig.StockLine line)
+        {
+            ItemDrop.ItemData it = UiKit.ItemData(prefab);
+            VillagerConfig.StockLine? l = it != null && it.m_shared.m_maxStackSize > 1 ? BuyLine(it) : null;
+            line = l ?? default(VillagerConfig.StockLine);
+            return l != null && Progression.Has(line.GlobalKey);
+        }
+
+        /// <summary>What a far trader gives for this load now.</summary>
+        public static List<DealLine> FarDeal(Player p, string trader, Dictionary<string, int> load)
+        {
+            var deal = new List<DealLine>();
+            Dictionary<string, Entry> market = Load(p, Far(trader));
+            foreach (KeyValuePair<string, int> kv in load)
+            {
+                if (!FarBuy(kv.Key, out VillagerConfig.StockLine line)) continue;
+                int n = Quote(Each(line), line.Stack, UsedNow(market, kv.Key, line.Stack), kv.Value, 0f, Lot(line), out int coins, out float left);
+                if (n > 0) deal.Add(new DealLine { Item = kv.Key, Units = n, Coins = coins + left });
+            }
+            return deal;
+        }
+
+        /// <summary>The ship has left with these: they count as sold.</summary>
+        internal static void SoldFar(Player p, string trader, List<DealLine> deal)
+        {
+            if (p == null || deal.Count == 0) return;
+            Dictionary<string, Entry> market = Load(p, Far(trader));
+            foreach (DealLine d in deal) market[d.Item] = new Entry { Used = UsedNow(market, d.Item, Limit) + d.Units, At = Now };
+            Save(p, market, Far(trader));
+        }
+
         private static void GiveCoins(Player p, int coins) => Give(p, "Coins", coins);
 
         /// <summary>Puts 'count' of an item into the player's inventory, in full stacks; what doesn't fit is dropped at their feet.</summary>
@@ -330,10 +386,10 @@ namespace Villagers
 
         // ---------- saved record: "prefab=used@time" lines ----------
 
-        private static Dictionary<string, Entry> Load(Player p)
+        private static Dictionary<string, Entry> Load(Player p, string far = "")
         {
             var result = new Dictionary<string, Entry>();
-            if (p == null || !p.m_customData.TryGetValue(DataKey, out string data) || string.IsNullOrEmpty(data)) return result;
+            if (p == null || !p.m_customData.TryGetValue(DataKey + far, out string data) || string.IsNullOrEmpty(data)) return result;
             foreach (string row in data.Split('\n'))
             {
                 int eq = row.IndexOf('='), at = row.IndexOf('@');
@@ -345,7 +401,7 @@ namespace Villagers
             return result;
         }
 
-        private static void Save(Player p, Dictionary<string, Entry> market)
+        private static void Save(Player p, Dictionary<string, Entry> market, string far = "")
         {
             // Drop entries that have fully recovered, so the record stays small.
             var rows = new List<string>();
@@ -355,8 +411,8 @@ namespace Villagers
                 if (used <= 0f) continue;
                 rows.Add(string.Format(CultureInfo.InvariantCulture, "{0}={1}@{2}", kv.Key, used, Now));
             }
-            if (rows.Count == 0) p.m_customData.Remove(DataKey);
-            else p.m_customData[DataKey] = string.Join("\n", rows);
+            if (rows.Count == 0) p.m_customData.Remove(DataKey + far);
+            else p.m_customData[DataKey + far] = string.Join("\n", rows);
         }
 
         private static int MaxDemand()

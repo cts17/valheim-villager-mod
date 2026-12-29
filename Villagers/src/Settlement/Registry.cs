@@ -367,7 +367,7 @@ namespace Villagers
         public bool HasSigns => Signs.Count > 0;
 
         /// <summary>
-        /// True once the settlement has a sign for a work or storage building (anything but a House or Guardhouse).
+        /// True once the settlement has a sign for a work or storage building (anything but a House or Barracks).
         /// Only then do chests have to be inside a signed building; a House sign alone leaves every other chest usable.
         /// </summary>
         public bool HasWorkSigns

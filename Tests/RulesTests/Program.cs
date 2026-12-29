@@ -23,10 +23,12 @@ namespace Villagers.Tests
         {
             var tests = new List<KeyValuePair<string, Action>>();
             TargetRulesTests.Register(tests);
+            PatrolRulesTests.Register(tests);
             RetreatRulesTests.Register(tests);
             TripRulesTests.Register(tests);
             SocialRulesTests.Register(tests);
             DayRulesTests.Register(tests);
+            FaithRulesTests.Register(tests);
             MusicRulesTests.Register(tests);
             PlanRulesTests.Register(tests);
             FollowRulesTests.Register(tests);
@@ -45,6 +47,7 @@ namespace Villagers.Tests
             ApproachRulesTests.Register(tests);
             CampRulesTests.Register(tests);
             SowRulesTests.Register(tests);
+            FarmRulesTests.Register(tests);
             FloorRulesTests.Register(tests);
             PackRulesTests.Register(tests);
             OneOfRulesTests.Register(tests);
@@ -62,6 +65,15 @@ namespace Villagers.Tests
             TombRulesTests.Register(tests);
             SpotRulesTests.Register(tests);
             ShotRulesTests.Register(tests);
+            HelmRulesTests.Register(tests);
+            CourseRulesTests.Register(tests);
+            SeaRouteRulesTests.Register(tests);
+            TripPlanRulesTests.Register(tests);
+            CargoRulesTests.Register(tests);
+            OutAndBackRulesTests.Register(tests);
+            BerthRulesTests.Register(tests);
+            TrophyRulesTests.Register(tests);
+            TrainingRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

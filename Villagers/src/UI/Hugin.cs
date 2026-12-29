@@ -16,7 +16,7 @@ namespace Villagers
             Stone = "vlg_stone", Tier = "vlg_tier", Shifts = "vlg_shifts", Stock = "vlg_stock", Requests = "vlg_requests", Sign = "vlg_sign",
             Chest = "vlg_chest", ChestLabel = "vlg_chestlabel", Meals = "vlg_meals", Table = "vlg_table", Feast = "vlg_feast",
             Leaving = "vlg_leaving", Friends = "vlg_friends", FieldGate = "vlg_fieldgate", Pen = "vlg_pen", Forest = "vlg_forest",
-            Fishing = "vlg_fishing", Camp = "vlg_camp", CampKinds = "vlg_campkinds", Board = "vlg_board", Trader = "vlg_trader";
+            Fishing = "vlg_fishing", Camp = "vlg_camp", CampKinds = "vlg_campkinds", Trips = "vlg_trips", Ships = "vlg_ships", Cargo = "vlg_cargo", Board = "vlg_board", Trader = "vlg_trader", Farm = "vlg_farm";
 
         private static float s_lookAt, s_fillAt;
 
@@ -94,7 +94,12 @@ namespace Villagers
             foreach (SettlementBanner b in SettlementBanner.All)
                 if (b && Vector3.Distance(b.transform.position, me) < near) { Tip(Stone); break; }
             foreach (RoleSign s in RoleSign.All)
-                if (s && Vector3.Distance(s.transform.position, me) < near) { Tip(Sign); break; }
+                if (s && Vector3.Distance(s.transform.position, me) < near)
+                {
+                    Tip(Sign);
+                    if (s.CurrentRole == RoleSign.Role.Farm) Tip(Farm);
+                    break;
+                }
             foreach (AreaMarker m in AreaMarker.All)
                 if (m && Vector3.Distance(m.transform.position, me) < near)
                     Tip(m.m_kind == AreaMarker.Kind.Pen ? Pen : m.m_kind == AreaMarker.Kind.Forest ? Forest : m.m_kind == AreaMarker.Kind.Fishing ? Fishing : FieldGate);

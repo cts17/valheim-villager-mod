@@ -14,6 +14,10 @@ namespace Villagers.Tests
             Is("shooting at Troll from here (can't get to it)", "Shooting at Troll");
             Is("on patrol round the settlement", "On patrol");
             Is("on patrol, heading for point 2 of 5", "On patrol");
+            Is("training Leif (3 min left)", "Training Leif");
+            Is("training with Astrid", "Training with Astrid");
+            Is("going to the training yard", "Off to train");
+            Is("waiting for Leif at the training yard", "Waiting for Leif");
             Is("evening: going to the fire for stories", "Fireside stories");
             Is("evening: listening to Astrid's stories", "Fireside stories");
             Is("evening: listening to Astrid play", "Listening to music");
@@ -27,6 +31,10 @@ namespace Villagers.Tests
             Is("needs an axe in their pack or a settlement chest", "Needs an axe");
             Is("resting (no bed of their own)", "Resting, no bed");
             Is("resting by the bed", "Resting");
+            Is("going to visit Astrid", "On a visit");
+            Is("visiting Astrid", "On a visit");
+            Is("dedicating the shrine to the Elder", "Dedicating the shrine");
+            Is("giving thanks for the fall of the Elder", "Giving thanks");
         }
 
         private static void Reasons()

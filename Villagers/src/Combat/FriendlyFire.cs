@@ -1,3 +1,6 @@
+using HarmonyLib;
+using UnityEngine;
+
 namespace Villagers
 {
     /// <summary>
@@ -19,6 +22,21 @@ namespace Villagers
             if (IsVillager(target)) { if (!(by is Player) && !by.IsTamed() && !IsVillager(by)) return false; }
             else if (!(target is Player) && !target.IsTamed() || !IsVillager(by)) return false;
             return hit.m_damage.GetTotalDamage() > 0f;
+        }
+
+        /// <summary>
+        /// A ship, or a cart, that bumps into someone hurts them, but the game spares players: they stand on her deck and pull
+        /// the cart. So do villagers, walking to a seat while she sails. Rolling logs and such still hurt.
+        /// </summary>
+        [HarmonyPatch(typeof(ImpactEffect), nameof(ImpactEffect.OnCollisionEnter))]
+        private static class ImpactEffect_OnCollisionEnter_Patch
+        {
+            private static bool Prefix(ImpactEffect __instance, Collision __0)
+            {
+                if (__0 == null || __0.collider == null) return true;
+                if (__instance.m_damagePlayers && __instance.GetComponent<Ship>() == null && __instance.GetComponent<Vagon>() == null) return true;
+                return __0.collider.GetComponentInParent<Villager>() == null;
+            }
         }
 
         private static bool IsVillager(Character c) => !(c is Player) && c.GetComponent<Villager>() != null;

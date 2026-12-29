@@ -148,7 +148,7 @@ namespace Villagers
             m_dummy = null;
             if (m_kind == Kind.Spar)
                 foreach (Piece p in Settlement.For(V.Center, V.Radius).Pieces)
-                    if (p != null && p.gameObject.name.IndexOf("dummy", System.StringComparison.OrdinalIgnoreCase) >= 0) { m_dummy = p; break; }
+                    if (TrainingYard.IsDummy(p)) { m_dummy = p; break; }
             Vector3 home = V.HomePos;
             m_fellows = Villager.Instances.Where(o => o && o.IsValid && o.CurrentMode == Villager.Mode.Work && o.HasHome && Vector3.Distance(o.HomePos, home) < 1f
                     && !o.IsDown && Routine.PhaseOf(o) == Routine.Phase.Evening && Tonight(o, m_day) == m_kind)
@@ -321,7 +321,8 @@ namespace Villagers
         private float Tell(List<Villager> circle)
         {
             if (!Social.Heard(V.transform.position) || !Speech.MayChat(V.transform.position)) return 0f;
-            string past = Random.value < 0.25f ? FromTheSaga() : null;
+            string past = Random.value < 0.25f ? Trophies.Tale(V) : null; // guards: the Barracks' trophy wall
+            if (past == null && Random.value < 0.25f) past = FromTheSaga();
             if (past != null)
             {
                 Speech.Say(V, past);

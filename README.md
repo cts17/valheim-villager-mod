@@ -29,7 +29,7 @@ home from your adventures to a village that got on with things while you were ou
 - **Town roles:** Traders, Guards, Stewards, Priests and Bards keep the place running.
 - **Shared storage:** Workers use your chests, with labels, private chests and stock amounts you set.
 - **Trading:** Market stock changes daily, and prices move as you buy and sell.
-- **Work camps:** Send crews by cart or ship to bring back ore, wood, goods or game.
+- **Work camps:** Send crews by cart or ship to bring back ore, wood, goods or game. The camps grow as they're used.
 - **Raids:** An alarm sends workers to cover and guards to the fight.
 - **Daily life:** Villagers work by day, meet at the Tavern in the evening and sleep when you do.
 - **Needs and happiness:** Good food, comfort and company lift their mood, and the unhappy may leave.
@@ -82,7 +82,7 @@ grows through seven tiers into a proper Town. The stone always shows what the ne
 You build the village however you like. Hang a sign on a building to say what it is, then people start using it that way.
 There are twelve kinds, from a simple House to a Dock for your ships.
 
-![A Guardhouse sign, with all twelve kinds of building to choose from](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/building-kinds.jpg)
+![A Barracks sign, with all twelve kinds of building to choose from](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/building-kinds.jpg)
 
 The map draws your village as you built it. Mark out fields, forests, fishing spots, or pens right there, then move them
 whenever your plans change.
@@ -113,8 +113,8 @@ approve it, or let them wait.
 
 ![The Requests tab, where villagers ask for gear](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-requests.jpg)
 
-Want ore from far away? Set up a **work camp** by the vein, leave a cart or a ship at home, and your miners will make the
-trip themselves.
+Want ore from far away? Set up a **work camp** by the vein, then send a crew from your Dock. Choose how many days
+they stay. Their ship sails off with food from your chests, then comes home full.
 
 ## Come home to village life
 
@@ -203,6 +203,15 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Finding their way:** They open and close doors, climb stairs and ladders, prefer paths and keep clear of fire, lava and long drops.
 - **Remembered routes:** They learn good routes, trouble spots and the way between your settlements.
 - **Sailing with you:** They board your ship, take seats or deck spots and jump ashore when you land.
+- **At the helm:** A companion takes the rudder from the wheel. They hold the course you give, set the sails, row against the wind. Told to hold a course, they stop for shallows or rocks.
+- **Sailing to a pin:** Click a pin on the map and your companion sails there. They keep to water you've explored, steer round rocks, then stop short of the shore.
+- **Sailing where you look:** Look at a spot. Your companion finds a way there round rocks, shallows or land.
+- **Into the wind:** They row straight into it.
+- **Calling a ship:** Someone who lives by your Dock sails a ship to you, or takes her home again. She only crosses water you've explored.
+- **Cargo ships:** A Dock's Ships tab sends goods to another settlement of yours, or brings some back. Pick the goods, the ship, who sails her. Ore goes too. Both places need a Dock.
+- **Real goods in a real hold:** The load lies in the ship's hold on the way. She loads or unloads even if nobody is there. The goods are in the chests, by their labels, once you visit.
+- **Fishing boats:** Send fishers out to deep water for one to five days. They take bait, then bring home the fish that live there. You can call them home early.
+- **Trade voyages:** Send goods to Haldor, Hildir or the Bog Witch once you've found them. The ship brings home the coins.
 - **Fighting from the deck:** Archers and mages shoot from the rail while a tank holds the bow.
 - **Walk through each other:** Villagers never block you, each other or your tame animals.
 - **Picking up loot:** Companions gather what falls near them, but leave what you dropped.
@@ -284,10 +293,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Settlement stone:** Place it to claim an area with a range you can adjust, then run everything from its window.
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
-- **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Guardhouse, Smelter, Brewery, Dock, Religious site or Tannery.
+- **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Barracks, Smelter, Brewery, Dock, Religious site or Tannery.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.
 - **Shrine or church:** A Religious site can be a Nordic shrine or a church.
 - **Field and pen gates:** Fence in ground behind one of these gates to mark a crop field or an animal pen.
+- **The Farm's own page:** See every field at a glance, set how many animals to keep, and choose what to compost.
+- **Compost:** Spare crops rot in a bin inside your Farm. Farmers spread the compost on the fields you choose, for a bigger harvest.
 - **Forest and fishing markers:** Place one to say where to fell and replant, or where to fish.
 - **Settlement map:** See your work areas on a map. Move, resize or pause them there.
 
@@ -332,9 +343,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Trader:** Runs your Market stall by day, in the evening or both, from a seat you can choose.
 - **Guard:** Patrols by day, in the evening or at night, tops up lights and answers calls for help.
 - **Steward:** Heals residents, collects coins, pays wages, mends buildings and trains people.
-- **Priest:** Tends the Religious site, gives blessings and leads rites. Called a Godi at a shrine.
+- **Priest:** Tends the Religious site, visits those who are grieving or unhappy, gives blessings and leads rites. Called a Godi at a shrine.
 - **Bard:** Plays music in the evening, and by day brings supplies and news to people.
 - **Patrol routes:** Set a guard's round from light to light, or let them plan their own.
+- **Trophy wall:** Hang trophies on item stands in the Barracks. The settlement's guards then hit those creatures 10% harder. Each boss's trophy adds 2% against everything.
+- **Training yard:** Put a training dummy by the Barracks. Your best guard trains the other villagers there by day, one at a time, while another guard keeps patrolling.
 
 ### Trading
 
@@ -347,17 +360,30 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Work camps and trips
 
 - **Work camps:** Build a camp far from home and workers bring back ore, wood, gathered goods, game or fish.
-- **By cart or ship:** Crews need a cart, or a ship at your Dock, and their trip takes real time.
+- **Sending a crew:** Nobody goes by themselves. Press E on a Dock's sign, then its Camps tab sends them: what to fetch, how many days, how many workers, guards, by ship or cart.
+- **One to five days:** You choose the days of work. The way there and back comes on top. Each day brings another load, until the hold is full.
+- **Trips at a glance:** The settlement's Overview has a Trips page: who's out, when they're home, with a button to open the Dock.
+- **By cart or ship:** Crews need a cart, or a ship at your Dock. Docks open at Homestead. One away from the water will do for carts. A karve takes two workers, a longship four, a cart one.
+- **Ships that really sail:** A crew runs to the dock, then their ship crosses the sea to the camp, waits there, sails home. She shows on your map. You can meet her on the way.
+- **Carts on the road:** A crew with a cart walks to the camp. One pulls, the guards walk beside it. They bring it back to the Storehouse. Meet them on the way, or help them in a fight.
+- **Food for the trip:** Everyone along takes 3 foods a day from your chests. Mead is optional: without it they bring 10% less.
+- **Trouble:** A crew can lose half a day, lose a quarter of the load, or come home with someone hurt. Nobody dies. Guards make it less likely.
+- **Camps that grow:** A campsite turns into a work camp, then a lodge, by the days worked there. It brings more home, runs into less trouble, and gets better at the work done there most.
+- **Called home:** A crew at work can be called home early with what it has.
 - **Choosing the haul:** Pick what each camp's crew brings home.
-- **Running dry:** Ore and trees at a camp run out, while plants, game and fish come back. Big deposits shrink as miners work them.
+- **Running dry:** Rocks at a camp run out. Big deposits shrink as miners work them. The Camps tab says how many days are left.
+- **The shaft:** Miners dig a shaft at their camp. It gives a little of the metal found there for good, more as the camp grows. It takes some wood for props.
+- **What grows back:** Woodcutters plant a sapling for each tree they fell. Plants, game and fish come back by themselves.
+- **Trips worth sending:** When you're short of something a camp has, the Overview says so. One click fills in the trip at the Dock, then you send it.
 - **Under attack:** While you're at a camp, its guards fight what comes near and its workers defend themselves.
-- **Guards from the Swamp on:** Any trip to the Swamp or a later biome takes two guards. Each wears a chest and legs from that biome, or a later one, light or heavy. A ship's whole crew shares the same two.
+- **Guards from the Swamp on:** Any trip to the Swamp or a later biome takes one guard, as long as another stays on patrol at home. They wear a chest and legs from that biome, or a later one, light or heavy. One is enough for a ship's whole crew. You can send more to lower the risk.
 - **Fishing trips:** Build a camp near water. A fisher takes a rod and the right bait from your chests, and brings home the bait they didn't use.
-- **Crypt runs:** Miners fetch scrap iron from Swamp crypts with two well-armed guards and a swamp key.
+- **Crypt runs:** Miners fetch scrap iron from Swamp crypts with a well-armed guard and a swamp key. A crypt holds 300. After that they dig a shaft there.
+- **World settings count:** If your world gives more resources, crews bring home more too.
 - **The right tool for the biome:** Leave a swamp key, a wishbone or a wisplight in a settlement chest. A miner takes it along for the Swamp, Mountains or Mistlands and brings it back. Only a drakkar sails to the Ashlands.
 - **Found by you first:** Miners fetch an ore only once you've picked some up yourself, or its bar. Building stone needs no such thing.
 - **Metal first:** Silver, copper and iron scrap, soft tissue and flametal ore come first. Black marble, grausten and obsidian fill the space left.
-- **What's missing:** The camp's window lists what its trips take, and what yours is waiting for.
+- **What's missing:** The Camps tab says what a trip takes, then what a crew is still waiting for.
 
 ### Keeping people safe
 
@@ -388,8 +414,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Chatter:** They greet you, chat with each other and comment on what happens.
 - **Answering emotes:** Wave, cheer or dance and they respond.
 - **Bard's songs:** The Bard plays the game's own music, adds comfort nearby and takes requests.
-- **Priest's blessing:** Ask a Priest once a day, and dying costs you no skill for 20 minutes.
+- **Priest's blessing:** Ask a Priest once a day. Dying then costs you no skill for 20 minutes, or up to 30 from a finer Religious site.
+- **Priest's visits:** The Priest comforts the grieving, makes peace between rivals and cheers up the unhappy.
 - **Religious gatherings:** Every three days, residents meet at the Religious site in the morning, which lifts everyone's mood.
+- **Finer Religious sites:** Add lights, seats, decoration and a boss trophy. Gatherings then cheer more. The sign's window shows what's missing.
+- **Boss trophies at the Religious site:** Have your Priest dedicate one. Your villagers then take 10% less damage from that boss's biome for as long as it hangs there. You do too, while blessed. One counts at a time.
 
 ### Quests and story
 

@@ -100,9 +100,16 @@ namespace Villagers
             {
                 string animals = KeeperJob.PenSummary(m);
                 b.Text(animals.Length > 0 ? animals : "No animals");
-                b.Fact("Keeps", $"{VillagerConfig.HerderMin.Value} to {VillagerConfig.HerderMax.Value}");
+                SettlementBanner home = AreaParts.Home(m);
+                List<string> kinds = KeeperJob.InPen(m).Select(x => x.Key).ToList();
+                foreach (string kind in kinds)
+                {
+                    HerdLimit keep = HerdLimits.Of(home, kind);
+                    b.Fact(kinds.Count > 1 ? $"Keeps, {AreaWindow.Kind(kind).ToLowerInvariant()}" : "Keeps", $"{keep.Min} to {keep.Max}");
+                }
             }
             if (m.Plants) AreaParts.Grows(b, m);
+            AreaParts.Compost(b, m);
             if (!m.m_fenced) { b.Space(4f); AreaParts.Size(b, m); }
             AreaParts.Works(b, m);
             if (m.m_fenced) { b.More("Move the fence to resize it"); return; }

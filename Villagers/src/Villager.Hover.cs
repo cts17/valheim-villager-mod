@@ -34,6 +34,10 @@ namespace Villagers
                 return true;
             }
 
+            // at a ship's helm: E hands you the rudder they're standing in front of. Their pack is on the wheel.
+            Ship steered = ShipCourse.SteeredBy(this);
+            if (steered != null && steered.IsPlayerInBoat(p)) return steered.m_shipControlls.Interact(p, false, false);
+
             if (CurrentMode == Mode.Wild) return WandererWindow.Open(this, p); // everything about them is in there
             // Traders serve anyone else who walks up. Their owner gets their panel instead, which has the shop
             // button. A trader opens the shop for their owner too (the shop has a button for their panel).
@@ -763,7 +767,7 @@ namespace Villagers
                 return Localization.instance.Localize(sb.ToString());
             }
             bool mine = IsMine(local), shop = !mine && CurrentMode == Mode.Work && KeepsShop;
-            string role = CurrentMode == Mode.Work ? JobName(ActiveJob) : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : "";
+            string role = CurrentMode == Mode.Work ? TrainingYard.IsMaster(this) ? "Weaponmaster" : JobName(ActiveJob) : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : "";
             string now = shop ? $"{TraderBiomes.NameOf(TraderBiomes.IdOf(this))} goods" : Status.Length > 0 ? StatusWords.Short(Status) : CurrentMode == Mode.Work ? "" : ModeLabel().ToLowerInvariant();
             Dim(role.Length == 0 ? VillagerPanel.Sure(now) : now.Length == 0 ? role : $"{role}, {now}");
             if (mine)
@@ -771,7 +775,8 @@ namespace Villagers
                 string want = FirstWant();
                 if (CurrentMode == Mode.Work && m_food.IsHungry) Note("Hungry");
                 else if (want.Length > 0) Note(want);
-                E("Open");
+                Ship steered = local != null ? ShipCourse.SteeredBy(this) : null;
+                E(steered != null && steered.IsPlayerInBoat(local) ? "Take the helm" : "Open");
             }
             else
             {

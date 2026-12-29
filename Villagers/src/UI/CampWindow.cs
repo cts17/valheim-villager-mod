@@ -48,15 +48,19 @@ namespace Villagers
             var by = new Dictionary<string, Found>();
             foreach (Expedition.Vein v in veins)
             {
-                v.Refill(now);
+                if (v.Seam) v.Ore = new Dictionary<string, float>(v.Full); // a day of it
+                else v.Refill(now);
                 Dictionary<string, float> full = v.Full ?? v.Ore;
-                string src = v.Kind == Expedition.KindFish ? "the water here" : SourceName(v.Prefab);
+                string src = v.Seam ? "the camp's shaft" : v.Kind == Expedition.KindFish ? "the water here" : SourceName(v.Prefab);
                 foreach (string item in v.Ore.Keys.Union(full.Keys))
                 {
                     string key = v.Kind + ":" + item;
                     if (!by.TryGetValue(key, out Found f)) by[key] = f = new Found { Prefab = item, Kind = v.Kind };
                     v.Ore.TryGetValue(item, out float ready);
                     full.TryGetValue(item, out float most);
+                    float rate = Expedition.RateOf(item, v.Kind);
+                    ready *= rate;
+                    most *= rate;
                     f.Ready += ready;
                     f.Full += Mathf.Max(most, ready);
                     if (src.Length > 0) f.From.Add(v.Kind == Expedition.KindGame && v.Count > 0 ? $"{src} ({v.Count} seen)" : src);
@@ -73,6 +77,8 @@ namespace Villagers
             Character c = go.GetComponent<Character>();
             if (c != null) return Localization.instance.Localize(c.m_name);
             Pickable p = go.GetComponent<Pickable>();
+            Plant sapling = go.GetComponent<Plant>();
+            if (sapling != null) return Localization.instance.Localize(sapling.m_name);
             if (p != null && p.m_overrideName.Length > 0) return Localization.instance.Localize(p.m_overrideName);
             HoverText ht = go.GetComponent<HoverText>();
             if (ht != null && ht.m_text.Length > 0) return Localization.instance.Localize(ht.m_text);
@@ -120,7 +126,8 @@ namespace Villagers
             List<Found> found = Gather(veins);
             page.Id = m_found ? "found" : "work";
             page.Icon = m_camp.PieceIcon;
-            page.Title = "Work camp";
+            CampGrowth grown = Expedition.Grown(z);
+            page.Title = VillagerConfig.CampGrowth.Value ? grown.Name : "Work camp";
             page.Sub = $"In the {CampSources.BiomeName(m_camp.transform.position)}, {(closed ? UiKit.Col(KitLook.HexBad, "closed") : "open")}";
             page.Tab("Work", !m_found, () => { if (m_found) { ClearFind(); m_found = false; } });
             page.Tab("Found here", m_found, () => m_found = true, found.Count > 0 ? found.Count.ToString() : "");
@@ -162,11 +169,14 @@ namespace Villagers
                     c.Needs.Add(new Need { Icon = UiKit.ItemIcon(f.Prefab), Name = UiKit.ItemName(f.Prefab), Count = skip.Contains(f.Prefab) ? "Left" : Mathf.FloorToInt(f.Ready).ToString(), Short = skip.Contains(f.Prefab) || unseen(f) });
                 b.Add(c);
             }
-            if (m_kind == Expedition.KindOre && z.GetBool(Expedition.K_Crypt, false)) { b.Fact("Crypt iron", $"{VillagerConfig.ExpeditionCryptIron.Value:0} each"); b.More("Crypt nearby: scrap iron"); }
+            if (m_kind == Expedition.KindOre && camp != null && (camp.Crypt || camp.CryptDone)) BuildingWindow.CryptLine(b, camp);
+            if (m_kind == Expedition.KindOre && camp != null && camp.Shaft > 0f) BuildingWindow.ShaftLine(b, camp);
             if (!closed && camp != null && camp.Waiting.Length > 0) b.Text(UiKit.Col(KitLook.HexBad, VillagerPanel.Sure(camp.Waiting) + "."));
             foreach (string need in Expedition.NeedsOf(z, veins)) b.Text(VillagerPanel.Sure(need) + ".");
-            b.Fact("Here", camp != null && camp.Miners > 0 ? camp.Miners.ToString() : "Nobody");
-            if (camp != null && camp.Miners > 0) b.Fact("Next back", $"In {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min");
+            b.Fact("Out here", camp != null && camp.Trips.Count > 0 ? BuildingWindow.People(camp.Trips.Sum(t => t.Workers), camp.Trips.Sum(t => t.Guards)) : "Nobody");
+            if (camp != null && camp.Miners > 0) b.Fact("Next home", $"In {TripPlanRules.Time(Mathf.Max(0f, camp.NextBack) * 60f)}");
+            else b.Text("Send a crew from your Dock", true);
+            if (VillagerConfig.CampGrowth.Value) BuildingWindow.GrowthLines(b, Expedition.Grown(z));
             b.Check($"Allow {who.ToLowerInvariant()}", "", lets, () => ToggleKind(m_kind)).Grey = !mine || !cfg;
             if (!mine) b.Text("Builder only", true);
             f1.Big(closed ? "Open camp" : "Close camp", () => { if (Mine()) m_camp.Change(x => x.Set(Expedition.K_Closed, !closed)); }, mine);
@@ -194,7 +204,7 @@ namespace Villagers
             if (at == null)
             {
                 b.Head(m_camp.PieceIcon, found.Count == 0 ? "Nothing here yet" : "No match", "");
-                if (found.Count == 0) { b.Text($"Nothing within {VillagerConfig.ExpeditionCampRadius.Value:0} m"); b.More("Changed something? Rescan"); }
+                if (found.Count == 0) { int far = Z.GetInt(Expedition.K_Scanned, 0); b.Text(far > 0 ? $"Nothing within {far} m" : "Looking around..."); b.More("It looks once. Changed something? Rescan"); }
                 return;
             }
             bool leave = skip.Contains(at.Prefab);

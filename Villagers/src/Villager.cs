@@ -52,6 +52,7 @@ namespace Villagers
         internal Boarding m_boarding;    // running and jumping aboard the leader's ship
         internal CombatDriver m_combat;  // player-like fighting
         internal PatrolWalker m_patrol;  // guard patrol routes
+        internal Weaponmaster m_teach;   // the training yard, for a guard
         internal int m_bedLost;          // looks in a row that found no use for its bed (Houses)
 
         private VillagerJob m_job;
@@ -200,6 +201,7 @@ namespace Villagers
             m_boarding = new Boarding(this);
             m_combat = new CombatDriver(this);
             m_patrol = new PatrolWalker(this);
+            m_teach = new Weaponmaster(this);
             m_foodErrand = new FoodErrand(this);
             m_pickupErrand = new PickupErrand(this);
             m_requestErrand = new RequestErrand(this);
@@ -219,7 +221,9 @@ namespace Villagers
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register(LeftBehind.HeldRpc, RPC_HeldBack);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
-            m_nview.Register<Vector3, long, Vector3>(Expedition.EscortRpc, (s, camp, back, board) => Expedition.RPC_Escort(this, camp, back, board));
+            m_nview.Register<ZPackage>(Expedition.EscortRpc, (s, pkg) => Expedition.RPC_Escort(this, pkg));
+            m_nview.Register<ZPackage>(TripOrders.GiveRpc, (s, pkg) => TripOrders.RPC_Give(this, s, pkg));
+            m_nview.Register<long>(TripOrders.DropRpc, (s, id) => TripOrders.RPC_Drop(this, s, id));
             m_nview.Register<ZPackage>(Expedition.SailsRpc, (s, pkg) => Expedition.RPC_Sails(this, pkg));
             m_nview.Register<string, bool>(Requests.ApproveRpc, (s, key, on) => Requests.RPC_Approve(this, key, on));
             m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab));
@@ -842,7 +846,14 @@ namespace Villagers
                 IdleNearHome(dt);
                 return;
             }
-            if (Needs.OnBreak(this)) // an unhappy worker stops now and then
+            if (TripOrders.Resting(this)) // hurt on a trip: a day off
+            {
+                SetStatus("hurt on the trip, resting for a day");
+                LeaveJob();
+                IdleNearHome(dt);
+                return;
+            }
+            if (!TripOrders.Has(this) && Needs.OnBreak(this)) // an unhappy worker stops now and then
             {
                 SetStatus(Needs.BreakWhy(this)); // or a lazy spell
                 IdleNearHome(dt);

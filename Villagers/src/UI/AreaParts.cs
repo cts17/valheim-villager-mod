@@ -108,6 +108,16 @@ namespace Villagers
         public static Amount Size(Parts p, AreaMarker m) =>
             p.Amount("Size", m.Radius, AreaMarker.SmallestRadius, m.LargestRadius, v => { if (PrivateArea.CheckAccess(m.transform.position)) m.SetRadius(v); }, v => $"{v:0} m");
 
+        /// <summary>A field's compost: whether farmers spread it here, and how long what's there lasts.</summary>
+        public static void Compost(Parts p, AreaMarker m)
+        {
+            if (!CompostBin.On || m.m_kind != AreaMarker.Kind.Field) return;
+            bool on = m.FieldUsesCompost;
+            int left = m.FieldCompost;
+            if (on || left > 0) p.Fact("Compost", left > 0 ? $"{left} crops left" : "None spread", left > 0 ? KitLook.Good : KitLook.Needs);
+            p.Check("Use compost", "", on, () => { if (PrivateArea.CheckAccess(m.transform.position)) m.SetFieldUsesCompost(!on); }).About = "Farmers spread it. Some crops then give 1 or 2 more";
+        }
+
         public static void Works(Parts p, AreaMarker m) =>
             p.Check("Work here", "", !m.Paused, () => { if (PrivateArea.CheckAccess(m.transform.position)) m.SetPaused(!m.Paused); }).About = $"Off, {Worker(m).ToLowerInvariant()} leave it alone.";
     }

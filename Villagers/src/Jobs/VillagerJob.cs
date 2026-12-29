@@ -29,7 +29,7 @@ namespace Villagers
         public void Run(float dt)
         {
             // called to the Blacksmith or Tanner (an upgrade, broken gear): that comes first
-            if (SmithyCall.Tick(V, dt))
+            if (!TripOrders.Leaving(V) && SmithyCall.Tick(V, dt)) // a trip comes before that
             {
                 m_restUntil = -1f;
                 m_lastProgress = Time.time; // not stuck on its own work
@@ -290,7 +290,7 @@ namespace Villagers
         // ---------- picking up drops ----------
 
         private ItemDrop m_pickTarget;
-        private float m_pickScan;
+        protected float m_pickScan;
         private int m_pickTries;
 
         /// <summary>Walks to and picks up loose items that match. True while busy.</summary>

@@ -9,6 +9,7 @@ namespace Villagers
     /// inside pens (pen markers and pen gates, fenced like a field gate's field) when the settlement has any.
     ///
     /// Breeding and butchering, per kind of animal (young ones count with their grown kind):
+    /// (HerderMin and HerderMax are the server's numbers. A settlement may set its own for a kind on its Farm: HerdLimits.)
     ///   - fed animals breed as the game has them, up to HerderMax of each kind (the game's own limit is raised to it
     ///     inside settlements);
     ///   - past HerderMax, the herder butchers grown ones until there are HerderMax;
@@ -107,10 +108,11 @@ namespace Villagers
         private bool InPens => AreaMarker.In(AreaMarker.Kind.Pen, V.Center, V.Radius).Count > 0;
 
         /// <summary>Tamed animals this herder looks after: those in the settlement's pens, or with no pens, the settlement.</summary>
-        internal List<Character> Animals()
+        internal List<Character> Animals() => AnimalsAt(V.Center, V.Radius);
+
+        internal static List<Character> AnimalsAt(Vector3 center, float r)
         {
-            List<AreaMarker> pens = AreaMarker.In(AreaMarker.Kind.Pen, V.Center, V.Radius);
-            float r = V.Radius;
+            List<AreaMarker> pens = AreaMarker.In(AreaMarker.Kind.Pen, center, r);
             var list = new List<Character>();
             List<Nearby.Entry> chars = Nearby.All;
             for (int i = 0; i < chars.Count; i++)
@@ -119,7 +121,7 @@ namespace Villagers
                 Character c = chars[i].C;
                 if (!IsTame(c)) continue;
                 Vector3 at = chars[i].Pos;
-                if (pens.Count > 0 ? pens.Any(m => m.Covers(at)) : Vector3.Distance(at, V.Center) <= r) list.Add(c);
+                if (pens.Count > 0 ? pens.Any(m => m.Covers(at)) : Vector3.Distance(at, center) <= r) list.Add(c);
             }
             return list;
         }
@@ -179,9 +181,10 @@ namespace Villagers
             }
         }
 
-        private static bool Butcherable(Character c)
+        private static bool Butcherable(Character c) => Butcherable(KindOf(c));
+
+        internal static bool Butcherable(string name)
         {
-            string name = KindOf(c);
             foreach (string part in VillagerConfig.HerderButcher.Value.Split(new[] { ',', ' ', ';' }, System.StringSplitOptions.RemoveEmptyEntries))
                 if (name.StartsWith(part, System.StringComparison.OrdinalIgnoreCase)) return true;
             return false;
@@ -198,12 +201,13 @@ namespace Villagers
         /// <summary>A grown animal to butcher now, or null: past HerderMax, or for meat between the two.</summary>
         private Character PickCull()
         {
-            int min = Mathf.Max(0, VillagerConfig.HerderMin.Value), max = Mathf.Max(min, VillagerConfig.HerderMax.Value);
+            SettlementBanner home = SettlementBanner.FindAtHome(V.Center);
             bool wantMeat = VillagerConfig.HerderMeatTarget.Value > 0 && Time.time >= m_nextMeatCull && MeatInChests() < VillagerConfig.HerderMeatTarget.Value;
             foreach (IGrouping<string, Character> kind in Animals().Where(Butcherable).GroupBy(KindOf))
             {
                 int count = kind.Count();
-                bool over = count > max, meat = wantMeat && count > min;
+                HerdLimit keep = HerdLimits.Of(home, kind.Key);
+                bool over = count > keep.Max, meat = wantMeat && count > keep.Min;
                 if (!over && !meat) continue;
                 Character pick = kind.Where(c => c.GetComponent<Growup>() == null && !IsIgnored(c) && !Claims.TakenByOther(V, c))
                     .OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position)).FirstOrDefault();
@@ -373,7 +377,10 @@ namespace Villagers
         {
             if (!VillagerConfig.KeeperHatchRules.TryGetValue(prefab, out KeyValuePair<string[], int> rule)) return false;
             int count = Animals().Count(c => rule.Key.Any(part => KindOf(c).StartsWith(part)));
-            return count < Mathf.Min(rule.Value, Mathf.Max(1, VillagerConfig.HerderMax.Value)); // never past HerderMax
+            int most = HerdLimits.ServerMax; // never past the most of that kind
+            foreach (KeyValuePair<string, HerdLimit> own in HerdLimits.Own(SettlementBanner.FindAtHome(V.Center)))
+                if (rule.Key.Any(part => own.Key.StartsWith(part))) most = Mathf.Min(most, HerdLimits.Of(SettlementBanner.FindAtHome(V.Center), own.Key).Max);
+            return count < Mathf.Min(rule.Value, Mathf.Max(1, most));
         }
     }
 
@@ -383,8 +390,10 @@ namespace Villagers
     {
         private static void Prefix(Procreation __instance)
         {
-            if (__instance == null || SettlementBanner.FindCovering(__instance.transform.position) == null) return;
-            __instance.m_maxCreatures = Mathf.Max(2, VillagerConfig.HerderMax.Value);
+            SettlementBanner home = __instance != null ? SettlementBanner.FindCovering(__instance.transform.position) : null;
+            if (home == null) return;
+            Character c = __instance.GetComponent<Character>();
+            __instance.m_maxCreatures = Mathf.Max(2, HerdLimits.Of(home, c != null ? KeeperJob.KindOf(c) : null).Max);
         }
     }
 }

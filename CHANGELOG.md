@@ -1,21 +1,107 @@
 # Changelog
 
-## 1.6.0
+## 1.6.2
 
 Everyone needs this version, including a dedicated server.
 
-Your world carries on as it was. These five fixes save or send something new, so they come apart from 1.5.1.
+**The Barracks**
+
+- **The Guardhouse is now the Barracks.** It's the same building under a new name. Your guards keep their beds, plus their patrol routes. Signs already hanging in your world change by themselves.
+- **A trophy wall.** Hang trophies on item stands inside the Barracks. The settlement's guards then hit those creatures 10% harder. Each boss's trophy adds 2% against everything. It works at home or on a work camp trip, but not for companions following you. Two of a kind count once.
+- **Something to tell.** Guards who tell stories in the evening have a few about what hangs on their wall.
+- **A training yard.** From Hamlet on, build a training dummy in the Barracks or within 15 m of it. Your highest-level guard on the day shift stays there as Weaponmaster instead of patrolling. They train one villager at a time, for 4 minutes each.
+- **Whose turn it is.** The lowest level goes first. Nobody goes twice before everyone has had a turn. Click someone in the Barracks window to put them first.
+- **How far it takes them.** Training counts in full up to 2 levels past the usual limit, but never past the Weaponmaster's own level.
+- **Someone always patrols.** A guard alone on duty never teaches. Guards also turn down a work camp trip that would leave nobody on patrol, so a trip to the Swamp or beyond needs two on duty: one goes, one stays. The Dock's Camps tab says when that's what's missing.
+- **The dummy is no enemy.** Villagers don't call the guards on a training dummy, fight it, or run from it. It leaves them alone too. You can still hit it yourself.
+- **Guards keep their feet dry.** Patrols stay on dry ground, floors or stairs. They go round water, cliffs or ledges, however long that takes, over a bridge if there is one. A light nobody can walk to is passed over.
+- The Barracks window shows the Weaponmaster, who's next, and the trophies that count. The numbers are in the settings: `TrophyDamage`, `BossTrophyDamage`, `TrainingYard`, `YardMinutes`, `YardXp`, `YardPastCap`.
+
+**Priests**
+
+- **They visit people.** Between looking after the fires, a Priest goes to see whoever needs it. The grieving come first, then rivals who are near each other, then whoever is unhappiest. Half the grief is lifted. Rivals think better of each other. Anyone else is happier for two days. The same person gets a visit every other day at most.
+- **Finer Religious sites.** A site is now Plain, Kept or Hallowed, by its centerpiece, lights, seats and decoration. The sign's window has a new Grade line with what the next one needs. The Priest has to see it before it counts.
+- **Better gatherings.** A gathering gives 13 happiness at a Kept site, 16 at a Hallowed one, instead of 10. Blessings last 25 or 30 minutes instead of 20. A Plain site gives what it always did.
+- **A boss trophy at the shrine.** Put one on an item stand, then everyone gathers round it. A Hallowed shrine needs one. A Hallowed church needs a table or item stand under a roof.
+- **Dedicate a boss trophy.** Hang one on an item stand in the Religious site, then pick it in the sign's window. Your Priest walks up to it, kneels, then it's done. From then on, everyone who lives there takes 10% less damage from the creatures of that boss's biome, at home or at a work camp. So do you, while blessed there. It lasts for as long as the trophy hangs.
+- **One at a time.** Hang as many as you like, but only the one you picked counts. Pick another whenever you want. A shrine takes the boss as its patron, a church gives thanks for its fall. They protect you just the same. The setting is `SiteTrophyShield`.
+- **They learn from their work.** Priests gained no experience at all before. Now they do from prayers, visits, rites, gatherings, or relighting a fire.
+- **Moods with the right name.** The lift from a gathering was listed as "a quest finished". It replaced the one from a real quest. So was a good night's sleep for a heavy sleeper. Each has its own line now.
+
+**Work camps**
+
+- **The Dock runs your trips.** Its sign now opens on two new tabs, Camps for your crews, Ships for everything else by sea. Docks open at Homestead, so all trips start there now, by cart too. Away from the water a Dock will do for carts.
+- **Trips at a glance.** The settlement's Overview has a new Trips page. It shows who's out, what they're doing, when they're home. One click takes you to the Dock.
+- **You send the crews now.** Nobody leaves for a work camp by themselves any more. Press E on a Dock's sign, open its new Camps tab, pick a camp, then say what to fetch. Choose the days of work, from one to five. Then the workers, the guards, the ship or cart. Before you send them you see how long they'll be gone, what they'll eat, when the hold is full.
+- **A trip comes first.** Once you send someone, they drop their work at once. No training, evening off, visits or smith's errands until they leave. They still eat, sleep, or defend themselves. If the trip has to wait for something, they wait near home. Their status says what for.
+- **No ships inland.** A camp more than 200 m from water a ship can reach only takes a cart. The Camps tab says so.
+- **One good look round.** A new camp looks for ore, trees, plants, animals or fish once, up to 120 m away instead of 40. It lists up to 80 sources of a kind instead of 40. Stay near while it looks. Only animals there at that moment count, so press Rescan for another look. Camps you already have look once more on your next visit. The setting is `CampScanRadius`. It replaces `ExpeditionCampRadius`.
+- **They pack food.** Everyone along eats 3 foods a day from your chests, travel included. Cheap home dishes go first. Without enough food they stay home. Mead is optional: 1 a day each, or they bring 10% less.
+- **Longer trips bring more.** Each day of work is worth what a whole trip brought before, until the ship or cart is full. The way there earns nothing.
+- **Camps grow.** The more days worked at one, the better it gets: a campsite turns into a work camp, then a lodge. Each step brings home 10% more, with less trouble. Beds, torches or tables appear round the fire. After ten days of one kind of work it's known for that, as a Mining camp or a Hunting lodge, for another 10% of it.
+- **Mines don't run dry.** Camp miners dig a shaft. Once the rocks are gone it still gives 10 ore a day at a campsite, 30 at a work camp, 60 at a lodge. That's for the whole camp, however many dig. It gives whatever metal was found there. The shaft takes 10 wood a day for props, or gives half.
+- **Crypts run out.** A Swamp crypt holds 300 scrap iron for your crews. The camp's page says how much is left. Once it's empty, miners dig a shaft there for iron instead.
+- **Your world's resource setting counts.** On a world with 3x resources, crews bring home 3x as much. Crypts or shafts give 3x as well. Fish stay the same.
+- **Forests grow back.** Woodcutters plant a sapling where they fell a tree at a camp.
+- **A longer stay finds more.** Game, fish or plants that come back while a crew is there count too.
+- **Know before you go.** The Camps tab says how much ore or wood is left, with how many days it lasts your crew.
+- **Told when to go.** When you're below a Keep amount, or approved gear waits for metal, the Overview names a camp that has it. One click fills in the trip at the Dock. Nobody leaves until you send them.
+- **Things go wrong out there.** A crew can lose half a day to the weather, or a quarter of the load. Someone can come home hurt, then rests for a day. Nobody dies. The Swamp or later is three times as risky as the Meadows. Each guard you send makes it a third less likely.
+- **One guard is enough.** A trip to the Swamp or a later biome now takes one guard along, not two. Crypt runs too. Another has to stay on patrol at home. Send more if you like: each one makes trouble less likely. A server that already has a settings file keeps its old number until you set `ExpeditionCryptGuards` to 1.
+- **Call them home early.** They bring what they have so far. Each button names the crew it calls. Still on their way there? They turn round. Fishing boats can be called home too.
+- **They really sail there.** A crew's ship leaves the dock, crosses the sea, waits off the camp, then sails home. Meet her on the way and she's there, under sail with her crew aboard. She shows on your map. She only sails through water you've explored.
+- **They run to the ship.** Nobody jumps aboard any more. The crew runs to the dock while she waits for them, up to two minutes. Home again they step ashore, then carry their load in.
+- **Meet a cart on the road.** Crews with a cart walk to the camp for real now. One pulls it by the shafts, the guards walk beside it. Home again they bring it to the Storehouse to unload, if there's open ground near its chests. Come by while something attacks them and you can help. The cart shows on your map. They take the way round water or cliffs. Where there's no such way, they travel unseen as before.
+
+**The Farm**
+
+- **See every field at once.** A Farm's sign has a new Fields tab. It shows what grows in each field, how much is ripe, or what's wrong, like an open fence. Change the crop right there.
+- **A field grows what you chose.** Choose another crop for a field and farmers plant it as they pick the old one. Before, they put the old crop back in each spot.
+- **Your own herd sizes.** The new Animals tab sets how many of each kind to keep, for this settlement alone. The server's `HerderMax` is still the most.
+- **Compost.** Build a compost bin inside a Farm, then choose on the Compost tab what may rot, with how much of it to keep. Nothing rots until you choose it. Five things make one compost in five minutes, also while you're away.
+- **Bigger harvests.** Turn on "Use compost" for a field and farmers spread it there. You can also use compost on the gate yourself. One lasts for 25 picked crops. Each of those has a 33% chance of one more, or a 10% chance of two more. Crops you pick by hand get no extra, so they use none up.
+
+**Ships from the Dock**
+
+- **Goods from one settlement to another.** Open the Ships tab at your Dock. Pick another settlement of yours, then slide how much of each thing goes. Choose the ship, then who sails her. Both places need a Dock. Ore goes by ship too, where no portal takes it.
+- **She really sails there.** The goods lie in her hold. She shows on your map. If she sinks, the load floats like any other.
+- **Goods carried by hand.** Her crew stops by the Storehouse on the way to the ship. When she's back they run her load from the dock to the chests. What they can't store waits at the stone.
+- **A place for each ship.** Ships come in one at a time. If another took her spot, she lies beside it.
+- **She brings goods back.** Choose "Bring back" to see what the other settlement can spare, from wherever you are. She takes it from the chests there, then unloads at home by herself. You can send her out empty just to fetch. If there's less by the time she arrives, she brings what there is.
+- **Nobody has to be there.** The goods are in the chests, by their labels, once you visit. What finds no room waits at the stone, where the Overview tells you.
+- **What you Keep stays.** Goods below a Keep amount never leave, here or there.
+- **Same again.** One click repeats your last trip there, both ways.
+- **Empty hold.** Came home with a full ship yourself? One click puts it all into the chests.
+- **Fishing boats.** Choose Fishing boat on the Ships tab, then a stretch of water. Your fishers take a ship from the Dock out to deep water, one to five days, two on a karve or four on a longship. Each catches up to 20 fish a day, of the kind that lives there. They need bait from your chests, plus food for the trip. The catch goes into the chests by itself.
+- **Trade voyages.** Haldor, Hildir or the Bog Witch shows on the Ships tab once found. Pick what to sell, then send someone. They come home with the coins. You see the price before she leaves. It's what your own traders pay, falling as you sell more of one thing. Each trader has a demand of their own. If she sinks on the way, the goods float like any other load.
+
+**Sailing**
+
+- **Call a ship.** On the wheel, choose Group, then Ships. Someone who lives by your Dock brings a ship moored there to you. The same page sends her home.
+- **Companions take the helm.** Aboard your ship, the wheel (Y) has a Helm page. Tell a companion to hold the course the ship is on, to sail where you're looking, or to sail to a pin. They walk to the rudder, set the sails, row when the wind is against you. Faster and slower are on the same page, as are stop and leave the helm.
+- **Your hands are free.** The course holds while you fight, cook or sit down. The helmsman keeps steering in a fight, swinging only at what comes within 3 m. If they're knocked out, the ship slows to half sail while another companion walks over.
+- **Take over any time.** Press E on the rudder, or on whoever steers, for the helm. Fall overboard and the sails come down; climb back within a minute and she sails on. With shallows, rocks or a dock close ahead they drop the sails, then call out to you.
+- **Sail to a pin.** Pick "Sail to..." on the Helm page, then click a pin or any spot on the map. Your companion plans the way there, shown as a line on the map. Their card says how far is left. A pin on land takes you to the nearest deep water.
+- **Only where you've been.** The way never crosses water you haven't explored, on your own map or a shared one. If that leaves no way, they say so, with an offer to sail as near as they can. A ship that burns in Ashlands water isn't taken into it.
+- **A lookout for rocks.** They steer round rocks, docks or ships that aren't on the map. When the way is barred they back off to try another. Shorter sail comes near the end, in narrows or before a sharp bend.
+- **Carry on.** Took the helm yourself, or stopped? "Carry on" goes back to the same pin.
+- **Into the wind.** They row straight on.
+- **No more bruises aboard.** A moving ship or cart no longer hurts villagers who bump into it, as for players.
+- **Sail where you look.** Look at a spot, then pick "Sail where I look" on the Helm page. Your companion finds a way there, round rocks, shallows or land in between. That's up to 2 km off, or to the shore you're looking at. No pin shows, only the way on the map.
+
+**Settings**
+
+- Each part has its own switch. `CompanionsSteer` is for companions at the helm, `SailToPin` for sailing to a pin or to where you look, `BringShips` for calling a ship, `CargoShips` for goods between settlements, `FishingBoats` for fishers at sea, `TradeVoyages` for selling to far traders. `CampVoyages` is for ships that sail to camps, `CampSupplies` for food, `CampTrouble` for bad luck, `CampGrowth` for camps that grow. `CampShaft` sets the ore a shaft gives, `CampReplant` is for saplings at camps. `CryptHolds` sets the iron in a crypt. `CampWorldRate` is for the world's resource setting, `CampCarts` for carts you can meet. `BoatFish` sets the fish a day on a boat.
+- `Compost` turns compost off. `CompostItems`, `CompostPer`, `CompostMinutes`, `CompostHolds`, `CompostCovers`, `CompostOneExtra`, `CompostTwoExtra` or `CompostKept` change how it works.
+- `ExpeditionMinutes` is gone: a trip takes the days you choose, plus the way. `ShipOre`, `CartOre` or `ExpeditionCryptIron` now count for each day of work.
+
+**Fixes**
 
 - **Falling twice.** A villager who dies again on the way back to their tombstone still goes for it. If they left a second one, they fetch the newer first, or whichever is close by. They keep up to four in mind.
 - **The whole crew sails.** With more players about, some of a ship's crew could be left standing at the Dock once it had sailed. Now each of them is told.
 - **Away, not gone.** A marked companion's bed is kept while they're with you, whoever's game runs the settlement. A worker's on a camp trip is too. Their chest stays theirs as well, even that of a companion you haven't marked. Beds and chests show the name of whoever is away.
 - **A field gets finished.** If a farmer had picked a field and you left, or called them to you before it was sown, it stayed bare. They remember it now, and sow the rest when they're back at work.
 - **Paths they've learned.** Villagers keep the paths they learn, also on a server that runs the settlement itself, where they started from nothing after each restart. Clearing them clears them for everyone.
-
-## 1.5.1
-
-Fixes only. It works on a server with 1.5.0, but update everyone, the server too: whichever game runs a villager needs the fixes.
-
 - **Guards on duty get their gear.** They never collected what the smith made for them, or came when the smith called, so a guard on watch kept old or broken gear for good. Now they do both, as long as there's nothing to fight.
 - **Only the Cook eats from the chests.** In a settlement with a dining table, workers eat what's set out on its tables, or food you put in their pack, and never go to the chests for it. When the tables are empty they stop and say so, until there's food on them again. The Cook may eat from the chests when that happens, so there's always someone to fill the tables. That's anyone with the Cook's job, whoever has the cook's shift that evening, or a helper when nobody else cooks. With meals from the menu only, the Cook keeps to the menu too. A settlement without a dining table works as it did.
 - **A full pack is no reason to starve.** A hungry worker with no room for food eats at the chest.

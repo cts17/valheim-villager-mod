@@ -22,7 +22,8 @@ namespace Villagers
 
         // Common keys (a fixed name each, so the same event refreshes)
         public const string Feast = "feast", News = "news", Quest = "quest", QuestLost = "questlost", Fell = "fell",
-            Raid = "raid", Level = "level", Down = "down", Tier = "tier", Pastime = "pastime", Leaving = "leaving", Beer = "beer";
+            Raid = "raid", Level = "level", Down = "down", Tier = "tier", Pastime = "pastime", Leaving = "leaving", Beer = "beer",
+            Gathering = "gathering", Visit = "visit", Slept = "slept", Grief = "grief", Missed = "missed";
 
         private static double Now => ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
 
@@ -69,6 +70,23 @@ namespace Villagers
                 if (v != null && v != except && v.IsValid && v.HasHome && v.CurrentMode == Villager.Mode.Work
                     && SettlementBanner.FindCovering(v.HomePos) == b)
                     Add(v, key, label, value, days);
+        }
+
+        private static bool IsGrief(Entry e) => e.Value < 0f && (e.Key == Grief || e.Key == Missed || e.Key == Fell);
+
+        /// <summary>What grief takes from their happiness now: a friend or neighbour who fell, or a friend who left (0 or less).</summary>
+        public static float GriefOf(Villager v)
+        {
+            float s = 0f;
+            foreach (Entry e in Of(v)) if (IsGrief(e)) s += e.Value;
+            return s;
+        }
+
+        /// <summary>Halves what's left of their grief, for the days it still had.</summary>
+        public static void EaseGrief(Villager v)
+        {
+            foreach (Entry e in Of(v))
+                if (IsGrief(e)) Add(v, e.Key, e.Label, e.Value * 0.5f, (float)((e.Until - Now) / Day));
         }
 
         internal static void RPC_Add(Villager v, string key, string label, float value, float days)

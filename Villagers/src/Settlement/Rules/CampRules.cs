@@ -218,7 +218,7 @@ namespace Villagers
         public static string Takes(CampNeed n, int guards, bool ore)
         {
             var l = new List<string>();
-            if (guards > 0) l.Add(Guards(guards, n.ArmorTier));
+            if (guards > 0) l.Add(Guards(guards, n.ArmorTier) + ", with another left on patrol");
             if (n.Drakkar) l.Add("a drakkar (no other way)");
             string item = ore && n.Item.Length > 0 ? n.ItemName + " from a chest" : "";
             if (l.Count == 0) return item.Length > 0 ? $"{n.Place} trips take {item} for the miners" : "";
@@ -227,9 +227,9 @@ namespace Villagers
 
         /// <summary>
         /// What's still missing for a trip, or "" when nothing is. free: guards at home on duty; ready: those of them in
-        /// good enough armor; item: it's here, or this isn't for ore.
+        /// good enough armor; item: it's here, or this isn't for ore; watch: with those going gone, someone is still on patrol at home.
         /// </summary>
-        public static string Missing(CampNeed n, bool homestead, int guards, int free, int ready, bool item, bool ship)
+        public static string Missing(CampNeed n, bool homestead, int guards, int free, int ready, bool item, bool ship, bool watch)
         {
             var l = new List<string>();
             if (!homestead) l.Add("a settlement that has grown to a Homestead");
@@ -237,10 +237,14 @@ namespace Villagers
                 l.Add(Guards(guards, n.ArmorTier) + (free < guards
                     ? $" ({(free == 0 ? "none is" : free == 1 ? "only 1 is" : $"only {free} are")} on duty and free to go)"
                     : $" ({(ready == 0 ? "none" : "only " + ready)} of the {free} on duty {(ready > 1 ? "wear" : "wears")} it)"));
+            if (!watch) l.Add("another guard on duty to stay on patrol");
             if (n.Item.Length > 0 && !item) l.Add(n.ItemName + " in a settlement chest");
             if (n.Drakkar && !ship) l.Add(DrakkarText);
             return l.Count == 0 ? "" : $"the {n.Place} work camp is waiting for {Join(l)}";
         }
+
+        /// <summary>Whether someone is left on patrol at home when these guards go. A trip that takes none leaves the watch as it is.</summary>
+        public static bool KeepsWatch(int onDuty, int going) => going <= 0 || onDuty > going;
 
         private static string Join(List<string> l) =>
             l.Count == 0 ? "nothing special" : l.Count == 1 ? l[0] : string.Join(", ", l.GetRange(0, l.Count - 1)) + " and " + l[l.Count - 1];

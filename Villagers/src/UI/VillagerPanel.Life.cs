@@ -151,6 +151,7 @@ namespace Villagers
             long trained = WorkLog.Count(d, "#trained"); // in seconds
             if (trained > 0) b.Fact("Training", $"{Mathf.Max(1f, trained / 60f):0} min");
             Line("Fires lit", "#lit");
+            Line("Visits", "#visit");
             Line("Errands", "#errand");
             void Things(string cap, string key, int max)
             {

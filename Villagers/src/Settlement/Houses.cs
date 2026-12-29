@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Homes. Every working villager gets a bed of its own in a House (guards prefer a Guardhouse),
+    /// Homes. Every working villager gets a bed of its own in a House (guards prefer the Barracks),
     /// paired with the nearest free chest in the same building. The bed and chest are saved on the villager, so they
     /// stay its own until you move it or the bed is gone. Beds a player has claimed are never given to a villager.
     ///
@@ -79,9 +79,9 @@ namespace Villagers
 
         private static long Now() => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : System.DateTime.UtcNow.Ticks;
 
-        public static bool IsHomeRole(RoleSign.Role r) => r == RoleSign.Role.House || r == RoleSign.Role.Guardhouse;
+        public static bool IsHomeRole(RoleSign.Role r) => r == RoleSign.Role.House || r == RoleSign.Role.Barracks;
 
-        /// <summary>The House or Guardhouse sign whose building holds this point, or null.</summary>
+        /// <summary>The House or Barracks sign whose building holds this point, or null.</summary>
         public static RoleSign HomeBuildingAt(Vector3 pos)
         {
             RoleSign s = RoleSign.Owning(pos);
@@ -105,17 +105,17 @@ namespace Villagers
             r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Tannery || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
             || r == RoleSign.Role.Farm || r == RoleSign.Role.Market || r == RoleSign.Role.ReligiousSite;
 
-        /// <summary>The building holding a villager bed: a House or Guardhouse, or a work building.</summary>
+        /// <summary>The building holding a villager bed: a House or Barracks, or a work building.</summary>
         public static RoleSign BedBuildingAt(Vector3 pos)
         {
             RoleSign s = RoleSign.Owning(pos);
             return s != null && (IsHomeRole(s.CurrentRole) || IsWorkBedRole(s.CurrentRole)) ? s : null;
         }
 
-        /// <summary>A bed some villager may sleep in: in a House, Guardhouse or work building, and not claimed by a player.</summary>
+        /// <summary>A bed some villager may sleep in: in a House, Barracks or work building, and not claimed by a player.</summary>
         public static bool IsVillagerBed(Bed b) => b != null && BedBuildingAt(b.transform.position) != null && !PlayerOwned(b);
 
-        /// <summary>A bed this villager may sleep in: in a House, a Guardhouse or the Tavern, or in the building of its own job.</summary>
+        /// <summary>A bed this villager may sleep in: in a House, the Barracks or the Tavern, or in the building of its own job.</summary>
         public static bool IsBedFor(Villager v, Bed b)
         {
             if (b == null || PlayerOwned(b)) return false;
@@ -248,7 +248,7 @@ namespace Villagers
                 bool inWork = work.HasValue && home.CurrentRole == work.Value;
                 if (workOnly && !inWork) continue;
                 bool tavern = home.CurrentRole == RoleSign.Role.Tavern;
-                int rank = BedRules.Rank(inWork, IsHomeRole(home.CurrentRole), home.CurrentRole == RoleSign.Role.Guardhouse, guard, tavern);
+                int rank = BedRules.Rank(inWork, IsHomeRole(home.CurrentRole), home.CurrentRole == RoleSign.Role.Barracks, guard, tavern);
                 if (rank == BedRules.None || rank > bestRank) continue;
                 if (movingOut && !BedRules.MovesOut(rank)) continue;
                 float d = Vector3.Distance(b.transform.position, v.transform.position) + (rivals.Contains(home) ? 40f : 0f);
@@ -320,7 +320,7 @@ namespace Villagers
         public static string Describe(RoleSign home)
         {
             if (home == null) return "a house";
-            string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : home.CurrentRole == RoleSign.Role.House ? "a House"
+            string role = home.CurrentRole == RoleSign.Role.Barracks ? "the Barracks" : home.CurrentRole == RoleSign.Role.House ? "a House"
                 : "the " + RoleSign.RoleName(home.CurrentRole); // a work building
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
         }
@@ -348,7 +348,7 @@ namespace Villagers
             return names;
         }
 
-        /// <summary>For a House or Guardhouse sign: who lives there and how many beds are free.</summary>
+        /// <summary>For a House or Barracks sign: who lives there and how many beds are free.</summary>
         public static string Residents(RoleSign sign)
         {
             List<Piece> list = sign.PiecesInside(); // the whole connected building

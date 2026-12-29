@@ -7,7 +7,7 @@ namespace Villagers
     /// Settlement tiers: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. A settlement starts as a Camp and is
     /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises). Each tier opens jobs and building
     /// roles, more villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at
-    /// Outpost; patrol routes, ships, crypt runs and the first trader at Homestead; the Priest, the Bard, a second trader
+    /// Outpost; patrol routes, the Dock with every trip sent from it, and the first trader at Homestead; the Priest, the Bard, a second trader
     /// and better Steward training at Hamlet). A tier never goes down.
     ///
     /// Kept on the settlement stone (vlg_tier) and written by the stone's game; anyone who may raise it asks by RPC. With
@@ -73,7 +73,7 @@ namespace Villagers
                 case RoleSign.Role.Brewery:
                 case RoleSign.Role.Market:
                 case RoleSign.Role.Dock:
-                case RoleSign.Role.Guardhouse:
+                case RoleSign.Role.Barracks:
                     return Homestead;
                 default:
                     return Hamlet; // Religious site
@@ -331,7 +331,7 @@ namespace Villagers
                 {
                     Need("Market, trader", s.HasRole(RoleSign.Role.Market) && Count(Villager.JobType.Trader) > 0);
                     int guards = Count(Villager.JobType.Guard);
-                    Need($"Guardhouse, guards {guards}/2", s.HasRole(RoleSign.Role.Guardhouse) && guards >= 2);
+                    Need($"Barracks, guards {guards}/2", s.HasRole(RoleSign.Role.Barracks) && guards >= 2);
                     Need($"Workers {workers.Count}/10", workers.Count >= 10);
                     break;
                 }

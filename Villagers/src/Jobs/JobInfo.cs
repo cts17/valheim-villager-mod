@@ -17,7 +17,7 @@ namespace Villagers
 
         private static readonly JobInfo[] s_all =
         {
-            new JobInfo("Guard", "the Watchful", RoleSign.Role.Guardhouse, null), // the game's own patrol AI
+            new JobInfo("Guard", "the Watchful", RoleSign.Role.Barracks, null), // the game's own patrol AI
             new JobInfo("Woodcutter", "the Woodsman", null, v => new WoodcutterJob(v)),
             new JobInfo("Miner", "the Delver", null, v => new MinerJob(v)),
             new JobInfo("Gatherer", "the Forager", null, v => new GathererJob(v)),

@@ -78,6 +78,8 @@ namespace Villagers
                 Name = "Formation", Tip = $"Now: {Formation.Choices[none ? 0 : Orders.Form(group[0])].ToLowerInvariant()}", Pic = Emote(global::Emotes.Point, IcoFormation), Dim = none,
                 Opens = () => FormationOrders(group, () => MainOrders(target))
             };
+            Ship aboard = HelmShip(p);
+            if (aboard != null) page.At[SE] = HelmOrder(aboard, null, () => MainOrders(target)); // nobody walks in formation on a deck
             page.At[S] = new Order
             {
                 Name = "Wait here", Tip = $"{who} wait{s}", Pic = Emote(global::Emotes.Sit, IcoWait), Dim = none,
@@ -146,12 +148,42 @@ namespace Villagers
                     Name = Mimic.On ? "Stop copying" : "Copy", Tip = Mimic.On ? "Copying stopped" : "They do as you do", Pic = VillagerIcons.Find(IcoMimic),
                     Dim = none && !Mimic.On, Now = Mimic.On, Run = () => Mimic.Toggle(p)
                 };
+            if (ShipVoyage.FetchOn)
+            {
+                ShipVoyage.AskList(p); // here by the time the page opens
+                page.At[SE] = new Order { Name = "Ships", Tip = "Call a ship from your Dock", Pic = VillagerIcons.Find("piece:Karve|piece:VikingShip"), Opens = () => ShipOrders(target) };
+            }
             bool here = InSettlement(p.transform.position);
             page.At[NW] = new Order
             {
                 Name = "Get ready", Tip = here ? "Mend, restock" : "Not in a settlement", Pic = VillagerIcons.Find("piece:forge|piece:piece_workbench"),
                 Dim = none || !here, Opens = () => ReadyOrders(group, target)
             };
+            return page;
+        }
+
+        /// <summary>Your ships: one at a Dock comes to you, one that came goes home.</summary>
+        private static OrderPage ShipOrders(Character target)
+        {
+            Player p = Player.m_localPlayer;
+            Hugin.Tip(Hugin.Ships);
+            Sprite pic = VillagerIcons.Find("piece:Karve|piece:VikingShip");
+            var page = new OrderPage { Title = "Ships", Pic = pic, Back = () => PartyOrders(target) };
+            Vector3 here = p.transform.position;
+            int i = 0;
+            foreach (ShipVoyage.Fleet x in ShipVoyage.Yours.OrderBy(s => s.State == ShipVoyage.Lent ? 0 : 1).ThenBy(s => Geo.FlatDist(s.At, here)).Take(Slots))
+            {
+                ShipVoyage.Fleet f = x;
+                Vector3 d = f.At - here;
+                bool home = f.State == ShipVoyage.Lent;
+                page.At[i++] = new Order
+                {
+                    Name = f.Name, Dim = f.State == ShipVoyage.Busy, Pic = VillagerIcons.Piece(ZNetScene.instance.GetPrefab(f.Prefab)?.name ?? "") ?? pic,
+                    Tip = f.State == ShipVoyage.Busy ? "Under way" : home ? "Send her back to her dock" : $"At your Dock, {CompassWords.Way(d.x, d.z)}. Bring her here",
+                    Run = () => ShipVoyage.Call(p, f, home)
+                };
+            }
+            if (i == 0) page.At[N] = new Order { Name = ShipVoyage.Asked ? "Looking" : "No ships", Tip = ShipVoyage.Asked ? "Open this again in a moment" : "Moor one at a Dock in your settlement", Pic = pic, Dim = true };
             return page;
         }
 

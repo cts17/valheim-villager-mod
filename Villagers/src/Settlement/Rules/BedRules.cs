@@ -2,7 +2,7 @@ namespace Villagers
 {
     /// <summary>
     /// Which bed a villager would rather have (lower is better, None is never). Where they work comes first, then guards to
-    /// a Guardhouse and everyone else to a House, then the other of those two, then a free bed in the Tavern, as at an inn.
+    /// the Barracks and everyone else to a House, then the other of those two, then a free bed in the Tavern, as at an inn.
     /// Someone who works in the Tavern and has no bed takes a guest's, when nothing else is free. No game in here, so the
     /// tests can run it.
     /// </summary>
@@ -10,11 +10,11 @@ namespace Villagers
     {
         public const int Work = 0, Home = 1, OtherHome = 2, Inn = 3, FromGuest = 4, None = int.MaxValue;
 
-        /// <summary>A free bed. home: in a House or Guardhouse.</summary>
-        public static int Rank(bool atWork, bool home, bool guardhouse, bool guard, bool tavern)
+        /// <summary>A free bed. home: in a House or Barracks.</summary>
+        public static int Rank(bool atWork, bool home, bool barracks, bool guard, bool tavern)
         {
             if (atWork) return Work;
-            if (home) return guard == guardhouse ? Home : OtherHome;
+            if (home) return guard == barracks ? Home : OtherHome;
             return tavern ? Inn : None;
         }
 

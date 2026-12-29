@@ -29,7 +29,8 @@ namespace Villagers.Tests
         private static HashSet<string> KnownFacts()
         {
             var known = F("night", "evening", "day", "morning", "rain", "storm", "snow", "clear", "bard", "road", "wild", "home", "camp", "town", "tavern",
-                "samejob", "friend", "rival", "owner", "longaway", "p:hurt", "order:follow", "order:wait", "order:work");
+                "samejob", "friend", "rival", "owner", "longaway", "p:hurt", "order:follow", "order:wait", "order:work",
+                "shrine", "church", "visit:grief", "visit:rivals", "visit:low");
             foreach (string b in new[] { "meadows", "blackforest", "swamp", "mountain", "plains", "mistlands", "ashlands", "deepnorth", "ocean" }) known.Add("biome:" + b);
             foreach (string n in new[] { "boss", "raid", "quest", "friends", "rivals", "fell", "fellto", "fell:b", "newcomer", "newcomer:b", "byname", "byname:b", "level", "level:b" }) known.Add("news:" + n);
             foreach (string e in EmoteRules.Known) known.Add("did:" + e);
@@ -73,6 +74,7 @@ namespace Villagers.Tests
                     if (x.Needs.Any(f => f.StartsWith("news:byname"))) n.Add("full");
                     if (x.Needs.Any(f => f == "news:friends" || f == "news:rivals")) n.Add("other");
                     break;
+                case "visit": if (x.Asks("visit:rivals")) n.Add("other"); break;
                 case "greet": if (!x.Asks("wild")) n.Add("p"); break;
                 case "bye": case "order": case "hired": case "emote": case "road": case "ownerhurt": case "dusk": case "biome": case "boss": n.Add("p"); break;
                 case "afterfight": if (x.Asks("road")) n.Add("p"); break;
@@ -100,12 +102,12 @@ namespace Villagers.Tests
 
         private static void TalksGoBackAndForth()
         {
-            foreach (Exchange x in Book.In("talk").Concat(Book.In("passing")))
+            foreach (Exchange x in Book.In("talk").Concat(Book.In("passing")).Concat(Book.In("visit")))
             {
                 T.True(x.People >= 2, x.Id + " is between two or more");
                 T.Eq(0, x.Lines[0].Who, x.Id + " begins with A");
             }
-            foreach (Exchange x in All.Where(x => x.Category != "talk" && x.Category != "passing" && x.Category != "tale"))
+            foreach (Exchange x in All.Where(x => x.Category != "talk" && x.Category != "passing" && x.Category != "visit" && x.Category != "tale"))
                 T.Eq(1, x.Lines.Length, x.Id + " is one remark");
         }
 
@@ -136,6 +138,8 @@ namespace Villagers.Tests
             Has("passing", F(), 2);
             Has("passing", F("rival"), 2, "rival");
             Has("tale", F(), 1 + 1);
+            foreach (string why in new[] { "visit:grief", "visit:rivals", "visit:low" })
+                foreach (string style in new[] { "shrine", "church" }) Has("visit", F(why, style), 2, why);
             foreach (string sky in new[] { "rain", "storm", "snow", "clear" }) Has("weather", F(sky), 1, sky);
             foreach (string b in KnownFacts().Where(k => k.StartsWith("biome:"))) Has("biome", F(b), 1, b);
             foreach (string o in new[] { "order:follow", "order:wait", "order:work" }) Has("order", F(o), 1, o);

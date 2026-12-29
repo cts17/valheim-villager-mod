@@ -20,6 +20,7 @@ namespace Villagers
         public CircleProjector m_marker;
         private ZNetView m_nview;
         private bool m_ghost;
+        internal float m_cargoAt, m_stockAt; // when to look again for goods that came by ship, and at what there is to spare (CargoRun)
 
         // each stone has its own range (the slider in its panel); until one is set, the config's default.
         internal static readonly int K_Range = "vlg_range".GetStableHashCode();
@@ -156,10 +157,13 @@ namespace Villagers
                 m_marker.gameObject.SetActive(m_ghost);
             }
             if (!m_ghost) All.Add(this);
+            WearNTear wear = m_ghost ? null : GetComponent<WearNTear>();
+            if (wear != null) wear.m_onDestroyed = (System.Action)System.Delegate.Combine(wear.m_onDestroyed, (System.Action)(() => CargoRun.StoneGone(this, m_nview)));
             if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text));
             if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, s, off));
             if (!m_ghost) m_nview.Register<float>(RangeRpc, RPC_SetRange);
             if (!m_ghost) m_nview.Register<string>(StockControl.Rpc, (s, text) => StockControl.RPC_Set(this, text));
+            if (!m_ghost) m_nview.Register<string>(HerdLimits.Rpc, (s, text) => HerdLimits.RPC_Set(this, text));
             if (!m_ghost) m_nview.Register<ZPackage>(RouteMemory.LearnedRpc, (s, pkg) => RouteMemory.RPC_Learned(this, pkg));
             if (!m_ghost) m_nview.Register<int>(Tiers.RaiseRpc, (s, to) => Tiers.RPC_Raise(this, to));
             if (!m_ghost) m_nview.Register<int>(Feasts.Rpc, (s, day) => Feasts.RPC_Laid(this, day));
@@ -177,6 +181,7 @@ namespace Villagers
             if (m_ghost) return;
             CatchUp.Tick(this, m_nview); // notes the time, and catches up after a long time away
             NightWatch.Tick(this, m_nview); // villagers from before there were shifts
+            CargoRun.StoneTick(this, m_nview); // goods that came by ship go into the chests
             RouteMemory.SaveTick(this);  // keeps remembered routes on the banner
             if (m_marker == null) return;
             Player p = Player.m_localPlayer;

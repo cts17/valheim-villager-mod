@@ -151,6 +151,7 @@ namespace Villagers
             {
                 if (CurrentMode != Mode.Work) return false;
                 if (Expedition.IsAway(this)) return Zdo.GetBool(Expedition.K_Escort, false); // out at a camp: day and night, and nobody else
+                if (TripOrders.Leaving(this)) return false; // an evening guard who's off to a camp as a miner
                 if (OnDuty(JobType.Guard)) return true;
                 if (!Holds(JobType.Guard)) return false;
                 if (m_combat != null && m_combat.HitLately) return true;
@@ -343,7 +344,7 @@ namespace Villagers
         internal void WakeRested()
         {
             m_food.MakeRested();
-            if (IsRunHere && Traits.Has(this, Traits.T.HeavySleeper)) Needs.RPC_Cheer(this, 10f);
+            if (IsRunHere && Traits.Has(this, Traits.T.HeavySleeper)) Mood.Add(this, Mood.Slept, "slept well", 10f, 2f);
         }
 
         // ---------- in words ----------

@@ -1,0 +1,14 @@
+#Name:Compost bin
+#Creator:Villagers
+#Description:""
+#Category:Blueprints
+#Pieces
+wood_floor_1x1;BuildingWorkbench;0;0;0;0;0;0;1;null;1;1;1
+wood_wall_quarter;BuildingWorkbench;0;0;0.5;0;0;0;1;null;1;0.75;0.5
+wood_wall_quarter;BuildingWorkbench;0;0;-0.5;0;1;0;0;null;1;0.5;0.5
+wood_wall_quarter;BuildingWorkbench;0.5;0;0;0;0.7071068;0;0.7071068;null;1;0.75;0.5
+wood_wall_quarter;BuildingWorkbench;-0.5;0;0;0;-0.7071068;0;0.7071068;null;1;0.75;0.5
+wood_pole;BuildingWorkbench;0.5;0.44;0.5;0;0;0;1;null;0.6;0.9;0.6
+wood_pole;BuildingWorkbench;-0.5;0.44;0.5;0;0;0;1;null;0.6;0.9;0.6
+wood_pole;BuildingWorkbench;0.5;0.4;-0.5;0;0;0;1;null;0.6;0.8;0.6
+wood_pole;BuildingWorkbench;-0.5;0.4;-0.5;0;0;0;1;null;0.6;0.8;0.6

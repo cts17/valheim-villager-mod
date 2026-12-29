@@ -24,10 +24,21 @@ namespace Villagers.Tests
             T.True(SowRules.InSquare(3.6f, -3.6f, 7, 1.2f), "a corner of seven by seven");
         }
 
+        private static void Changed()
+        {
+            T.False(SowRules.CropChanged("CarrotSeeds", null), "outside any field the same crop goes back");
+            T.False(SowRules.CropChanged("CarrotSeeds", new List<string>()), "a field on Auto too");
+            T.False(SowRules.CropChanged("CarrotSeeds", new List<string> { "CarrotSeeds" }), "the field still wants carrots");
+            T.True(SowRules.CropChanged("CarrotSeeds", new List<string> { "TurnipSeeds" }), "the field was set to turnips");
+            T.True(SowRules.CropChanged("Carrot", new List<string> { "CarrotSeeds" }), "carrots grown for seed aren't carrots");
+            T.False(SowRules.CropChanged("CarrotSeeds", new List<string> { "TurnipSeeds", "CarrotSeeds" }), "one of its two gates wants carrots");
+        }
+
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("sowing: pick the field first", Field));
             to.Add(new KeyValuePair<string, Action>("sowing: a square at a time", Square));
+            to.Add(new KeyValuePair<string, Action>("sowing: a field set to another crop", Changed));
         }
     }
 }

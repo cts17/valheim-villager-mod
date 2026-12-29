@@ -76,6 +76,7 @@ namespace Villagers
                     b.More(tree ? "Woodcutters fell the grown trees inside the ring, then plant new ones where there is room."
                         : at != null ? $"Farmers plant the whole field with {at.Label.ToLowerInvariant()}, weed it, then harvest it." : "Farmers plant whatever there are most seeds for, weed it, then harvest it.");
                     if (at != null && AreaParts.Count(stock, at) == 0) b.Text(UiKit.Col(KitLook.HexNeeds, "No seeds in stock"));
+                    AreaParts.Compost(b, m);
                     Workers(b, m);
                     b.More("Using a seed on the post or gate chooses that seed too.");
                     break;
@@ -86,7 +87,7 @@ namespace Villagers
                     break;
                 case 'a':
                     KeyValuePair<string, List<Character>> kind = pen.Find(a => "a" + a.Key == m_pick);
-                    Animals(b, kind.Key, kind.Value, bad);
+                    Animals(b, kind.Key, kind.Value, bad, HerdLimits.Of(AreaParts.Home(m), kind.Key));
                     break;
                 default:
                     b.Head(VillagerIcons.Find(VillagerIcons.WorkHere), "Work here");
@@ -103,13 +104,13 @@ namespace Villagers
             }
         }
 
-        private static string Kind(string prefab)
+        internal static string Kind(string prefab)
         {
             Character c = ZNetScene.instance.GetPrefab(prefab) is GameObject go ? go.GetComponent<Character>() : null;
             return c != null ? Loc.Of(c.m_name) : prefab;
         }
 
-        private static string Trophy(Character c)
+        internal static string Trophy(Character c)
         {
             CharacterDrop drop = c.GetComponent<CharacterDrop>();
             CharacterDrop.Drop t = drop != null ? drop.m_drops.Find(x => x.m_prefab != null && x.m_prefab.name.StartsWith("Trophy")) ?? drop.m_drops.Find(x => x.m_prefab != null) : null;
@@ -128,14 +129,14 @@ namespace Villagers
             b.Fact(AreaParts.Worker(m), who.Count > 0 ? string.Join(", ", who.Take(4)) + (who.Count > 4 ? $", {who.Count - 4} more" : "") : "Nobody yet", who.Count > 0 ? (Color?)null : KitLook.Needs);
         }
 
-        private static void Animals(Parts b, string kind, List<Character> all, string bad)
+        private static void Animals(Parts b, string kind, List<Character> all, string bad, HerdLimit keep)
         {
             int young = all.Count(c => c.GetComponent<Growup>() != null), hungry = all.Count(c => c.GetComponent<Tameable>() is Tameable t && t.IsHungry());
             b.Head(UiKit.ItemIcon(Trophy(all[0])), Kind(kind), young > 0 ? $"{all.Count - young} grown, {young} young" : $"{all.Count} grown");
             b.Text(bad);
             b.More("Herders feed them so they breed. Extra ones become meat.");
-            b.Fact("Min", VillagerConfig.HerderMin.Value.ToString());
-            b.Fact("Max", VillagerConfig.HerderMax.Value.ToString());
+            b.Fact("Min", keep.Min.ToString());
+            b.Fact("Max", keep.Max.ToString());
             MonsterAI ai = all[0].GetComponent<MonsterAI>();
             if (ai != null && ai.m_consumeItems != null && ai.m_consumeItems.Count > 0)
                 b.Fact("Eats", string.Join(", ", ai.m_consumeItems.Where(i => i != null).Take(3).Select(i => Loc.Of(i.m_itemData.m_shared.m_name))));

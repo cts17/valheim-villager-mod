@@ -27,7 +27,7 @@ namespace Villagers
         public override void Tick(float dt)
         {
             if (Expedition.State(V) == Expedition.Back && CarryIn(dt)) return;
-            if (ExpeditionTick(dt)) return;
+            if (ExpeditionTick(dt) || TripWaits(dt)) return;
             if (HandleStore(dt, IsMined, false)) return;
             if (NoRoomLeft(dt, IsMined)) return;
             if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n) && !Full(n))) return;
@@ -88,14 +88,14 @@ namespace Villagers
         private Expedition.Launch m_launch;
 
         /// <summary>
-        /// With an open work camp of their owner's and a way there (a karve or longship at the Dock, or a cart): stores what
+        /// Sent to a work camp by their player, with a way there (a karve or longship at the Dock, or a cart): stores what
         /// they carry, takes a pickaxe, walks to the vehicle and goes. In the Swamp and from the Mountains on, a trip also takes
         /// guards in good armor and the biome's own item or ship (CampRules).
         /// </summary>
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On || V.MainJob != Type) return false; // helping out isn't going off for days
-            if (Tiers.Of(V) < Tiers.Outpost) return false; // work camps open at Hamlet
+            if (Tiers.Of(V) < Tiers.Homestead) return false; // sent from the Dock, which opens then
             // crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (Expedition.InCrew(V) && Expedition.FollowCrew(V, PickInPack()))
@@ -122,28 +122,25 @@ namespace Villagers
                 m_ride = null;
                 return true;
             }
+            if (!TripOrders.Has(V)) { m_camp = null; m_ride = null; m_noRide = m_waits = ""; m_waitsAt = null; m_campCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (Time.time >= m_campCheck)
             {
                 m_campCheck = Time.time + 10f;
                 m_camp = null;
                 m_noRide = "";
-                if (Expedition.AnyCampFor(V))
-                {
-                    m_campTier = PickInReach();
-                    if (!Plan(m_campTier)) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // can't go now, so no ship waits for them
-                }
-                else { m_waits = ""; m_waitsAt = null; }
+                m_campTier = PickInReach();
+                if (!Plan(m_campTier)) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // can't go now, so no ship waits for them
                 if (m_camp != null && (!Expedition.StillOk(m_ride) || !Expedition.Fits(m_ride, m_trek)))
                     m_ride = Expedition.FindRide(V, m_camp, m_crypt, CampRules.Of(m_trek)?.Drakkar == true);
                 if (m_camp != null && m_ride == null)
                 {
-                    m_noRide = "a work camp is waiting, but there's no karve or longship at a Dock and no cart to get there";
+                    m_noRide = Expedition.NoRide(V);
                     if (m_waits.Length == 0) { m_waits = m_noRide; m_waitsAt = m_camp; }
                     m_camp = null;
                 }
                 Expedition.NoteWaiting(V, m_waitsAt, m_waits); // the camp's window shows it
             }
-            if (m_camp == null) { Expedition.LeaveCrew(V); return false; }
+            if (m_camp == null) { Expedition.LeaveCrew(V); TripOrders.NoteBoard(V, Vector3.zero); return false; }
             if (!Expedition.StillOk(m_ride)) { m_ride = null; m_campCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (HandleStore(dt, IsMined, true)) return true;
             int least = m_crypt ? 0 : m_camp.LeastTier(Expedition.KindOre, m_trek); // one that breaks what they go for: a chest may have a better one
@@ -180,6 +177,7 @@ namespace Villagers
             bool crew = m_ride.Sea && !m_crypt; // a ship takes a crew; crypt runs keep to one miner and their guards
             if (crew) Expedition.JoinCrew(V, m_ride.Vehicle, m_camp, false);
             V.SetStatus($"off to the work camp by {m_ride.Name}");
+            TripOrders.NoteBoard(V, m_ride.Board);
             Go g = GoTo(m_ride.Key, m_ride.Board, 2.5f, dt);
             if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; m_ride = null; Expedition.LeaveCrew(V); return false; }
             if (g != Go.Arrived) return true;
@@ -197,9 +195,17 @@ namespace Villagers
                     return true;
                 }
             }
+            if (WaitsForGuards(m_ride.Board)) return true;
             if (!Expedition.StillOk(m_ride)) { m_campCheck = 0f; return true; }
             // the guards may be busy by now, or whoever had the wishbone gone
-            if (!SetFor(m_ride, tier, out _, out List<Villager> escorts)) { m_camp = null; m_campCheck = Time.time + 30f; Expedition.LeaveCrew(V); return false; }
+            if (!SetFor(m_ride, tier, out int covers, out List<Villager> escorts)) { m_camp = null; m_campCheck = Time.time + 30f; Expedition.LeaveCrew(V); return false; }
+            if (Expedition.SeenAllTheWay(V, m_ride)) // she waits at the dock while they board, or the cart while they gather
+            {
+                if (!Expedition.Depart(V, m_camp, tier, m_ride, escorts, covers, m_crypt && CampRules.Covers(covers, true, 2))) return true; // tried again
+                m_camp = null;
+                m_ride = null;
+                return true;
+            }
             m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // seen to go first
             m_launch.Guards = escorts;
             if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_launch.Crew.Add(c);

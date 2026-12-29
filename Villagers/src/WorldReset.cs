@@ -14,6 +14,9 @@ namespace Villagers
             Step("window input block", UiKit.ResetBlocks);
             Step("chests", ChestUtil.ResetWorld);
             Step("stock rules", StockControl.ResetWorld);
+            Step("herd limits", HerdLimits.ResetWorld);
+            Step("field counts", FieldCrops.ResetWorld);
+            Step("compost bins", CompostBin.ResetWorld);
             Step("dining tables", DiningTable.ResetWorld);
             Step("smithy calls", SmithyCall.ResetWorld);
             Step("projectiles", ProjectileWatch.ResetWorld);
@@ -66,6 +69,18 @@ namespace Villagers
             Step("enemy targets", EnemyTargets.ResetWorld);
             Step("fires", FireZones.ResetWorld);
             Step("ships", ShipSeats.ResetWorld);
+            Step("ships' courses", ShipCourse.ResetWorld);
+            Step("steering", ShipSteering.ResetWorld);
+            Step("ships under way", ShipVoyage.ResetWorld);
+            Step("ships on the water", ShipFloat.ResetWorld);
+            Step("dock work", DockWork.ResetWorld);
+            Step("carts on the road", CartRoad.ResetWorld);
+            Step("cargo", CargoRun.ResetWorld);
+            Step("fishing grounds", FishingGrounds.ResetWorld);
+            Step("trip orders", TripOrders.ResetWorld);
+            Step("ways to camps", BuildingWindow.ForgetWays);
+            Step("sea charts", SeaChart.ResetWorld);
+            Step("sailing to a pin", SeaTrip.ResetWorld);
             Step("travel", Travel.ResetWorld);
             Step("left behind", LeftBehind.ResetWorld);
             Step("your party", Party.ResetWorld);
@@ -78,6 +93,9 @@ namespace Villagers
             Step("swing watch", SwingWatch.ResetWorld);
             Step("damage elements", DamageWatch.ResetWorld);
             Step("fight log", FightLog.ResetWorld);
+#if VILLAGERS_TEST
+            Step("helm test", HelmTest.ResetWorld);
+#endif
             Step("knock-outs", KnockOut.ResetWorld);
             Step("beams over the fallen", DownBeacon.ResetWorld);
             Step("players down", PlayerDown.ResetWorld);
@@ -101,6 +119,8 @@ namespace Villagers
             Step("fishing spots", FishSpots.ResetWorld);
             Step("levels", Leveling.ResetWorld);
             Step("paths", Specialisations.ResetWorld);
+            Step("trophy wall", Trophies.ResetWorld);
+            Step("training yard", TrainingYard.ResetWorld);
             Step("villager list", Roster.ResetWorld);
             Step("your settlements' tiers", YourTiers.ResetWorld);
             Step("animal keeper", KeeperJob.ResetWorld);

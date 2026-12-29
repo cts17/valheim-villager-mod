@@ -73,7 +73,7 @@ namespace Villagers
         }
 
         /// <summary>Where experience came from: work, fighting, a boss, or anything else (quests, training).</summary>
-        public enum Source { Other, Work, Combat, Boss, Quest } // Quest: finished quests, which skip the soft cap
+        public enum Source { Other, Work, Combat, Boss, Quest, Yard } // Quest: finished quests, which skip the soft cap. Yard: the training yard, a little past it
 
         /// <summary>Someone following a player: a companion, who levels faster from fighting.</summary>
         public static bool IsCompanion(Villager v) => v != null && v.IsValid && v.CurrentMode == Villager.Mode.Follow;
@@ -129,7 +129,9 @@ namespace Villagers
                 xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // intelligent; A mentor nearby
                 if ((from == Source.Combat || from == Source.Work) && v.m_food != null) xp *= v.m_food.RestLearning; // your Rested bonus
                 if (from == Source.Combat && IsCompanion(v)) xp *= Mathf.Max(0f, VillagerConfig.CompanionXpFactor.Value);
-                if (from != Source.Quest && level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // past the soft cap
+                int cap = SoftCap(v);
+                if (from == Source.Yard) cap = TrainingRules.Cap(cap, VillagerConfig.YardPastCap.Value, MaxLevel);
+                if (from != Source.Quest && level >= cap) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // past the soft cap
             }
             if (xp <= 0f) return;
             int id = v.GetInstanceID();
@@ -286,7 +288,7 @@ namespace Villagers
         public static void Register(Villager v)
         {
             v.m_nview.Register<float>(XpRpc, (sender, xp) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 2000f)); });
-            v.m_nview.Register<float, int>(XpFromRpc, (sender, xp, from) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 50000f), (Source)Mathf.Clamp(from, 0, 4)); });
+            v.m_nview.Register<float, int>(XpFromRpc, (sender, xp, from) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 50000f), (Source)Mathf.Clamp(from, 0, (int)Source.Yard)); });
             v.m_nview.Register<int>(BossXp.Rpc, (sender, boss) => { if (v.IsRunHere) BossXp.Award(v, boss); });
         }
 

@@ -54,6 +54,30 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>
+        /// For the companion at the helm: they hold their place, and swing or shoot only at what comes within 3 m. True while
+        /// something is that close, and for a moment after.
+        /// </summary>
+        public bool TickAt(Ship ship, ShipSeats.Seat spot, float dt)
+        {
+            if (!VillagerConfig.ShipCombat.Value || V.IsDown || Stances.Active(V) == Stances.Stance.Passive) return Stop();
+            if (Time.time >= m_lookAt)
+            {
+                m_lookAt = Time.time + 0.25f;
+                if (Threats.Near(V.transform.position, 3f).Count > 0) m_lastThreat = Time.time;
+                else if (m_station != spot) m_lastThreat = -100f; // something further off, from before they took the helm
+            }
+            if (Time.time - m_lastThreat > 2f) return Stop();
+            if (!V.m_pose.HoldSeat(spot.On, spot.Point, "", Vector3.zero, ship)) return Stop();
+            m_station = spot;
+            V.m_combat.Pinned = true;
+            V.m_combat.Deck = ship.m_body;
+            V.m_combat.Think();
+            if (V.m_combat.Target != null) V.m_combat.Tick(dt);
+            else V.SetStatus("at the helm");
+            return true;
+        }
+
         internal static readonly int K_Stations = "vlg_stations".GetStableHashCode();
 
         /// <summary>Back to its seat (the aboard layer seats it again).</summary>

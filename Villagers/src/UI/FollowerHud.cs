@@ -130,7 +130,8 @@ namespace Villagers
         private static void Fill(Card c, Villager v)
         {
             CombatRole.Role role = CombatRole.Chosen(v);
-            Sprite icon = VillagerIcons.For((int)Villager.Mode.Follow, 0, (int)role);
+            Sprite icon = ShipCourse.Flag(v) ? VillagerIcons.Find(CompanionWheel.IcoHelm) : null; // a ship while they steer
+            if (icon == null) icon = VillagerIcons.For((int)Villager.Mode.Follow, 0, (int)role);
             if (c.Icon.sprite != icon) { c.Icon.sprite = icon; c.Icon.gameObject.SetActive(icon != null); }
 
             int level = Leveling.Level(v);
@@ -169,7 +170,9 @@ namespace Villagers
             CombatDriver cd = v.m_combat;
             bool foe = cd != null && cd.Target != null;
             if (VillagerConfig.Stamina.Value && v.m_food != null && v.m_food.MaxStamina > 0f && v.m_food.Stamina < v.m_food.MaxStamina * 0.2f) return UiKit.Col(KitLook.HexNeeds, "Low stamina");
-            if (!foe) return CatchUpSprint.Left(v) > 0f ? "Catching up" : "";
+            if (!foe && CatchUpSprint.Left(v) > 0f) return "Catching up";
+            if (ShipCourse.Flag(v)) return SeaTrip.Card(v);
+            if (!foe) return "";
             switch (cd.Now)
             {
                 case CombatDriver.Stance.Retreat: return UiKit.Col(KitLook.HexNeeds, "Backing off");

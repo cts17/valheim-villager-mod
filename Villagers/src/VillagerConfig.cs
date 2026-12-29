@@ -73,13 +73,14 @@ namespace Villagers
         public static ConfigEntry<bool> PaidRaising, RaiseAtTombstone, Gatherings;
         public static ConfigEntry<int> RaiseCost, TombRaiseCost;
         public static ConfigEntry<float> BlessMinutes, GatherCheer, SiteHealing;
+        public static ConfigEntry<bool> PriestVisits, SiteGrades; public static ConfigEntry<float> VisitMinutes, VisitCheer, VisitMends, SiteGradeCheer, SiteGradeBless, SiteTrophyShield;
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks;
         public static ConfigEntry<float> BardVolume, BardMusicDuck, BardFullWithin; // this PC
-        public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
+        public static ConfigEntry<bool> Expeditions, CampVoyages, CampSupplies, CampTrouble, CampGrowth, CampReplant; public static ConfigEntry<int> CampShaft; public static ConfigEntry<float> CampScanRadius;
         public static ConfigEntry<bool> CampWood, CampGathering, CampGame, CampFish; public static ConfigEntry<int> CampGameShare, CampFishShare;
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
-        public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards;
+        public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards, CryptHolds; public static ConfigEntry<bool> CampWorldRate, CampCarts;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
@@ -88,6 +89,10 @@ namespace Villagers
         public static ConfigEntry<bool> SocialPause, Reactions, AnswerEmotes, CompanionBanter, Fidgets; public static ConfigEntry<float> Liveliness;
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
+        public static ConfigEntry<bool> Compost; public static ConfigEntry<string> CompostItems;
+        public static ConfigEntry<int> CompostPer, CompostHolds, CompostCovers, CompostKept;
+        public static ConfigEntry<float> CompostMinutes, CompostTwoExtra, CompostOneExtra;
+        public static HashSet<string> CompostSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -241,6 +246,8 @@ namespace Villagers
         public static ConfigEntry<float> PatrolPause;
         public static ConfigEntry<bool> GuardAutoPatrol;
         public static ConfigEntry<float> PatrolLoopDistance;
+        public static ConfigEntry<float> TrophyDamage, BossTrophyDamage;
+        public static ConfigEntry<bool> TrainingYard; public static ConfigEntry<float> YardMinutes, YardXp; public static ConfigEntry<int> YardPastCap;
         public static ConfigEntry<bool> GuardFuelTopUp;
 
         // 15 - While away
@@ -276,7 +283,7 @@ namespace Villagers
         public static ConfigEntry<bool> FollowThroughPortals;
         public static ConfigEntry<float> FollowThroughRange;
         public static ConfigEntry<bool> FollowersObeyPortalRules;
-        public static ConfigEntry<bool> FollowOnShips;
+        public static ConfigEntry<bool> FollowOnShips, CompanionsSteer, SailToPin, BringShips, CargoShips, FishingBoats, TradeVoyages; public static ConfigEntry<int> BoatFish;
         public static ConfigEntry<float> BoardRange; public static ConfigEntry<bool> BoardOnFoot; public static ConfigEntry<bool> TownVisits; public static ConfigEntry<bool> ShipCombat; public static ConfigEntry<float> ShipShootRange;
         public static ConfigEntry<float> CatchUpMinDays;
         public static ConfigEntry<float> CatchUpMaxDays;
@@ -599,7 +606,7 @@ namespace Villagers
                 "A villager helping with another job keeps at it at least this long before going back to their own, unless there's nothing to help with.");
 
             Houses = Admin(cfg, "10 - Needs, routine and levels", "Houses", true,
-                "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building. With no bed there, they take a free one in the Tavern until a House has room.");
+                "Working villagers get a bed of their own in a House (guards prefer the Barracks) and the nearest free chest in that building. With no bed there, they take a free one in the Tavern until a House has room.");
             DailyRoutine = Admin(cfg, "10 - Needs, routine and levels", "DailyRoutine", true,
                 "Workers do their day job from dawn, have the evening off or an evening job, and sleep at night; a guard on the night watch sleeps by day. Off = nobody sleeps or takes an evening off.");
             WakeAt = Admin(cfg, "10 - Needs, routine and levels", "WakeAt", 0.25f,
@@ -873,9 +880,21 @@ namespace Villagers
                 "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
             KeeperCollect = Admin(cfg, c23, "KeeperCollect", "ChickenEgg",
                 "What herders pick up from around the settlement and store (items separated by commas or spaces).");
-            HerderMin = Admin(cfg, c23, "HerderMin", 2, "Herders never butcher an animal kind below this many (counting young ones).");
+            Compost = Admin(cfg, c23, "Compost", true, "Farmers fill a compost bin with what a Farm's Compost tab names, and spread the compost on fields that use it.");
+            CompostItems = Admin(cfg, c23, "CompostItems",
+                "Raspberry, Blueberries, Cloudberry, Vineberry, Lingonberry, Mushroom, MushroomYellow, MushroomBlue, MushroomJotunPuffs, MushroomMagecap, MushroomSmokePuff, " +
+                "Dandelion, Thistle, Fiddleheadfern, Kale, Oat, BeechSeeds, BirchSeeds, PineCone, FirCone, Acorn, AncientSeed, Entrails, BoneFragments",
+                "What may go in a compost bin besides crops and their seeds.");
+            CompostPer = Admin(cfg, c23, "CompostPer", 5, "How many things make one compost.");
+            CompostMinutes = Admin(cfg, c23, "CompostMinutes", 5f, "Minutes a bin takes for one compost, also while nobody is there.");
+            CompostHolds = Admin(cfg, c23, "CompostHolds", 50, "How many things a bin holds.");
+            CompostCovers = Admin(cfg, c23, "CompostCovers", 25, "How many picked crops one compost lasts on a field.");
+            CompostTwoExtra = Admin(cfg, c23, "CompostTwoExtra", 10f, "The chance (%) that a composted crop gives two more when a farmer picks it.");
+            CompostOneExtra = Admin(cfg, c23, "CompostOneExtra", 33f, "The chance (%) that a composted crop gives one more when a farmer picks it.");
+            CompostKept = Admin(cfg, c23, "CompostKept", 50, "Farmers stop filling the bin while the settlement has this much compost.");
+            HerderMin = Admin(cfg, c23, "HerderMin", 2, "Herders never butcher an animal kind below this many (counting young ones). A Farm's Animals tab can set it for one settlement.");
             HerderMax = Admin(cfg, c23, "HerderMax", 10,
-                "Herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower).");
+                "Herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower). A Farm's Animals tab can set fewer for one settlement, never more.");
             HerderMeatTarget = Admin(cfg, c23, "HerderMeatTarget", 20,
                 "Between HerderMin and HerderMax, a herder butchers one animal every few minutes while the settlement's chests hold less meat than this. 0 = only past HerderMax.");
             HerderButcher = Admin(cfg, c23, "HerderButcher", "Boar, Lox, Hen, Chicken, Asksvin",
@@ -963,6 +982,19 @@ namespace Villagers
                 "How far from themselves (and from you, plus 5 m) followers go for items on the ground (3 to 25 m). They pick up everything within 4 m of them at once.");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
+            CompanionsSteer = Admin(cfg, c19, "CompanionsSteer", true,
+                "Aboard your ship, the wheel has a Helm page: a companion takes the rudder and holds the course you give, sails and oars included. Needs FollowOnShips.");
+            SailToPin = Admin(cfg, c19, "SailToPin", true,
+                "The Helm page also has Sail to...: pick a pin or any spot on the map and the companion at the helm sails there, only through water you've explored. Sail where I look finds its way the same. Needs CompanionsSteer.");
+            BringShips = Admin(cfg, c19, "BringShips", true,
+                "The wheel's Group page has Ships: a villager living by your Dock brings a ship moored there to you, or takes her back, only through water you've explored.");
+            CargoShips = Admin(cfg, c19, "CargoShips", true,
+                "A Dock's Ships tab loads a ship there with goods, then a villager sails her to another settlement of yours. She can bring goods back. Only through water you've explored.");
+            FishingBoats = Admin(cfg, c19, "FishingBoats", true,
+                "Fishers take a ship from your Dock out to open water for a few days when you send them, from the Dock's Ships tab.");
+            BoatFish = Admin(cfg, c19, "BoatFish", 20, "How many fish one fisher on a fishing boat catches a day, as long as there's bait and room in the hold.");
+            TradeVoyages = Admin(cfg, c19, "TradeVoyages", true,
+                "A villager sails goods to a trader you've found (Haldor, Hildir or the Bog Witch) and brings back the coins, from the Dock's Ships tab. Each trader pays what your own traders pay, with a demand of their own.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
                 "A follower within this many metres of you gets on when you board a ship.");
             TownVisits = Admin(cfg, c19, "TownVisits", true,
@@ -996,6 +1028,15 @@ namespace Villagers
                 "Hold for the orders wheel, point at an order, then let go. Or tap it, then click. Look at one of your villagers first for their own orders; Back goes to everyone's.");
             PanelKey = cfg.Bind("02 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the window of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
+            TrophyDamage = Admin(cfg, c14, "TrophyDamage", 0.10f,
+                "How much harder a settlement's guards hit a creature whose trophy hangs on an item stand in their Barracks (0.10: 10 %). A second one of the same kind adds nothing. 0 = off.");
+            TrainingYard = Admin(cfg, c14, "TrainingYard", true,
+                "With a training dummy in the Barracks or within 15 m of it, the highest-level guard on the day shift stays there as Weaponmaster and trains one villager at a time. One guard always stays on patrol, so it takes two. From Hamlet on.");
+            YardMinutes = Admin(cfg, c14, "YardMinutes", 4f, "How long one villager trains at the yard, in minutes.");
+            YardXp = Admin(cfg, c14, "YardXp", 20f, "Experience every 10 seconds of it, for each of the Weaponmaster's levels (20: 100 from a level 5 guard).");
+            YardPastCap = Admin(cfg, c14, "YardPastCap", 2, "The yard gives experience in full up to this many levels past the usual limit (WorkerCapPerBoss), but never past the Weaponmaster's own level.");
+            BossTrophyDamage = Admin(cfg, c14, "BossTrophyDamage", 0.02f,
+                "How much harder they hit everything for each boss whose trophy hangs there (0.02: 2 %, so 14 % with all seven). 0 = off.");
 
             const string c30 = "04 - Settlement";
             Newcomers = Admin(cfg, c30, "Newcomers", true,
@@ -1055,6 +1096,14 @@ namespace Villagers
             GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "Days between gatherings (3 = days 3, 6, 9 and so on).");
             GatherCheer = Admin(cfg, c38, "GatherCheer", 10f, "Happiness each villager gets from a gathering. Players there are blessed for free.");
             SiteHealing = Admin(cfg, c38, "SiteHealing", 2f, "A steward heals residents this many times faster while they are inside a Religious site.");
+            PriestVisits = Admin(cfg, c38, "PriestVisits", true, "Between looking after the Religious site, a Priest goes to see residents: the grieving, rivals near each other, then whoever is unhappiest (under 75).");
+            VisitMinutes = Admin(cfg, c38, "VisitMinutes", 2f, "Minutes between a Priest's visits. The same resident is visited every other day at most.");
+            VisitCheer = Admin(cfg, c38, "VisitCheer", 4f, "Happiness an unhappy resident gets from a Priest's visit, for two days. (The grieving have half their grief lifted instead.)");
+            VisitMends = Admin(cfg, c38, "VisitMends", 8f, "How much better two rivals think of each other after a Priest's visit, on the scale from -100 to 100 where rivals start at -40. Every three days at most for the same two. 0 = never.");
+            SiteGrades = Admin(cfg, c38, "SiteGrades", true, "A Religious site is Plain, Kept or Hallowed by what's built in it. A better one makes gatherings cheer more, with longer blessings. Off: every site counts as Plain.");
+            SiteGradeCheer = Admin(cfg, c38, "SiteGradeCheer", 3f, "Happiness a gathering gives on top of GatherCheer for each grade (once at a Kept site, twice at a Hallowed one).");
+            SiteGradeBless = Admin(cfg, c38, "SiteGradeBless", 5f, "Minutes a blessing lasts on top of BlessMinutes for each grade.");
+            SiteTrophyShield = Admin(cfg, c38, "SiteTrophyShield", 0.10f, "How much less damage the creatures of a boss's biome do (0.10 = 10%) while that boss's trophy hangs in the Religious site and a Priest has dedicated it, one at a time. For villagers who live there, at a work camp too, and for players while blessed there. 0 = off.");
             BardTracks = Admin(cfg, c38, "BardTracks", "home,evening,morning,meadows",
                 "The game's own music the Bard plays, by name, comma separated. The log lists every name the game has the first time a Bard plays.");
             BardComfort = Admin(cfg, c38, "BardComfort", 2, "Comfort added for anyone within 15 m of a Bard who is playing.");
@@ -1090,19 +1139,27 @@ namespace Villagers
                 "the first time it loads a settlement itself: that fix picks what to unload round the game's own position, and could unload a kept settlement.");
 
             const string c36 = "06 - Work, single jobs";
-            Expeditions = Admin(cfg, c36, "Expeditions", true, "Miners go on expeditions to your open work camps and come back with ore.");
-            ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "How long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
-            CartOre = Admin(cfg, c36, "CartOre", 41f, "Ore one level 1 miner brings back from a trip by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
-            ShipOre = Admin(cfg, c36, "ShipOre", 77f, "Ore one level 1 miner brings back from a trip by ship, +5% for each level above 1 (about 150 at level 20). A karve takes 2 miners, a longship 4, and it waits for a full crew.");
-            ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "How far around a work camp its deposits count.");
-            CampWood = Admin(cfg, c36, "CampWood", true, "Work camps count their trees, and woodcutters go on trips for them (trees are used up, as ore is).");
+            Expeditions = Admin(cfg, c36, "Expeditions", true, "Miners, woodcutters, gatherers, hunters and fishers go on trips to your work camps when you send them, from a Dock's Camps tab.");
+            CampVoyages = Admin(cfg, c36, "CampVoyages", true, "A crew's ship really sails to the work camp and back, through water you've explored. Off: she's gone once she has left the dock, and back when the trip is over.");
+            CampCarts = Admin(cfg, c36, "CampCarts", true, "A cart really goes to the work camp and back over land, so you can meet its crew on the road. Off, or where there's no way over land: it's gone once it has left the settlement, and back when the trip is over.");
+            CampSupplies = Admin(cfg, c36, "CampSupplies", true, "A trip takes 3 foods a day for everyone along, travel included, from the settlement's chests. 1 mead a day each is optional: without it they bring 10% less.");
+            CampTrouble = Admin(cfg, c36, "CampTrouble", true, "Something can go wrong on a trip: half a day late, a quarter of the load lost, or someone hurt. Nobody dies. Guards make it less likely.");
+            CampGrowth = Admin(cfg, c36, "CampGrowth", true, "Work camps grow with the days worked there, from campsite to work camp to lodge: more to bring home, and less trouble.");
+            CampShaft = Admin(cfg, c36, "CampShaft", 30, "The ore a day a work camp's shaft gives once its rocks run out, for good, however many miners dig. A campsite's gives a third of it, a lodge's twice as much. 0: no shafts.");
+            CampReplant = Admin(cfg, c36, "CampReplant", true, "Woodcutters at a work camp plant a sapling where they fell a tree. Off: trees are used up, as ore is.");
+            CartOre = Admin(cfg, c36, "CartOre", 41f, "Ore one level 1 miner brings back for each day worked, by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
+            ShipOre = Admin(cfg, c36, "ShipOre", 77f, "Ore one level 1 miner brings back for each day worked, by ship, +5% for each level above 1 (about 150 at level 20). A karve takes 2 workers, a longship 4.");
+            CampScanRadius = Admin(cfg, c36, "CampScanRadius", 120f, "How far around a work camp it looks for ore, trees, plants, animals and fish. It looks once, when it's built. 120 m is the most: the game has no more land loaded.");
+            CampWood = Admin(cfg, c36, "CampWood", true, "Work camps count their trees, and woodcutters go on trips for them.");
             CampGathering = Admin(cfg, c36, "CampGathering", true, "Work camps count what grows back around them (berries, mushrooms, thistle, tar...), and gatherers go on trips for it.");
             CampGame = Admin(cfg, c36, "CampGame", true, "Work camps count the animals seen around them, and hunters go on trips for meat and hides.");
             CampGameShare = Admin(cfg, c36, "CampGameShare", 3, "How many animals of each kind a camp's hunting ground gives a day.");
             CampFish = Admin(cfg, c36, "CampFish", true, "Work camps count the fish in the water around them (FishTable), and fishers go on trips for it with a rod and bait.");
             CampFishShare = Admin(cfg, c36, "CampFishShare", 15, "How many of each kind of fish a camp's water gives a day. Each takes bait: one for every cast, and FishChance of them land a fish.");
-            ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
-            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards who must go along on any work camp trip to the Swamp (crypts too) or a later biome. They need a chest and legs from the trip's own biome or a later one.");
+            ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back for each day worked at a camp by a sunken crypt.");
+            CryptHolds = Admin(cfg, c36, "CryptHolds", 300, "The scrap iron a sunken crypt holds for work camps. After that miners there dig a shaft for it (CampShaft).");
+            CampWorldRate = Admin(cfg, c36, "CampWorldRate", true, "Work camps follow the world's resource setting: with three times the resources, crews find and bring home three times as much. Fish stay the same.");
+            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 1, "Guards who must go along on any work camp trip to the Swamp (crypts too) or a later biome. They need a chest and legs from the trip's own biome or a later one. One more must stay on patrol at home, or they won't go.");
 
             const string c28 = "05 - Work, all jobs";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
@@ -1240,6 +1297,7 @@ namespace Villagers
             if (KeeperHatch != null) KeeperHatchRules = ParseHatch(KeeperHatch.Value);
             if (CookStations != null) CookStationSet = ToSet(CookStations.Value);
             if (JunkItems != null) JunkSet = ToSet(JunkItems.Value);
+            if (CompostItems != null) CompostSet = ToSet(CompostItems.Value);
         }
 
         public static IEnumerable<string> Split(string s)

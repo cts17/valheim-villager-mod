@@ -152,8 +152,9 @@ namespace Villagers
     /// </summary>
     internal class AboardLayer : BrainLayer
     {
-        public AboardLayer(Villager v) : base(v) { m_fight = new ShipFight(v); }
+        public AboardLayer(Villager v) : base(v) { m_fight = new ShipFight(v); m_helm = new HelmPost(v); }
         private readonly ShipFight m_fight;
+        private readonly HelmPost m_helm; // steering her, when the player asked for it
         public override string Name => "aboard";
 
         private Ship m_ship;
@@ -194,6 +195,7 @@ namespace Villagers
             if (m_leaving) return true;
             if (!VillagerConfig.BoardOnFoot.Value || !(V.m_pose.Active || Pose.ShipUnder(V.transform.position) == m_ship)) return false;
             m_leaving = true;
+            m_helm.Stop();
             m_fight.Stop();
             return true;
         }
@@ -260,6 +262,8 @@ namespace Villagers
                 return true;
             }
             if (V.m_pose.Active && HelpAboard(dt)) return false;
+            if (V.CurrentMode == Villager.Mode.Follow && m_helm.Tick(m_ship, m_fight, dt)) return false; // stays at the helm in a fight too
+            if (V.CurrentMode != Villager.Mode.Follow) m_helm.Stop();
             // battle stations, once aboard (one still on the shore gets on first)
             if (V.CurrentMode == Villager.Mode.Follow && !V.m_boarding.Busy && m_fight.Tick(m_ship, dt))
             {
@@ -349,6 +353,7 @@ namespace Villagers
 
         public override void Leave()
         {
+            m_helm.Stop();
             m_fight.Stop();
             V.m_boarding.Stop();
             if (m_helped > 0f) { m_helped = 0f; PlayerDown.Unclaim(V.m_humanoid); }

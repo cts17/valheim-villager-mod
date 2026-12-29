@@ -256,6 +256,22 @@ namespace Villagers
 
         /// <summary>Set by a fight for one MoveTo: doors on the way stay shut (they still close behind).</summary>
         public bool NoNewDoors;
+        /// <summary>
+        /// Set by a patrol for one MoveTo: only by ways a guard's round may take (PatrolRules), so not through water or down a
+        /// cliff, however far round that is. Inside the settlement, with its map built; elsewhere it walks as usual.
+        /// </summary>
+        public bool OnRound;
+        /// <summary>There's no such way to the goal, or they got stuck on it.</summary>
+        public bool NoRound { get; private set; }
+
+        /// <summary>The map to keep to on a round, null when this trip isn't one or goes outside the settlement.</summary>
+        private SettlementMap RoundMap(Vector3 me, Vector3 goal)
+        {
+            if (!OnRound || !V.HasHome || Geo.FlatLen(me - V.Center) > V.Radius + 2f || Geo.FlatLen(goal - V.Center) > V.Radius + 2f) return null;
+            SettlementMap map = SettlementMap.For(V.Center, V.Radius);
+            return map != null && map.Ready ? map : null;
+        }
+
         /// <summary>Set by a fight for one MoveTo: it runs for anything over 3 m away, not only over 12 m.</summary>
         public bool Hurry;
 
@@ -343,6 +359,7 @@ namespace Villagers
             ShortBy = 0f;
             m_mapRoute = false;
             m_pathsFailed = false;
+            NoRound = false;
             m_mapTicket = null; // an answer for the last trip isn't wanted
             m_ladderAt.Clear();
             m_lineDoor = null;
@@ -377,7 +394,8 @@ namespace Villagers
         {
             // Close and nothing in the way: walk straight, no search at all.
             bool inside = DungeonWays.Inside(me);
-            if (dist < 8f && SameFloor(me, goal) && (inside ? ClearWide(me, goal) : Clear(me, goal))) // never straight at a goal on another floor
+            SettlementMap round = RoundMap(me, goal);
+            if (dist < 8f && SameFloor(me, goal) && (inside ? ClearWide(me, goal) : Clear(me, goal)) && (round == null || round.RoundLine(me, goal))) // never straight at a goal on another floor
             {
                 m_arrived = false;
                 return goal;
@@ -477,12 +495,13 @@ namespace Villagers
             if (!pathsWay && !m_graphRoute && m_mapTicket == null && (m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal))
             {
                 pathsWay = TryMap(me, goal, true);
-                if (!pathsWay && m_mapTicket != null) waitMap = true; // being searched: wait a frame or two for it
+                if (!pathsWay && (m_mapTicket != null || (m_mapBusy && round != null))) waitMap = true; // being searched: wait a frame or two for it
                 else if (!pathsWay && !m_mapBusy) PathsFail(); // no way on the map this trip: the game's way, without asking again
             }
             else if (!pathsWay && m_mapTicket != null && m_ticketForPaths) waitMap = true;
             if (waitMap)
             {
+                if (m_path.Count == 0 && round != null) { m_arrived = false; m_ai.StopMoving(); return me; } // straight on may be the water
                 if (m_path.Count == 0) { m_arrived = false; return goal; }
             }
             else if (pathsWay)
@@ -548,7 +567,8 @@ namespace Villagers
             }
             // Skip ahead when a later corner is in plain sight (smoother, fewer zigzags), but only on this floor.
             if (m_corner < m_path.Count - 1 && Geo.FlatLen(m_path[m_corner + 1] - me) < 6f && Mathf.Abs(m_path[m_corner + 1].y - me.y) < 1.2f
-                && (inside ? ClearWide(me, m_path[m_corner + 1]) : Clear(me, m_path[m_corner + 1]))) m_corner++;
+                && (inside ? ClearWide(me, m_path[m_corner + 1]) : Clear(me, m_path[m_corner + 1]))
+                && (round == null || round.RoundLine(me, m_path[m_corner + 1]))) m_corner++;
             if (ShortRoute && m_corner >= m_path.Count - 1 && Geo.FlatLen(m_path[m_path.Count - 1] - me) < 1.5f)
             {
                 // at the end of a way that stops on another floor: walking on won't help.
@@ -573,7 +593,7 @@ namespace Villagers
         /// </summary>
         private bool UseGraph(Vector3 me, Vector3 goal)
         {
-            if (Time.time < m_graphOffUntil || !WayGraph.Suits(me, goal)) return false;
+            if (Time.time < m_graphOffUntil || !WayGraph.Suits(me, goal) || RoundMap(me, goal) != null) return false;
             if (PathsFirst(me, goal) && (VillagerConfig.MapFirst.Value || SameFloor(me, goal))) return false;
             return true;
         }
@@ -667,13 +687,14 @@ namespace Villagers
         /// (no new searches every 2 s) until the villager gets stuck on it.
         /// </summary>
         /// <summary>The map has no way there: not asked again this trip, unless the goal moves on a good way (someone followed).</summary>
-        private void PathsFail() { m_pathsFailed = true; m_failedGoal = m_goal; }
+        private void PathsFail() { m_pathsFailed = true; m_failedGoal = m_goal; NoRound = OnRound; }
         private Vector3 m_failedGoal;
 
         /// <summary>A trip inside a settlement that has paths: its map's way (which keeps to them) comes first.</summary>
         private bool PathsFirst(Vector3 me, Vector3 goal)
         {
             if (m_pathsFailed && m_goalMoved && Geo.FlatLen(goal - m_failedGoal) > 8f) m_pathsFailed = false;
+            if (RoundMap(me, goal) != null) return !m_pathsFailed;
             bool first = VillagerConfig.MapFirst.Value; // the settlement map first for every trip inside it
             if (!(first || VillagerConfig.PreferPaths.Value) || !V.HasHome || Time.time < m_mapOffUntil || m_pathsFailed) return false;
             if (Geo.FlatLen(goal - me) < 6f) return false; // a few steps: straight there
@@ -689,12 +710,13 @@ namespace Villagers
         private bool TryMap(Vector3 me, Vector3 goal, bool forPaths = false)
         {
             m_mapBusy = false;
-            if (Time.time < m_mapOffUntil || !V.HasHome) return false;
+            bool round = RoundMap(me, goal) != null;
+            if ((Time.time < m_mapOffUntil && !round) || !V.HasHome) return false;
             if (Geo.FlatLen(me - V.Center) > V.Radius + 2f || Geo.FlatLen(goal - V.Center) > V.Radius + 2f) return false;
             if (m_mapTicket != null) return false; // one at a time
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
             if (map == null) return false;
-            SettlementMap.RouteTicket t = map.RouteAsync(me, goal, forPaths && !VillagerConfig.MapFirst.Value ? 8000 : 25000);
+            SettlementMap.RouteTicket t = map.RouteAsync(me, goal, round ? 60000 : forPaths && !VillagerConfig.MapFirst.Value ? 8000 : 25000, round);
             if (t == null) { m_mapBusy = map.LastBusy; return false; } // over this frame's share of searches: not a failure
             if (t.Done && !t.Found) return false; // parts of the map that never meet
             m_mapTicket = t;
@@ -1127,6 +1149,7 @@ namespace Villagers
                 m_mapOffUntil = Time.time + 15f;
                 m_path.Clear();
                 m_ladderAt.Clear();
+                if (m_stuckCount > 3) NoRound = OnRound; // a round: the same way again a few times, then on to the next stop
             }
 
             Vector3 fwd = V.transform.forward;

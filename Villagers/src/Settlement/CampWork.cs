@@ -17,11 +17,14 @@ namespace Villagers
         private Vector3 m_pos;        // the source picked, as the camp noted it
         private Component m_source;   // it, when it's something that stands there (not game)
         private Collider m_col;
-        private bool m_have;
+        private bool m_have, m_shaft; // m_shaft: at the camp's own shaft, where no rock stands
         private float m_pickAt, m_giveUpAt, m_until, m_nextAt, m_strikeAt = -1f;
         private Vector3 m_last;       // the source before this one: not the same twice running
 
         public CampWork(Villager v) { V = v; }
+
+        /// <summary>Near the source they're working, which may lie a good way from the camp.</summary>
+        public bool Near(Vector3 at) => m_have && Geo.FlatDist(at, m_pos) <= 25f;
 
         public void Tick(float dt, string left)
         {
@@ -31,7 +34,7 @@ namespace Villagers
             if (z.GetBool(Expedition.K_Escort, false)) { Watch(camp, left, dt); return; }
             if (z.GetBool(Expedition.K_CryptTrip, false)) { Rest($"sorting the crypt's iron at the camp; {left}"); return; }
 
-            if (!m_have || (!Open(kind) && !m_source) || Time.time > m_until)
+            if (!m_have || (!Open(kind) && !m_shaft && !m_source) || Time.time > m_until)
             {
                 m_strikeAt = -1f;
                 if (Time.time < m_pickAt) { Rest($"working the camp; {left}"); return; }
@@ -58,7 +61,7 @@ namespace Villagers
             if (kind == Expedition.KindFish) { to = at - camp; to.y = 0f; } // out over the water
             if (to.sqrMagnitude > 0.01f) V.Face(to);
 
-            if (kind == Expedition.KindOre || kind == Expedition.KindWood) Swing(kind, m_col.ClosestPointOnBounds(feet + Vector3.up * 1.1f));
+            if (kind == Expedition.KindOre || kind == Expedition.KindWood) Swing(kind, m_col ? m_col.ClosestPointOnBounds(feet + Vector3.up * 1.1f) : at + Vector3.up);
             else if (kind == Expedition.KindFish)
             {
                 if (Time.time < m_nextAt || !V.PackReady) return;
@@ -73,7 +76,7 @@ namespace Villagers
         }
 
         /// <summary>Called when the villager is no longer away, so the next trip starts over.</summary>
-        public void Reset() { m_have = false; m_source = null; m_col = null; m_strikeAt = -1f; m_pickAt = 0f; }
+        public void Reset() { m_have = m_shaft = false; m_source = null; m_col = null; m_strikeAt = -1f; m_pickAt = 0f; }
 
         /// <summary>Game and fish have no thing standing there to work on, only a place.</summary>
         private static bool Open(int kind) => kind == Expedition.KindGame || kind == Expedition.KindFish;
@@ -111,7 +114,7 @@ namespace Villagers
         /// <summary>One of the camp's nearest few sources of this kind that still stands and nobody else is at.</summary>
         private bool Pick(Vector3 camp, int kind, int tier)
         {
-            m_have = false;
+            m_have = m_shaft = false;
             m_source = null;
             m_col = null;
             WorkCamp here = null;
@@ -121,7 +124,7 @@ namespace Villagers
             if (nv == null || !nv.IsValid()) return false;
 
             List<Expedition.Vein> near = Expedition.ParseVeins(nv.GetZDO().GetString(Expedition.K_Veins, ""))
-                .Where(x => x.Kind == kind && (x.Tier <= tier || kind == Expedition.KindGame) && (x.Pos - m_last).sqrMagnitude > 1f)
+                .Where(x => x.Kind == kind && !x.Seam && (kind != Expedition.KindWood || !x.Renews) && (x.Tier <= tier || kind == Expedition.KindGame) && (x.Pos - m_last).sqrMagnitude > 1f)
                 .OrderBy(x => (x.Pos - camp).sqrMagnitude).Take(8).OrderBy(x => Random.value).ToList();
             foreach (Expedition.Vein vein in near)
             {
@@ -132,6 +135,15 @@ namespace Villagers
                 m_pos = vein.Pos;
                 m_last = vein.Pos;
                 m_have = true;
+                m_until = Time.time + Random.Range(45f, 80f);
+                m_giveUpAt = Time.time + 25f + Geo.FlatDist(V.transform.position, vein.Pos) * 0.7f;
+                m_nextAt = 0f;
+                return true;
+            }
+            if (kind == Expedition.KindOre && m_last == Vector3.zero && Expedition.ParseVeins(nv.GetZDO().GetString(Expedition.K_Veins, "")).Exists(x => x.Seam))
+            {
+                m_pos = CampLooks.Face(here.transform);
+                m_have = m_shaft = true;
                 m_until = Time.time + Random.Range(45f, 80f);
                 m_giveUpAt = Time.time + 25f;
                 m_nextAt = 0f;

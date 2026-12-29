@@ -74,7 +74,7 @@ namespace Villagers
             switch (s.CurrentRole)
             {
                 case RoleSign.Role.House: return $"{Houses.ResidentNames(s).Count}/{s.BedCount} beds";
-                case RoleSign.Role.Farm: case RoleSign.Role.Dock: case RoleSign.Role.Market: case RoleSign.Role.ReligiousSite: case RoleSign.Role.Guardhouse: return "";
+                case RoleSign.Role.Farm: case RoleSign.Role.Dock: case RoleSign.Role.Market: case RoleSign.Role.ReligiousSite: case RoleSign.Role.Barracks: return "";
                 default: return $"{s.ChestCount} chest{(s.ChestCount == 1 ? "" : "s")}";
             }
         }

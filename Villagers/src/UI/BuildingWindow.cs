@@ -8,7 +8,8 @@ namespace Villagers
     /// <summary>
     /// A building sign's own window, opened with E on the sign: what kind of building it is, how big, who sleeps there,
     /// what goes for this kind alone, then its list where it has one (a menu, meads, armory, goods, amounts wanted), then
-    /// a Tavern's songs. Anyone the ward lets in can change it.
+    /// a Tavern's songs, a Farm's fields, animals and compost. A Dock's opens on the trips sent from there (BuildingWindow.Dock).
+    /// Anyone the ward lets in can change it.
     /// </summary>
     internal partial class BuildingWindow : KitWindow<BuildingWindow>
     {
@@ -25,15 +26,15 @@ namespace Villagers
 
         // ---------- opening ----------
 
-        public static bool Open(RoleSign sign) => Open(sign, Main);
+        public static bool Open(RoleSign sign) => Open(sign, HasTrips(sign) ? Camps : Main);
 
         /// <summary>On its list. The brewer's is on the Tavern's sign while there's no Brewery.</summary>
         public static bool OpenList(RoleSign sign, RoleSign.Role list) => Open(sign, ListName(list));
 
-        /// <summary>On one line of a tab (the first tab when none is given).</summary>
+        /// <summary>On one line of a tab (the building's own when none is given).</summary>
         public static bool Open(RoleSign sign, string tab, string pick)
         {
-            if (!Open(sign, tab ?? Main) || Shown == null) return false;
+            if (!(tab == null && pick == null ? Open(sign) : Open(sign, tab ?? Main)) || Shown == null) return false;
             if (pick != null) { Shown.Pick = pick; Shown.Redraw(); }
             return true;
         }
@@ -41,7 +42,7 @@ namespace Villagers
         private static bool Open(RoleSign sign, string tab)
         {
             if (sign == null || Me == null || !sign.IsValid) return false;
-            return Open("VLG_Building", "building's window", false, w => { w.m_sign = sign; w.m_tab = tab; w.m_from = Me.transform.position; }) != null;
+            return Open("VLG_Building", "building's window", HasTrips(sign), w => { w.m_sign = sign; w.m_trips = HasTrips(sign); w.m_tab = tab; w.m_from = Me.transform.position; }) != null;
         }
 
         protected override bool StillWanted(Player p) =>
@@ -68,13 +69,16 @@ namespace Villagers
             var lists = new List<RoleSign.Role>();
             if (RoleSign.HasList(role)) lists.Add(role);
             if (s.HoldsMeads) lists.Add(RoleSign.Role.Brewery);
+            m_banner = SettlementBanner.FindCovering(s.transform.position);
             var tabs = new List<string> { Main };
+            if (m_trips && HasTrips(s)) tabs.InsertRange(0, new[] { Camps, Ships });
             tabs.AddRange(lists.Select(ListName));
             if (role == RoleSign.Role.Tavern) tabs.Add(Songs);
+            if (role == RoleSign.Role.Farm) tabs.AddRange(FarmTabs);
             if (!tabs.Contains(m_tab)) m_tab = Main;
 
-            SettlementBanner stone = SettlementBanner.FindCovering(s.transform.position);
-            page.Id = m_tab + role;
+            SettlementBanner stone = m_banner;
+            page.Id = m_tab + role + (m_tab == Camps || m_tab == Ships ? Group : "");
             page.Icon = VillagerIcons.Building(role);
             page.Title = s.BuildingName.Length > 0 ? s.BuildingName : RoleSign.RoleName(role);
             page.Sub = (s.BuildingName.Length > 0 ? RoleSign.RoleName(role) + ", " : "") + (stone != null ? SettlementPanel.FromStone(s.transform.position - stone.transform.position) : "No settlement");
@@ -82,7 +86,10 @@ namespace Villagers
                 foreach (string x in tabs) { string t = x; page.Tab(t, m_tab == t, () => { if (m_tab != t) { ClearFind(); m_tab = t; } }); }
 
             if (m_tab == Main) BuildingTab(page, stone);
+            else if (m_tab == Camps) CampsTab(page, Residents());
+            else if (m_tab == Ships) CargoTab(page, Residents());
             else if (m_tab == Songs) SongParts.Fill(page, BardJob.BardAt(s.transform.position), Pick, x => Pick = x, Finds);
+            else if (role == RoleSign.Role.Farm) FarmTab(page, stone);
             else ListTab(page, lists.Find(l => ListName(l) == m_tab));
             page.PickId = Pick ?? "";
         }
@@ -102,13 +109,18 @@ namespace Villagers
             RoleSign s = m_sign;
             RoleSign.Role role = s.CurrentRole;
             bool tavern = role == RoleSign.Role.Tavern, shrine = role == RoleSign.Role.ReligiousSite, pickup = Pickup.HasPickup(s);
-            List<Villager> guards = role == RoleSign.Role.Guardhouse ? Guards(stone) : new List<Villager>();
+            List<Villager> guards = role == RoleSign.Role.Barracks ? Guards(stone) : new List<Villager>();
             var ids = new List<string> { "kind", "name", "size", "outline", "people" };
             if (tavern) { ids.Add("meals"); ids.Add("table"); }
             if (pickup) ids.Add("pickup");
-            if (shrine) { ids.Add("style"); ids.Add("gather"); }
+            if (shrine) { ids.Add("style"); ids.Add("gather"); if (VillagerConfig.SiteGrades.Value) ids.Add("grade"); if (Faith.ShieldOn) ids.Add("trophy"); }
             ids.AddRange(guards.Select(g => "g" + g.Zdo.m_uid));
-            if (role == RoleSign.Role.Guardhouse && guards.Count == 0) ids.Add("noguard");
+            if (role == RoleSign.Role.Barracks && guards.Count == 0) ids.Add("noguard");
+            bool wall = role == RoleSign.Role.Barracks && Trophies.On;
+            List<string> trophies = wall ? Trophies.In(s) : new List<string>();
+            if (wall) ids.Add("trophies");
+            TrainingYard.Place yard = role == RoleSign.Role.Barracks && stone != null && TrainingYard.On ? TrainingYard.At(stone.transform.position, stone.Range) : null;
+            if (yard != null) ids.Add("yard");
             List<Villager> workers = Workers(s);
             ids.AddRange(workers.Select(w => "w" + w.Zdo.m_uid));
             if (workers.Count == 0 && JobsAt(s).Count > 0) ids.Add("nowork");
@@ -121,7 +133,7 @@ namespace Villagers
             List<string> who = Houses.ResidentNames(s);
             Line(page, "people", VillagerIcons.Find(VillagerIcons.Bed), "People", s.BedCount > 0 ? $"{who.Count}/{s.BedCount}" : "No beds", null, "Set beds on a villager's Work tab");
             WorkerRows(page, workers);
-            if (tavern || pickup || shrine || role == RoleSign.Role.Guardhouse) page.Left.Cap(role == RoleSign.Role.Guardhouse ? "Rounds" : RoleSign.RoleName(role));
+            if (tavern || pickup || shrine || role == RoleSign.Role.Barracks) page.Left.Cap(role == RoleSign.Role.Barracks ? "Rounds" : RoleSign.RoleName(role));
             if (tavern)
             {
                 Line(page, "meals", VillagerIcons.Find("CookedMeat|Tankard"), "Meals", s.MenuOnly ? "At the table" : "Anywhere", null, "Companions eat what they carry");
@@ -132,14 +144,34 @@ namespace Villagers
             {
                 Line(page, "style", VillagerIcons.Building(role), "Style", s.Style == Faith.Style.Church ? "Church" : "Nordic shrine", null, $"Gathers every {Nth(VillagerConfig.GatherEvery.Value)} morning. Raises happiness".Replace("  ", " "));
                 Line(page, "gather", VillagerIcons.Find("piece:fire_pit|Torch"), Faith.Titles(s.Style).Gathering, When(), null, "Raises happiness\nThe fallen rise free at dusk");
+                if (VillagerConfig.SiteGrades.Value) Line(page, "grade", VillagerIcons.Find("TrophyEikthyr|piece:guard_stone"), "Grade", Faith.GradeOf(s).ToString(), null, "A finer site cheers more\nBlessings last longer");
+                if (Faith.ShieldOn)
+                {
+                    int biome = Faith.ShieldOf(s);
+                    string on = s.Dedicated;
+                    Line(page, "trophy", VillagerIcons.Find((on.Length > 0 ? on + "|" : "") + "TrophyEikthyr"), Faith.Titles(s.Style).Trophy,
+                        biome >= 0 ? BiomeInfo.BossNames[biome] : on.Length > 0 ? "Trophy down" : s.DedicateNext.Length > 0 ? "Soon" : "None", biome < 0 && on.Length > 0 ? KitLook.Needs : (Color?)null, "A boss trophy protects from its biome");
+                }
             }
             foreach (Villager g in guards)
             {
                 Patrol.Resolve(Patrol.Points(g), out int gone);
                 int n = Patrol.Points(g).Count;
-                Line(page, "g" + g.Zdo.m_uid, VillagerIcons.For(g), g.VName, gone > 0 ? $"{gone} missing" : n > 0 ? $"{n} light{(n == 1 ? "" : "s")}" : "Own way", gone > 0 ? KitLook.Needs : (Color?)null, "Guards walk from light to light");
+                Line(page, "g" + g.Zdo.m_uid, VillagerIcons.For(g), g.VName, yard != null && yard.Master == g ? "At the yard" : gone > 0 ? $"{gone} missing" : n > 0 ? $"{n} light{(n == 1 ? "" : "s")}" : "Own way", gone > 0 ? KitLook.Needs : (Color?)null, "Guards walk from light to light");
             }
-            if (role == RoleSign.Role.Guardhouse && guards.Count == 0) Line(page, "noguard", VillagerIcons.Find("SpearFlint"), "No guards yet", "");
+            if (role == RoleSign.Role.Barracks && guards.Count == 0) Line(page, "noguard", VillagerIcons.Find("SpearFlint"), "No guards yet", "");
+            if (yard != null)
+            {
+                string lacks = TrainingYard.Lacks(yard);
+                page.Left.Cap("Training yard");
+                Line(page, "yard", VillagerIcons.Find("SwordWood|SwordIron|Club"), "Weaponmaster", yard.Master != null ? yard.Master.VName : lacks,
+                    yard.Master == null && lacks != "By day" && lacks != "Nobody to teach" ? KitLook.Needs : (Color?)null, "The best guard trains the others by day");
+            }
+            if (wall)
+            {
+                page.Left.Cap("Trophy wall");
+                Line(page, "trophies", VillagerIcons.Find("TrophyDeer|TrophyBoar"), "Trophies", trophies.Count > 0 ? trophies.Count.ToString() : "None yet", null, "Guards hit harder for each kind");
+            }
 
             Parts b = page.Body, f = page.Foot;
             switch (Pick)
@@ -195,6 +227,16 @@ namespace Villagers
                     b.Head(VillagerIcons.Find("piece:fire_pit|Torch"), Faith.Titles(s.Style).Gathering, When());
                     Faith.SiteFacts(b, s);
                     break;
+                case "grade":
+                    b.Head(VillagerIcons.Find("TrophyEikthyr|piece:guard_stone"), "Grade", Faith.GradeOf(s).ToString());
+                    Faith.GradeFacts(b, s);
+                    break;
+                case "yard": YardBody(b, yard); break;
+                case "trophies": TrophiesBody(b, trophies); break;
+                case "trophy":
+                    b.Head(VillagerIcons.Find((s.Dedicated.Length > 0 ? s.Dedicated + "|" : "") + "TrophyEikthyr"), Faith.Titles(s.Style).Trophy);
+                    Faith.TrophyFacts(b, s, stone != null && PriestJob.Present(stone.transform.position, stone.Range), t => { if (!s.AskDedicate(t)) Say(Ward); });
+                    break;
                 case "noguard":
                     b.Head(VillagerIcons.Find("SpearFlint"), "No guards yet", "");
                     b.Text("Make someone a Guard");
@@ -208,6 +250,50 @@ namespace Villagers
                     if (v != null) GuardBody(b, f, v);
                     break;
             }
+        }
+
+        /// <summary>Who teaches, who learns, and who's next. A click puts someone at the front.</summary>
+        private void YardBody(Parts b, TrainingYard.Place yard)
+        {
+            Villager m = yard.Master;
+            string lacks = TrainingYard.Lacks(yard);
+            b.Head(m != null ? VillagerIcons.For(m) : VillagerIcons.Find("SwordWood|SwordIron|Club"), "Weaponmaster", m != null ? $"{m.VName}, level {Leveling.Level(m)}" : lacks);
+            if (yard.Dummy == null) b.Text(UiKit.Col(KitLook.HexNeeds, "Build a training dummy in here or within 15 m"));
+            else if (m == null && yard.Guards < 2) b.Text("One guard always patrols. A second one can teach");
+            if (m != null)
+            {
+                Villager p = yard.Pupil;
+                b.Fact("Training", p != null ? p.VName : "Nobody now");
+                if (p != null) b.Fact("Time left", $"{Mathf.Max(1, Mathf.CeilToInt(TrainingYard.SecondsLeft(m) / 60f))} min");
+                List<Villager> queue = TrainingYard.Queue(yard);
+                if (queue.Count > 0) b.Cap("Next");
+                long first = TrainingYard.First(yard);
+                foreach (Villager x in queue)
+                {
+                    Villager v = x;
+                    bool front = Bonds.Id(v) == first && first != 0L;
+                    b.Row(VillagerIcons.For(v), v.VName, front ? "First" : "", $"Level {Leveling.Level(v)}", front, () => { if (!TrainingYard.PutFirst(yard, v)) Say(Ward); }).About =
+                        front ? "Back in line" : "Put first";
+                }
+            }
+            b.More("The highest-level guard on the day shift trains one villager at a time, lowest level first. One guard always stays on patrol.");
+        }
+
+        /// <summary>What hangs on the wall and what each gives the guards.</summary>
+        private static void TrophiesBody(Parts b, List<string> trophies)
+        {
+            string Share(float f) => $"+{Mathf.Max(0f, f) * 100f:0.#} %";
+            b.Head(VillagerIcons.Find("TrophyDeer|TrophyBoar"), "Trophies", trophies.Count > 0 ? "Guards hit harder" : "None yet");
+            if (trophies.Count == 0) b.Text("Hang trophies on item stands in here");
+            int bosses = trophies.Count(Trophies.IsBoss);
+            if (bosses > 0) b.Fact("Against everything", Share(bosses * VillagerConfig.BossTrophyDamage.Value));
+            foreach (string t in trophies)
+            {
+                bool boss = Trophies.IsBoss(t);
+                b.Row(VillagerIcons.Find(t), Trophies.NameOf(t), "", Share(boss ? VillagerConfig.BossTrophyDamage.Value : VillagerConfig.TrophyDamage.Value), false, null).About =
+                    boss ? "Against everything" : "Against that creature";
+            }
+            b.More("A creature's trophy counts against that creature, a boss's against everything. Two of a kind count once.");
         }
 
         private static string Nth(int n) => n <= 1 ? "" : n == 2 ? "second" : n == 3 ? "third" : n + "th";
@@ -237,7 +323,7 @@ namespace Villagers
                 w.Grey = !open;
                 w.About = KindSays(r);
             }
-            if (RoleSign.HasList(s.CurrentRole)) { b.Space(4f); b.Text("Changing it empties the list", true); }
+            if (RoleSign.HasList(s.CurrentRole) || s.TargetsText.Length > 0) { b.Space(4f); b.Text("Changing it empties the list", true); }
             b.More(KindSays(s.CurrentRole));
         }
 
@@ -246,7 +332,7 @@ namespace Villagers
             switch (r)
             {
                 case RoleSign.Role.House: return "Villagers sleep here";
-                case RoleSign.Role.Guardhouse: return "Guards sleep here";
+                case RoleSign.Role.Barracks: return "Guards sleep here";
                 case RoleSign.Role.Tavern: return "Meals, evenings by the fire";
                 default: string w = RoleSign.WhoWorks(r); return w.Length > 0 ? w + "." : "";
             }

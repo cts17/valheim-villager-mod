@@ -197,7 +197,7 @@ namespace Villagers
             switch (r)
             {
                 case RoleSign.Role.House: return Find("piece:ashwood_door|piece:wood_door|piece:bed");
-                case RoleSign.Role.Guardhouse: return Find("HelmetPadded|ShieldWood");
+                case RoleSign.Role.Barracks: return Find("HelmetPadded|ShieldWood");
                 case RoleSign.Role.Tavern: return Find("Tankard|CookedMeat");
                 case RoleSign.Role.Blacksmith: return Find("piece:forge_ext4|name:Smith's anvil|Hammer");
                 case RoleSign.Role.Market: return Find("piece:Cart|Coins");

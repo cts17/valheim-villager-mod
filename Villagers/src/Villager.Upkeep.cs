@@ -53,6 +53,9 @@ namespace Villagers
             {
                 m_houseTimer = 10f;
                 Houses.Tick(this);
+                Trophies.Tick(this); // a guard's bonus from the Barracks
+                Faith.ShieldTick(this); // protection from the Religious site
+                TrainingYard.Tidy(this);
             }
 
             if (m_packDirty && PackReady)

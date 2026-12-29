@@ -335,6 +335,9 @@ namespace Villagers
         }
 
         /// <summary>A part's look, as PieceKit.Look; a fire's whole prefab with its flame shown.</summary>
+        /// <summary>One piece as it looks, for something that isn't built (a camp's things).</summary>
+        internal static GameObject Look(string prefab, Transform parent) => LitLook(prefab, parent);
+
         private static GameObject LitLook(string prefab, Transform parent)
         {
             GameObject src = PrefabManager.Cache.GetPrefab<GameObject>(prefab);
