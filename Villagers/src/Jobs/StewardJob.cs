@@ -71,8 +71,10 @@ namespace Villagers
                 if (FetchTreasury(dt, need)) return;
                 if (have <= 0)
                 {
-                    Idle($"can't pay {m_payee.VName}: the treasury has no coins ({owed.Sum(Wages.Owed)} owed in all)", dt);
+                    // nothing to pay with: the buildings and the training still can be seen to
+                    string why = $"can't pay {m_payee.VName}: the treasury has no coins ({owed.Sum(Wages.Owed)} owed in all)";
                     m_payee = null;
+                    if (!m_fix.Fix(dt)) Upkeep(dt, why);
                     return;
                 }
             }
