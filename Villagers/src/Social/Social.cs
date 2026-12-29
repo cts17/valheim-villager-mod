@@ -202,6 +202,7 @@ namespace Villagers
             f.Add("biome:" + BiomeAt(at));
             if (BardMusic.PlayingNear(at, 20f) != null) f.Add("bard");
             if (v.CurrentMode == Villager.Mode.Follow) f.Add("road");
+            else if (v.IsResident) f.Add("resident");
             else if (v.CurrentMode == Villager.Mode.Wild) f.Add("wild");
             else if (v.CurrentMode == Villager.Mode.Work && v.HasHome)
             {

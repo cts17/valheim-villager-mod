@@ -45,7 +45,7 @@ namespace Villagers
         }
 
         protected override bool StillWanted(Player p) =>
-            m_v != null && m_v.IsValid && m_v.CurrentMode == Villager.Mode.Work && m_v.Holds(Villager.JobType.Trader) && Vector3.Distance(p.transform.position, m_v.transform.position) <= 8f;
+            m_v != null && m_v.IsValid && (m_v.IsResident ? TraderShop.OpenNow(m_v, null) : m_v.CurrentMode == Villager.Mode.Work && m_v.Holds(Villager.JobType.Trader)) && Vector3.Distance(p.transform.position, m_v.transform.position) <= 8f;
 
         protected override void Tick(Player p)
         {
@@ -68,14 +68,16 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             bool owner = m_v.IsMine(p);
             if (!owner && m_tab == Tab.Stall) m_tab = Tab.Buy;
+            bool resident = m_v.IsResident; // of another mod's village: they only sell
+            if (resident) m_tab = Tab.Buy;
             page.Id = m_tab.ToString();
             page.Icon = UiKit.ItemIcon("Coins");
             page.Title = m_v.VName;
             page.Level = Leveling.On ? Leveling.Level(m_v).ToString() : "";
-            page.Sub = $"{TraderBiomes.NameOf(TraderBiomes.IdOf(m_v))} goods";
+            page.Sub = resident ? "Village goods" : $"{TraderBiomes.NameOf(TraderBiomes.IdOf(m_v))} goods";
             void T(string name, Tab t) => page.Tab(name, m_tab == t, () => { if (m_tab != t) { ClearFind(); m_tab = t; } });
             T("Buy", Tab.Buy);
-            T("Sell", Tab.Sell);
+            if (!resident) T("Sell", Tab.Sell);
             if (owner) T("Stall", Tab.Stall);
             if (m_tab == Tab.Buy) BuyTab(page, p);
             else if (m_tab == Tab.Sell) SellTab(page, p);
@@ -110,7 +112,7 @@ namespace Villagers
             if (at == null)
             {
                 b.Head(page.Icon, m_lines.Count == 0 ? "Nothing today" : shown.Count == 0 ? "No match" : "Buy", "");
-                if (m_lines.Count == 0) b.Text(TraderBiomes.LockedNote(m_v));
+                if (m_lines.Count == 0 && !m_v.IsResident) b.Text(TraderBiomes.LockedNote(m_v));
                 b.Fact("Coins", coins.ToString());
                 return;
             }

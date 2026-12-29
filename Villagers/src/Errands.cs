@@ -346,7 +346,7 @@ namespace Villagers
 
         public static void RPC_Start(Villager v, long playerId, int count)
         {
-            if (!v.m_nview.IsOwner()) return;
+            if (!v.m_nview.IsOwner() || v.IsResident) return;
             v.Zdo.Set(K_StartPrefix + playerId, count + 1);
         }
 

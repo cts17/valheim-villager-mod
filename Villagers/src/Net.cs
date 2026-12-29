@@ -473,6 +473,23 @@ namespace Villagers
             return best != null ? best.m_uid : ZDOID.None;
         }
 
+        /// <summary>Every object of one kind this game knows of within radius of a place, loaded or not.</summary>
+        internal static List<ZDO> Around(int prefab, Vector3 centre, float radius)
+        {
+            var list = new List<ZDO>();
+            if (ZDOMan.instance == null) return list;
+            Vector2s a = ZoneSystem.GetZone(centre - new Vector3(radius, 0f, radius)), b = ZoneSystem.GetZone(centre + new Vector3(radius, 0f, radius));
+            s_temp.Clear();
+            s_visited.Clear();
+            for (int x = a.x; x <= b.x; x++)
+                for (int y = a.y; y <= b.y; y++)
+                    ZDOMan.instance.FindObjects(new Vector2s(x, y), s_temp, s_visited);
+            foreach (ZDO z in s_temp)
+                if (z != null && z.IsValid() && z.GetPrefab() == prefab && Geo.FlatLen(z.GetPosition() - centre) <= radius) list.Add(z);
+            s_temp.Clear();
+            return list;
+        }
+
         private static void Write(ZDO z, Keys k, ZDOID value)
         {
             z.Set(k.U, value.UserID);

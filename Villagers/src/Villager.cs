@@ -101,6 +101,7 @@ namespace Villagers
             m_ownerC = z.GetLong(K_Owner, 0L);
             m_modeC = (Mode)z.GetInt(K_Mode, 0);
             m_jobC = Choosable(z.GetInt(K_Job, 0));
+            m_villageC = z.GetString(Residents.K_Village, "");
             ReadShifts(z); // and their day, evening and night (Villager.Shifts.cs)
             m_cacheZdo = z;
             m_cacheRev = z.DataRevision;
@@ -214,6 +215,9 @@ namespace Villagers
             Pose.StandLocally(this); // a fresh copy starts on its feet, not in the player body's spawn sit-up
 
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
+            m_nview.Register<ZPackage>(Residents.KeepRpc, RPC_ResidentKeep); // a village another mod looks after
+            m_nview.Register<long>(Residents.LeadRpc, RPC_ResidentLead);
+            m_nview.Register<ZPackage>(Residents.WorkRpc, RPC_ResidentWork);
             m_nview.Register(LeaveRpc, RPC_WandererLeave); // a wanderer told to leave
             m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n));
             m_nview.Register<long, bool>(Approach.AttendRpc, (s, id, window) => Approach.RPC_Attend(this, id, window)); // a player looks at them
@@ -457,7 +461,8 @@ namespace Villagers
             BiomeHire b = HiringConfig.Current.Tier(tier);
             Leveling.Init(this, b.LevelMin, b.LevelMax); // by biome from
             GiveStarterItems(b);
-            Errands.Pick(this);
+            if (Zdo.GetString(Residents.K_Village, "").Length > 0) SettleResident(b); // no errand: they aren't for hire
+            else Errands.Pick(this);
         }
 
         internal static readonly int K_Biome = "vlg_biome".GetStableHashCode(); // tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
@@ -929,6 +934,7 @@ namespace Villagers
 
         private void OnDeath()
         {
+            if (IsResident) Residents.RaiseFell(Zdo.GetString(Residents.K_Village, ""), Zdo.GetString(Residents.K_Slot, ""), transform.position);
             if (!IsValid || CurrentMode == Mode.Wild) return;
             m_humanoid.UnequipAllItems();
             ClearExtras();

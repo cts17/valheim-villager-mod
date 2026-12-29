@@ -39,6 +39,11 @@ namespace Villagers
             k.Each(g, "wild night", "Come to the light where I can see you.", "Not safe out here at night. For either of us.");
             k.Each(g, "wild rain", "Fine weather for ducks, stranger.");
 
+            // someone who lives in another mod's village
+            k.Each(g, "resident", "Good to see a friendly face.", "Welcome, traveller.", "Sit by the fire a while, if you like.", "We don't get many visitors.", "Mind the mud, stranger.");
+            k.Each(g, "resident night", "Late to be on the road. Stay by the fire.", "You gave me a start, stranger.");
+            k.Each(g, "resident rain", "Come in out of the wet, traveller.");
+
             const string b = "bye";
             k.Each(b, "", "Safe roads, <p>.", "Until next time, <p>.", "Off again, <p>?", "Mind yourself out there, <p>.");
             k.Each(b, "owner", "We'll keep the fire going, <p>.", "Bring something back for the pot, <p>!");

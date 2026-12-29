@@ -17,8 +17,8 @@ namespace Villagers
 
         internal bool IsLeaving => IsValid && CurrentMode == Mode.Wild && Zdo.GetBool(K_Leaving, false);
 
-        /// <summary>Not hired: E opens their panel (WandererWindow).</summary>
-        internal bool IsWanderer => IsValid && CurrentMode == Mode.Wild;
+        /// <summary>Not hired, and nobody's resident: E opens their panel (WandererWindow).</summary>
+        internal bool IsWanderer => IsValid && CurrentMode == Mode.Wild && !IsResident;
 
         private float m_shooterAt = -1f;
         private bool m_shooter;

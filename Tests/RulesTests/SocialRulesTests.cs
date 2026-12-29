@@ -28,7 +28,7 @@ namespace Villagers.Tests
 
         private static HashSet<string> KnownFacts()
         {
-            var known = F("night", "evening", "day", "morning", "rain", "storm", "snow", "clear", "bard", "road", "wild", "home", "camp", "town", "tavern",
+            var known = F("night", "evening", "day", "morning", "rain", "storm", "snow", "clear", "bard", "road", "wild", "resident", "home", "camp", "town", "tavern",
                 "samejob", "friend", "rival", "owner", "longaway", "p:hurt", "order:follow", "order:wait", "order:work",
                 "shrine", "church", "visit:grief", "visit:rivals", "visit:low");
             foreach (string b in new[] { "meadows", "blackforest", "swamp", "mountain", "plains", "mistlands", "ashlands", "deepnorth", "ocean" }) known.Add("biome:" + b);
@@ -75,7 +75,7 @@ namespace Villagers.Tests
                     if (x.Needs.Any(f => f == "news:friends" || f == "news:rivals")) n.Add("other");
                     break;
                 case "visit": if (x.Asks("visit:rivals")) n.Add("other"); break;
-                case "greet": if (!x.Asks("wild")) n.Add("p"); break;
+                case "greet": if (!x.Asks("wild") && !x.Asks("resident")) n.Add("p"); break;
                 case "bye": case "order": case "hired": case "emote": case "road": case "ownerhurt": case "dusk": case "biome": case "boss": n.Add("p"); break;
                 case "afterfight": if (x.Asks("road")) n.Add("p"); break;
                 case "allydown": case "raised": case "grats": n.Add("who"); break;
@@ -135,6 +135,7 @@ namespace Villagers.Tests
             Has("talk", F("home", "rival"), 2, "rival");
             Has("talk", F("road", "rival"), 2, "rival");
             Has("greet", F("wild"), 1, "wild");
+            Has("greet", F("resident"), 1, "resident");
             Has("passing", F(), 2);
             Has("passing", F("rival"), 2, "rival");
             Has("tale", F(), 1 + 1);

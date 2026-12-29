@@ -151,6 +151,9 @@ recipes are. Villagers gets along especially well with Epic Loot, Seasons, Bette
 Inventory, AzuAutoStore, Recycle_N_Reclaim, Useful Paths, MissingPieces, Oris Networking, and Fire's Ghetto Networking.
 Just don't run it beside another companion or villager mod, since they'd be fighting over the same parts of the game.
 
+**Villages by other mods.** From 1.7.0, another mod can put villagers in villages of its own (`Villagers.Residents`). They
+belong to that village, so they aren't for hire until it offers you one.
+
 **Making it yours.** Almost everything can be changed, from how many companions you can bring to how chatty the village
 is. With Configuration Manager you can do it in the game (F1). Otherwise, look for the files starting with `villagers.`
 in `BepInEx/config/`, where every setting is explained. If your PC is struggling, try a lower `PerformanceMode` first.

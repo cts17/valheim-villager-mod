@@ -40,6 +40,7 @@ namespace Villagers.Tests
             RaiseRulesTests.Register(tests);
             ErrandRulesTests.Register(tests);
             JoinRulesTests.Register(tests);
+            ResidentRulesTests.Register(tests);
             PayRulesTests.Register(tests);
             QuestRulesTests.Register(tests);
             MarketRulesTests.Register(tests);
