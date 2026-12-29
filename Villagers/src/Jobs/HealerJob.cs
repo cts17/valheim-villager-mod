@@ -178,8 +178,10 @@ namespace Villagers
             if (Time.time < s_sendAt) return;
             s_sendAt = Time.time + 30f;
             RandEventSystem r = RandEventSystem.instance;
-            float left = r.m_eventIntervalMin * 60f - r.m_eventTimer;
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, Mathf.Max(0f, left), r.m_eventChance);
+            // the world's raid setting stretches the time between rolls and shares out the chance; at 0 there are none
+            float rate = Game.m_eventRate;
+            float left = rate > 0f ? Mathf.Max(0f, r.m_eventIntervalMin * 60f * rate - r.m_eventTimer) : -1f;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, left, rate > 0f ? Mathf.Min(100f, r.m_eventChance / rate) : 0f);
         }
 
         /// <summary>From the healer's evening: warns once an evening if the next roll comes before the next dusk.</summary>
@@ -189,9 +191,9 @@ namespace Villagers
             var key = new Vector3Int(Mathf.RoundToInt(healer.HomePos.x), Mathf.RoundToInt(healer.HomePos.y), Mathf.RoundToInt(healer.HomePos.z));
             int day = EnvMan.instance.GetDay();
             if (s_warned.TryGetValue(key, out int d) && d == day) return;
-            s_warned[key] = day;
             float rollIn = RollIn;
-            if (rollIn < 0f || rollIn > EnvMan.instance.m_dayLengthSec) return;
+            if (rollIn < 0f || rollIn > EnvMan.instance.m_dayLengthSec) return; // not known yet, or not before then: asked again
+            s_warned[key] = day;
             SettlementBanner b = SettlementBanner.FindAtHome(healer.HomePos);
             if (b != null && Saga.Recent(b, 0).Any(e => e.Text.Contains("warned of a raid"))) return; // another healer did tonight
             // the Priest (Godi) reads the omens where there is one; the steward otherwise.
