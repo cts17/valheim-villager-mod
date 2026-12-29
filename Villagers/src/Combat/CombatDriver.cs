@@ -776,6 +776,7 @@ namespace Villagers
             Matchups.Against = Target;
             try { EquipForFightInner(dist); }
             finally { Matchups.Against = null; }
+            if (m_drawing && V.m_humanoid.GetCurrentWeapon() != before) BowCancel(); // another weapon in hand: the draw is off
         }
 
         private void EquipForFightInner(float dist)

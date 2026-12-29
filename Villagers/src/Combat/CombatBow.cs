@@ -125,10 +125,13 @@ namespace Villagers
             string state = w.m_shared.m_attack.m_drawAnimationState;
             if (anim != null && !string.IsNullOrEmpty(state))
             {
+                m_drawState = state;
                 anim.SetBool(state, true);
                 anim.SetFloat("drawpercent", pct);
             }
         }
+
+        private string m_drawState = ""; // the draw pose that's on: another weapon may be in hand by the time it ends
 
         /// <summary>Lets go of the string without shooting.</summary>
         private void BowCancel()
@@ -140,9 +143,9 @@ namespace Villagers
             Humanoid h = V.m_humanoid;
             if (h == null) return;
             if (s_drawTime != null) s_drawTime(h) = 0f;
-            string state = h.GetCurrentWeapon()?.m_shared?.m_attack?.m_drawAnimationState;
             ZSyncAnimation anim = h.GetComponent<ZSyncAnimation>();
-            if (anim != null && !string.IsNullOrEmpty(state)) anim.SetBool(state, false);
+            if (anim != null && m_drawState.Length > 0) anim.SetBool(m_drawState, false);
+            m_drawState = "";
         }
 
         /// <summary>Like a player, it doesn't start a draw it can't finish: once out of breath it waits for enough for three
