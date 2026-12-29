@@ -170,7 +170,7 @@ namespace Villagers
         public override bool Wants()
         {
             if (!VillagerConfig.FollowOnShips.Value || V.IsDown) return false;
-            if (V.CurrentMode == Villager.Mode.Wait) return m_ship != null && m_ship;
+            if (V.CurrentMode == Villager.Mode.Wait) return WaitsAboard();
             if (V.CurrentMode != Villager.Mode.Follow) return false;
 
             Player leader = V.FindOwnerPlayer();
@@ -200,6 +200,50 @@ namespace Villagers
             m_fight.Stop();
             return true;
         }
+
+        /// <summary>
+        /// Told to wait on a ship: which one is only kept in memory, so after a reload, on another game, or up again after being
+        /// knocked out, it's the one they stand on. Looked for once a second.
+        /// </summary>
+        private bool WaitsAboard()
+        {
+            if (m_ship != null && m_ship) return true;
+            m_ship = null;
+            if (Time.time < m_deckLook) return false;
+            m_deckLook = Time.time + 1f;
+            // sent somewhere, or called to you: they're to get off
+            if (Pointing.Busy(V) || Orders.GatherActive(V, out _)) return false;
+            Vector3 me = V.transform.position;
+            Ship ship = StandsOn(me);
+            if (ship == null) return false;
+            List<ShipSeats.Seat> seats = ShipSeats.For(ship);
+            if (seats.Count == 0) return false;
+            m_ship = ship;
+            m_seat = null;
+            m_index = 0; // the place nearest to where they stand
+            for (int i = 1; i < seats.Count; i++)
+                if (seats[i].Point != null && (seats[m_index].Point == null
+                    || (seats[i].Point.position - me).sqrMagnitude < (seats[m_index].Point.position - me).sqrMagnitude)) m_index = i;
+            return true;
+        }
+        private float m_deckLook;
+
+        /// <summary>The ship right under their feet: not one moored beneath the dock they're on.</summary>
+        private static Ship StandsOn(Vector3 pos)
+        {
+            int n = Physics.RaycastNonAlloc(pos + Vector3.up * 0.5f, Vector3.down, s_down, 1.5f);
+            Collider under = null;
+            float best = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                Collider c = s_down[i].collider;
+                if (c == null || c.isTrigger || s_down[i].distance >= best || c.GetComponentInParent<Character>() != null) continue;
+                best = s_down[i].distance;
+                under = c;
+            }
+            return under != null ? under.GetComponentInParent<Ship>() : null;
+        }
+        private static readonly RaycastHit[] s_down = new RaycastHit[16];
 
         public override bool Tick(float dt)
         {
