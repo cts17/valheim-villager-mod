@@ -384,13 +384,7 @@ namespace Villagers
             if (sender != Net.ServerUid && !Net.IsServer) return;
             Player p = Player.m_localPlayer;
             if (p == null) return;
-            int left = amount > 0 ? amount - ItemUtil.AddCount(p.GetInventory(), "Coins", amount) : 0;
-            if (left > 0)
-            {
-                // A full pack: what didn't fit goes on the ground at your feet.
-                GameObject coin = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab("Coins") : null;
-                if (coin != null) ItemDrop.DropItem(coin.GetComponent<ItemDrop>().m_itemData, left, p.transform.position + p.transform.forward, Quaternion.identity);
-            }
+            TraderMarket.Give(p, "Coins", amount); // what doesn't fit goes on the ground at your feet
             if (!string.IsNullOrEmpty(msg)) p.Message(MessageHud.MessageType.Center, msg);
         }
 

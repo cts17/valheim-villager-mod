@@ -207,16 +207,12 @@ namespace Villagers
                 GameObject yp = ObjectDB.instance.GetItemPrefab(y.Prefab);
                 string yn = yp ? yp.GetComponent<ItemDrop>().m_itemData.m_shared.m_name : null;
                 int had = yn != null ? V.Pack.CountItems(yn) : 0;
-                int n = ItemUtil.AddCount(V.Pack, y.Prefab, y.Amount);
-                if (n > 0) NoteGoods(yn, had);
-                int lost = y.Amount - n;
-                if (lost > 0)
+                ItemUtil.AddOrDrop(V.Pack, y.Prefab, y.Amount, V.transform.position); // what doesn't fit lands at their feet
+                if (yn != null)
                 {
-                    GameObject pf = ObjectDB.instance.GetItemPrefab(y.Prefab);
-                    if (pf) ItemDrop.DropItem(pf.GetComponent<ItemDrop>().m_itemData, lost, V.transform.position + Vector3.up, Quaternion.identity);
+                    if (V.Pack.CountItems(yn) > had) NoteGoods(yn, had);
+                    m_leftover.Add(yn); // stored with the next store
                 }
-                GameObject p = ObjectDB.instance.GetItemPrefab(y.Prefab);
-                if (p) m_leftover.Add(p.GetComponent<ItemDrop>().m_itemData.m_shared.m_name); // stored with the next store
                 got.Add($"{y.Amount} {y.Name}");
             }
             V.SetStatus($"recycled {name}: {string.Join(", ", got)}");
