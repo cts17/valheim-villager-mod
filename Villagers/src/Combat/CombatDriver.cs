@@ -44,7 +44,7 @@ namespace Villagers
         /// </summary>
         internal void NoteHelpedUp()
         {
-            m_helpedUpAt = Time.time;
+            m_helpedUpAt = m_fightSeenAt = Time.time;
             m_retreat = default(RetreatState);
         }
 
@@ -330,7 +330,25 @@ namespace Villagers
             ApplyPick(p, owner);
             if (Target != null) { Looks.FightStarts(V); FightStance(p.Index == m_sit.Ordered, TargetRules.LetsItCome(m_sit, p)); } // hands free no more
             else NoFight(guard);
+            if (Specialisations.UsedGetUp(V)) WatchFight();
         }
+
+        /// <summary>
+        /// Holdfast gets up by itself once a fight. A moment without a target isn't the end of one: it's over once nothing near
+        /// has been after anyone for FightOverSeconds.
+        /// </summary>
+        private void WatchFight()
+        {
+            bool on = Target != null;
+            if (!on)
+                foreach (Threats.Entry e in Threats.Near(V.transform.position, 40f))
+                    if (!Harmless(e.C) && (e.Target != null || Dist(e.C) < 15f)) { on = true; break; }
+            // looked at only now and then in quiet times: a fight after a while without any is a new one
+            if (Time.time - m_fightSeenAt > FightOverSeconds) Specialisations.FightOver(V);
+            if (on) m_fightSeenAt = Time.time;
+        }
+        private float m_fightSeenAt = -100f;
+        private const float FightOverSeconds = 10f;
 
         /// <summary>In a fight: fight, hold back, or retreat for a while when badly hurt.</summary>
         private void FightStance(bool ordered, bool letsItCome)
@@ -379,7 +397,6 @@ namespace Villagers
         {
             bool worker = m_sit.Worker;
             List<EnemyFacts> es = m_sit.Enemies;
-            Specialisations.FightOver(V); // Holdfast can get up by itself again next fight
             V.m_ai.m_targetCreature = null;
             V.m_ai.SetAlerted(false);
             SetBlock(false);

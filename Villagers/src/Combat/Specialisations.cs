@@ -386,7 +386,10 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>No enemy left: Holdfast can get up again next fight.</summary>
+        /// <summary>Holdfast has got up by itself in this fight.</summary>
+        internal static bool UsedGetUp(Villager v) => s_gotUp.Count > 0 && v != null && s_gotUp.Contains(v.GetInstanceID());
+
+        /// <summary>The fight is over (CombatDriver.WatchFight): Holdfast can get up again next fight.</summary>
         public static void FightOver(Villager v) { if (v != null) s_gotUp.Remove(v.GetInstanceID()); }
 
         // ---------- Archer ----------
