@@ -32,7 +32,6 @@ namespace Villagers
         public int Hungry;      // hungry days in a row
         public string Hair = "", Beard = "", Skin = "", HairColor = "", Traits = "";
         public int Trade = -1;  // the job they're learning
-        public int Level;       // the level they'll start at
         public bool Told;       // their settlement heard that there's no place for them
 
         public bool UnderAge => State == Life.Child;
@@ -209,7 +208,7 @@ namespace Villagers
             Line("d", Day, Ahead, Wedding, WeddingAt, WedX, WedY, WedZ);
             foreach (FamilyPerson p in People.Values.OrderBy(x => x.Id))
                 Line("p", p.Id, p.Name, p.Male, p.Player, (int)p.State, p.Home, p.Owner, p.Mother, p.Father, p.Born, p.Since, p.Missing,
-                    p.Age, p.Hungry, p.Hair, p.Beard, p.Skin, p.HairColor, p.Traits, p.Trade, p.Level, p.Told);
+                    p.Age, p.Hungry, p.Hair, p.Beard, p.Skin, p.HairColor, p.Traits, p.Trade, p.Told);
             foreach (FamilyCouple c in Couples)
                 Line("c", c.A, c.B, (int)c.Stage, c.Since, c.Next, c.Low, c.Quarrel, c.Fails, c.LastChild, c.Children, c.Points, c.Gift, c.Talk, c.Near, c.Why);
             foreach (FamilyRefusal r in Refusals) Line("r", r.A, r.B, r.Until);
@@ -244,7 +243,7 @@ namespace Villagers
                         {
                             Id = L(), Name = S(), Male = B(), Player = B(), State = (FamilyPerson.Life)I(), Home = S(), Owner = L(), Mother = L(), Father = L(),
                             Born = I(), Since = I(), Missing = I(), Age = F(), Hungry = I(), Hair = S(), Beard = S(), Skin = S(), HairColor = S(), Traits = S(),
-                            Trade = I(), Level = I(), Told = B(),
+                            Trade = I(), Told = B(),
                         };
                         if (p.Id != 0L) book.People[p.Id] = p;
                     }

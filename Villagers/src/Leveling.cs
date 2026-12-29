@@ -82,11 +82,13 @@ namespace Villagers
         /// The soft cap: the level up to which experience comes in full. It rises with each boss of the world
         /// beaten (Eikthyr to the Queen): for workers WorkerCapPerBoss a boss from 3, for companions CompanionCapPerBoss from 5.
         /// </summary>
-        public static int SoftCap(Villager v)
+        public static int SoftCap(Villager v) => Cap(IsCompanion(v) ? VillagerConfig.CompanionCapPerBoss.Value : VillagerConfig.WorkerCapPerBoss.Value);
+        internal static int WorkerSoftCap() => Cap(VillagerConfig.WorkerCapPerBoss.Value);
+
+        private static int Cap(int per)
         {
             int beaten = 0;
             for (int i = 0; i < 6 && i < BiomeInfo.BossKeys.Length; i++) if (Progression.Has(BiomeInfo.BossKeys[i])) beaten++;
-            int per = IsCompanion(v) ? VillagerConfig.CompanionCapPerBoss.Value : VillagerConfig.WorkerCapPerBoss.Value;
             return Mathf.Clamp(per * (beaten + 1), 1, MaxLevel);
         }
         public static float Xp(Villager v) => v != null && v.IsValid ? v.Zdo.GetFloat(K_Xp, 0f) + Pending(v) : 0f;
@@ -114,7 +116,7 @@ namespace Villagers
         }
 
         /// <summary>Experience from work, on the game that runs the villager (scaled by XpPerWork).</summary>
-        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v), Source.Work); // needs; Curious
+        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v) * Families.LearnFactor(v), Source.Work); // needs; Curious
 
         public static void Add(Villager v, float xp) => Add(v, xp, Source.Other);
 
@@ -291,7 +293,8 @@ namespace Villagers
         }
 
         /// <summary>Death record: the level, packed into its job number.</summary>
-        public static int Pack(Villager v) => Level(v) * 4096;
+        public static int Pack(Villager v) => PackLevel(Level(v));
+        public static int PackLevel(int level) => Mathf.Clamp(level, 1, MaxLevel) * 4096;
         public static int Unpack(int job) => (job / 4096) % 32;
 
         internal static void ResetWorld()

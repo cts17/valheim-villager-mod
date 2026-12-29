@@ -20,6 +20,7 @@ namespace Villagers
             for (int i = 0; i < GearLocks.Count; i++) yield return GearLocks.Key((GearLocks.Slot)i);
             for (int i = 0; i < CombatRole.Count; i++) yield return Villager.KitKey(i); // gear kits
             yield return Traits.K_Swaps; // traits swapped by a prestige
+            yield return Traits.K_Given; // traits from their parents
             yield return Patrol.K_RouteName;
             yield return Bynames.K_BynameName;
         }
@@ -76,6 +77,15 @@ namespace Villagers
                 if (part.StartsWith(head, System.StringComparison.Ordinal)
                     && int.TryParse(part.Substring(head.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) return n;
             return none;
+        }
+
+        /// <summary>The packed record with one text set.</summary>
+        public static string WithString(string packed, string key, string value)
+        {
+            string head = "s~" + key + "~";
+            var parts = (packed ?? "").Split('^').Where(p => p.Length > 0 && !p.StartsWith(head, System.StringComparison.Ordinal)).ToList();
+            if (!string.IsNullOrEmpty(value)) parts.Add(head + Clean(value));
+            return string.Join("^", parts);
         }
 
         /// <summary>The packed record with one number set.</summary>

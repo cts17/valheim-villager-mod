@@ -89,9 +89,11 @@ namespace Villagers
             Tag(page, "guards", "Guards", N(C("guards")));
             Tag(page, "away", "Away", N(C("away")));
             Tag(page, "fallen", "Fallen", N(C("fallen")), fallen.Count > 0);
+            FamiliesTag(page);
             page.Left.Line();
             page.Left.Tag("Everywhere", N(Roster.List.Count), false, () => Away(() => CompanionsWindow.OpenEveryone()));
 
+            if (Group == "families" && Families.Ready) { FamiliesPage(page); return; }
             List<Person> shown = (groups.TryGetValue(Group, out Func<IEnumerable<Person>> g0) ? g0() : here).Where(p => Finds(p.Name) || Finds(JobWord(p))).ToList();
             if (Group == "night" && noWatch) page.Mid.Text(UiKit.Col(KitLook.HexNeeds, $"No night watch: {-NightWatch.Penalty:0} happiness"));
             if (here.Count + fallen.Count == 0) page.Mid.Text("Nobody yet. Bring a companion, choose Work");

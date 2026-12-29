@@ -540,7 +540,6 @@ namespace Villagers
             c.Since = day;
             c.Low = c.Fails = 0;
             c.Quarrel = c.LastChild = -1;
-            if (book.Wedding == c.A) book.Wedding = 0L;
             news.Changed = true;
             FamilyPerson a = book.Find(c.A), b = book.Find(c.B);
             news.Feel(c.A, "love", $"married {b.Name}", s.Married + 7f, 4f);

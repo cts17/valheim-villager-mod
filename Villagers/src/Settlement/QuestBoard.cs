@@ -674,6 +674,7 @@ namespace Villagers
                 if (asker != null)
                 {
                     if (AskerMood > 0f) asker.m_nview.InvokeRPC(Needs.CheerRpc, AskerMood);
+                    Families.ErrandDone(p, asker); // courting them: it counts
                     Leveling.Give(asker, xp, Leveling.Source.Quest);
                     reward = $". {asker.VName} learns {xp:0} experience";
                 }

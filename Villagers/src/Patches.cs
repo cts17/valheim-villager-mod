@@ -63,6 +63,7 @@ namespace Villagers
             GuardCall.Register(); // workers in danger call the guards
             LevelAsk.Register(); // vlg_level, checked by the server
             Reputation.Register(); // vlg_reputation, the same
+            Families.Register(); // the family book, and what players ask of it
             Pickup.Register(); // gear set aside for a villager who's gone
         }
     }

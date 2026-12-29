@@ -13,7 +13,7 @@ namespace Villagers
     [BepInDependency("com.Bento.MissingPieces", BepInDependency.DependencyFlags.SoftDependency)] // its drawers take chest labels
     [BepInDependency("Azumatt.WardIsLove", BepInDependency.DependencyFlags.SoftDependency)] // its wards ask about a villager's owner
     [BepInDependency("Azumatt.AzuAutoStore", BepInDependency.DependencyFlags.SoftDependency)] // its store key reaches companions' packs
-    [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
+    [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Patch)]
     public class Plugin : BaseUnityPlugin
     {
         /// <summary>Our console commands by name, so the commands window can run them as buttons.</summary>
@@ -28,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.8.0";
+        public const string PluginVersion = "1.8.5";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -46,6 +46,7 @@ namespace Villagers
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
             AddCommand(new ReputationCommand());
+            AddCommand(new FamilyCommand());
 #if VILLAGERS_TEST
             AddCommand(new FightLogCommand()); // test builds only
 #endif
@@ -114,6 +115,8 @@ namespace Villagers
             VillageClock.Add("newcomers", Newcomers.Tick, true);       // strangers moving in
             VillageClock.Add("saga", Saga.Tick, true);                 // raids and bosses for the saga
             VillageClock.Add("reputation", Reputation.Tick, true);     // and for the settlements' reputation, with that on
+            VillageClock.Add("families", Families.Tick, true);         // the server's family book; asking for it elsewhere
+            VillageClock.Add("family homes", FamilyHome.Tick, true);   // beds and meals for children, on each stone's game
             VillageClock.Add("emotes", Emotes.Tick, true);
             VillageClock.Add("shared rest", SharedRest.Tick, true);   // companions leave a settlement as rested as you
             VillageClock.Add("approach", Approach.Tick);               // they stop for a player who walks up to them
@@ -166,6 +169,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the home dishes and beers: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
+            try { Families.RegisterPrefab(); }
+            catch (Exception e) { Log.LogError($"Could not create the family book: {e}"); }
         }
 
         /// <summary>Quitting the game: what villagers learned about swing times since the last save is kept.</summary>
@@ -239,6 +244,7 @@ namespace Villagers
             Step("the followers' cards", p, q => FollowerHud.Tick(q));
             Step("the Bards' music", p, q => BardMusic.Tick(q)); // the Bards' music near you
             Step("blessings", p, q => Faith.PlayerTick(q)); // blessed at a gathering
+            Step("courting", p, q => FamilyHome.PlayerTick()); // time spent near the one you love
             if (PlayerDown.Me)
             {
                 // on the ground: you can only call your followers to you

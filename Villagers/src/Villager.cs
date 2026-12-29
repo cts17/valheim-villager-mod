@@ -15,15 +15,15 @@ namespace Villagers
         public static readonly List<Villager> Instances = new List<Villager>();
 
         // Saved values (on the villager's ZDO)
-        private static readonly int K_Init = "vlg_init".GetStableHashCode();
+        internal static readonly int K_Init = "vlg_init".GetStableHashCode();
         internal static readonly int K_Name = "vlg_name".GetStableHashCode();
         internal static readonly int K_Owner = "vlg_owner".GetStableHashCode();
-        private static readonly int K_OwnerName = "vlg_ownername".GetStableHashCode();
+        internal static readonly int K_OwnerName = "vlg_ownername".GetStableHashCode();
         internal static readonly int K_Mode = "vlg_mode".GetStableHashCode();
         internal static readonly int K_Job = "vlg_job".GetStableHashCode();
         internal static readonly int K_HasHome = "vlg_hashome".GetStableHashCode();
         internal static readonly int K_Home = "vlg_home".GetStableHashCode();
-        private static readonly int K_Model = "vlg_model".GetStableHashCode();
+        internal static readonly int K_Model = "vlg_model".GetStableHashCode();
         internal static readonly int K_Hair = "vlg_hair".GetStableHashCode();
         internal static readonly int K_Beard = "vlg_beard".GetStableHashCode();
         internal static readonly int K_Skin = "vlg_skin".GetStableHashCode();
@@ -79,7 +79,7 @@ namespace Villagers
         /// <summary>The byname they've earned ("the Unbroken"), or empty.</summary>
         public string Byname => IsValid ? Zdo.GetString(Bynames.K_Byname, "") : "";
         /// <summary>Name and byname: "Sigrid the Unbroken".</summary>
-        public string FullName { get { string b = Byname; string n = VName + Prestige.Mark(this); return string.IsNullOrEmpty(b) ? n : n + " " + b; } } // the prestige mark
+        public string FullName { get { string b = Byname; string n = VName + Prestige.Mark(this); if (string.IsNullOrEmpty(b)) b = Families.Patronym(this); return string.IsNullOrEmpty(b) ? n : n + " " + b; } } // the prestige mark
         public long OwnerId { get { Fresh(); return m_ownerC; } }
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode { get { Fresh(); return m_modeC; } }
@@ -101,6 +101,7 @@ namespace Villagers
             m_modeC = (Mode)z.GetInt(K_Mode, 0);
             m_jobC = Choosable(z.GetInt(K_Job, 0));
             m_villageC = z.GetString(Residents.K_Village, "");
+            m_childC = z.GetBool(Families.K_Child, false);
             ReadShifts(z); // and their day, evening and night (Villager.Shifts.cs)
             m_cacheZdo = z;
             m_cacheRev = z.DataRevision;
@@ -324,6 +325,7 @@ namespace Villagers
             GameRules.UndoWorldModifiers(this, true); // on every game, so nobody sees them grown
             GameRules.Track(m_humanoid, true); // world modifiers' speed is undone while they walk
             Traits.ApplySpeed(this); // nimble and clumsy
+            ChildLook.Track(this);
             if (m_ai != null) m_ai.m_pathAgentType = VillagerNavMesh.For(m_ai.m_pathAgentType); // the game's AI on our map too
 
             // The villager fights and dresses from its pack, so both use the same inventory.
@@ -374,6 +376,7 @@ namespace Villagers
                 m_houseAt = Time.time + 0.25f;
                 KnockOut.Track(this);
                 GameRules.UndoWorldModifiers(this, false);
+                ChildLook.Track(this);
                 if (VillagerConfig.PathSpeed.Value && m_nview.IsOwner()) // what they're walking on, for UsefulPaths' speeds
                     PathSpeed = m_humanoid.IsOnGround() ? PathGround.SpeedOn(PathGround.Under(transform.position)) : PathSpeed;
                 else PathSpeed = 1f;
@@ -503,6 +506,13 @@ namespace Villagers
             }
             if (!fed) foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
             ItemUtil.Add(Pack, HomeMenu.Rye, Random.Range(HomeMenu.CarriedLeast, HomeMenu.CarriedMost + 1)); // how players come by their first
+        }
+
+        /// <summary>A child who has just grown up: tools and clothes as a Meadows wanderer has them.</summary>
+        internal void GiveFirstThings()
+        {
+            GiveStarterItems(HiringConfig.Current.Tier(0));
+            m_gearForce = m_packDirty = true;
         }
 
         private static ItemDrop.ItemData ItemOf(string prefabName)

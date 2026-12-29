@@ -77,6 +77,10 @@ namespace Villagers
             new Tip { Key = "vlg_friends", Topic = "Friends", Text =
                 "Two of your villagers have become *friends*. Working, sparring, or drinking side by side does that. Friends sit together, then stand by each other in a fight.\n\nNot everyone gets along. Some become rivals." },
 
+            new Tip { Key = "vlg_families", Topic = "Families", Text =
+                "Close friends may fall in love. They *ask your blessing*, and marry of an evening at your Religious site.\n\nGive them a *House* with a spare bed, food on the table and time, and they may be blessed with a child." },
+            new Tip { Key = "vlg_child", Topic = "A child", Text =
+                "Nothing in these lands will harm a child. They need a *meal a day* to grow, from a dining table or their parents' own chest.\n\nChoose the *trade* they learn. Once grown, they take up work with some of a parent's skill." },
             // ---------- work ----------
             new Tip { Key = "vlg_fieldgate", Topic = "The field gate", Text =
                 "Close a fence with this gate to make a *field*. A Farmer plants it, weeds it, and brings in the harvest.\n\nPress *{alt} + {use}* on the gate to choose what grows. Using a seed on it works too." },

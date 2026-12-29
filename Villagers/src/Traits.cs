@@ -91,7 +91,9 @@ namespace Villagers
             if (!On || z == null) return new T[0];
             int seed = Seed(z);
             string swaps = z.GetString(K_Swaps, ""); // traits changed by a prestige
+            string given = z.GetString(K_Given, ""); // born with them (Families)
             int key = swaps.Length == 0 ? seed : seed ^ swaps.GetStableHashCode();
+            if (given.Length > 0) key = key * 31 + given.GetStableHashCode();
             if (s_cache.TryGetValue(key, out T[] got)) return got;
             int count = Mathf.Clamp(VillagerConfig.TraitsPerVillager.Value, 0, 5);
             var rng = new System.Random(seed);
@@ -100,6 +102,12 @@ namespace Villagers
             var all = System.Enum.GetValues(typeof(T)).Cast<T>().ToList();
             var pool = all.Where(t => (int)t < OldCount).ToList();
             var picked = new List<T>();
+            if (given.Length > 0)
+            {
+                foreach (int n in FamilyRules.SplitNumbers(given))
+                    if (picked.Count < count && System.Enum.IsDefined(typeof(T), n) && !picked.Contains((T)n) && !picked.Any(p => OppositeOf(p, (T)n))) picked.Add((T)n);
+                pool = all.Where(t => !picked.Contains(t) && !picked.Any(p => OppositeOf(p, t))).ToList(); // more, if the setting has gone up since
+            }
             while (picked.Count < count && pool.Count > 0)
             {
                 if (picked.Count == 2) pool = all.Where(t => !picked.Contains(t) && !picked.Any(p => OppositeOf(p, t))).ToList();
@@ -122,6 +130,12 @@ namespace Villagers
 
         /// <summary>Traits swapped by a prestige ("from>to;..."), kept on the villager and carried through death.</summary>
         internal const string K_Swaps = "vlg_traitswaps";
+
+        /// <summary>The traits somebody was born with ("1,5,20"), one from each parent, in place of the seed's. Carried through death.</summary>
+        internal const string K_Given = "vlg_traitsgiven";
+
+        internal static int Count => System.Enum.GetValues(typeof(T)).Length;
+        internal static bool Opposed(int a, int b) => OppositeOf((T)a, (T)b);
 
         /// <summary>The traits that could replace this one of theirs: not theirs already, and no opposite of another of theirs.</summary>
         public static List<T> Replacements(Villager v, T drop)
@@ -220,7 +234,7 @@ namespace Villagers
             Humanoid h = v.m_humanoid;
             int key = v.GetInstanceID();
             if (!s_baseSpeed.TryGetValue(key, out Vector3 b)) s_baseSpeed[key] = b = new Vector3(h.m_walkSpeed, h.m_speed, h.m_runSpeed);
-            float f = Has(v, T.Nimble) ? 1.12f : Has(v, T.Clumsy) ? 0.92f : 1f;
+            float f = (Has(v, T.Nimble) ? 1.12f : Has(v, T.Clumsy) ? 0.92f : 1f) * ChildLook.SpeedFactor(v);
             h.m_walkSpeed = b.x * f;
             h.m_speed = b.y * f;
             h.m_runSpeed = b.z * f;
@@ -287,7 +301,14 @@ namespace Villagers
         public static bool HurtMyFriend(Villager v, Character c)
         {
             if (c == null || !s_hitVillager.TryGetValue(c, out Hit h) || Time.time - h.At > 8f) return false;
-            return h.Victim != null && h.Victim != v && Bonds.IsFriend(v, h.Victim);
+            return h.Victim != null && h.Victim != v && (Bonds.IsFriend(v, h.Victim) || Families.Love(v, h.Victim));
+        }
+
+        /// <summary>The villager c hit in the last 8 s.</summary>
+        internal static bool Hurt(Character c, out Villager victim)
+        {
+            victim = c != null && s_hitVillager.TryGetValue(c, out Hit h) && Time.time - h.At <= 8f ? h.Victim : null;
+            return victim != null;
         }
 
         /// <summary>True when c hit a villager within 15 m of the protective villager v in the last 8 s.</summary>
@@ -301,8 +322,10 @@ namespace Villagers
         /// <summary>Damage against their current fight target: 15% more for a Protective villager defending a friend.</summary>
         public static float ProtectFactor(Villager v)
         {
-            if (!Has(v, T.Protective) || v.m_combat == null) return 1f;
-            return HurtAFriend(v, v.m_combat.Target) ? 1.15f : 1f;
+            if (v.m_combat == null) return 1f;
+            float love = Families.DefendFactor(v, v.m_combat.Target); // whatever hit their husband or wife
+            if (!Has(v, T.Protective)) return love;
+            return Mathf.Max(love, HurtAFriend(v, v.m_combat.Target) ? 1.15f : 1f);
         }
 
         // ---------- happiness and getting along ----------

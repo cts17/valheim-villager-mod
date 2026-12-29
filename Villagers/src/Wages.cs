@@ -39,7 +39,7 @@ namespace Villagers
         public static int Wage => Mathf.Max(0, VillagerConfig.DailyWage.Value);
 
         /// <summary>This villager's daily wage (thrifty and greedy). An evening job is half a day more, unless the evening is their trade (a Bard).</summary>
-        public static int WageOf(Villager v) => Wage <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(Wage * Traits.WageFactor(v) * (Late(v) ? 1.5f : 1f)));
+        public static int WageOf(Villager v) => Wage <= 0 || Families.NoWage(v) ? 0 : Mathf.Max(1, Mathf.RoundToInt(Wage * Traits.WageFactor(v) * (Late(v) ? 1.5f : 1f)));
 
         private static bool Late(Villager v) => v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade;
 
@@ -169,6 +169,7 @@ namespace Villagers
         {
             ZDO z = v.Zdo;
             int price = z.GetInt(K_HirePrice, -1);
+            if (price < 0 && Families.Born(v) is string born && born.Length > 0) return born;
             if (price < 0) return "Price not known";
             string what = z.GetString(K_HireWhat, "coins");
             string paid = what == "coins" ? $"{price} coins" : $"{price} {UiKit.ItemName(what)}";

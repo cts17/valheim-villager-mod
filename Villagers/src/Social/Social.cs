@@ -133,7 +133,7 @@ namespace Villagers
 
         // ---------- how they are ----------
 
-        public static bool Usable(Villager v) => v != null && v.IsValid && !v.IsDown && v.m_humanoid != null && !v.m_humanoid.IsDead();
+        public static bool Usable(Villager v) => v != null && v.IsValid && !v.IsChild && !v.IsDown && v.m_humanoid != null && !v.m_humanoid.IsDead();
 
         /// <summary>On their feet and still: a gesture won't look wrong.</summary>
         public static bool Standing(Villager v)
@@ -223,6 +223,7 @@ namespace Villagers
             foreach (Traits.T t in Traits.Of(v)) f.Add(who + t.ToString().ToLowerInvariant());
             if (v.m_humanoid.GetHealthPercentage() < 0.5f) f.Add(who + "hurt");
             if (v.CurrentMode == Villager.Mode.Wild) return;
+            Families.Facts(v, who, f);
             if (v.IsRunHere && v.m_food.IsHungry) f.Add(who + "hungry");
             if (v.CurrentMode != Villager.Mode.Work) return;
             Villager.JobType j = v.DutyJob;
@@ -232,7 +233,7 @@ namespace Villagers
             float happy = Needs.Happiness(v);
             if (happy >= 75f) f.Add(who + "happy");
             else if (happy < 35f) f.Add(who + "unhappy");
-            foreach (Mood.Entry e in Mood.Of(v)) if (e.Key == "grief" || e.Key == "missed") f.Add(who + "grieving");
+            foreach (Mood.Entry e in Mood.Of(v)) if (e.Key == "grief" || e.Key == "missed" || (e.Key.StartsWith("grief-", System.StringComparison.Ordinal) && e.Value < 0f)) f.Add(who + "grieving");
         }
 
         /// <summary>"rain", "storm", "snow", "clear", or "" for anything else.</summary>

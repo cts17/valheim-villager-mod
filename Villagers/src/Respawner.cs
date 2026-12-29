@@ -263,6 +263,19 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>A child who has grown up stands at their settlement as a worker (Families).</summary>
+        internal static bool StandNew(DeathRecord rec, Vector3 pos, out ZDO made)
+        {
+            made = null;
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
+            if (prefab == null) return false;
+            Villager v = Object.Instantiate(prefab, pos, Quaternion.identity).GetComponent<Villager>();
+            v.ApplyRecord(rec);
+            KnockOut.MakeSafe(v);
+            made = v.Zdo;
+            return made != null;
+        }
+
         /// <summary>They have a settlement, and its stone still stands. With it gone any stone will do, as for one who never had a settlement.</summary>
         internal static bool HomeStands(DeathRecord rec) => rec.HasHome && (s_banners == null || !s_banners.Ready || BannerAt(rec.Home));
 

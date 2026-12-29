@@ -284,6 +284,7 @@ namespace Villagers
                     }
                 });
             }
+            FamilyIssues(l);
             Signs(l, place);
             List<string> stuck = RouteMemory.TroubleLines(m_banner, 3);
             if (stuck.Count > 0)

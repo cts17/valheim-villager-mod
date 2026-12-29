@@ -22,6 +22,7 @@ namespace Villagers
             Player p = user as Player;
             if (p == null) return false;
 
+            if (IsChild) return ChildWindow.Open(this, p);
             // anyone can help a knocked-out villager up, a wanderer too (before hiring them); finishing a patrol route.
             if (IsDown)
             {
@@ -139,7 +140,7 @@ namespace Villagers
 
         private void RPC_Hire(long sender, long playerId, string playerName)
         {
-            if (!m_nview.IsOwner() || CurrentMode != Mode.Wild) return;
+            if (!m_nview.IsOwner() || CurrentMode != Mode.Wild || IsChild) return;
             if (!ResidentRules.MayHire(IsResident, Zdo.GetInt(Residents.K_Offer, 0))) return; // their village needs them
             LeaveVillage(playerId, playerName);
             Petition.Forget(this); // hired while visiting a settlement
@@ -756,6 +757,16 @@ namespace Villagers
             {
                 sb.Append($"\n<color={KitLook.HexBad}>Down, {KnockOut.SecondsLeft(this):0} s left</color>");
                 E("Help up", "Hold $KEY_Use");
+                return Localization.instance.Localize(sb.ToString());
+            }
+            if (IsChild)
+            {
+                FamilyPerson child = Families.PersonOf(this);
+                if (child != null) Dim(ChildLook.AgeWords(child));
+                string does2 = Status;
+                if (does2.Length > 0) Dim(char.ToUpperInvariant(does2[0]) + does2.Substring(1));
+                if (child != null && child.Hungry > 0) Note("Hungry");
+                E("Talk");
                 return Localization.instance.Localize(sb.ToString());
             }
             if (IsResident)

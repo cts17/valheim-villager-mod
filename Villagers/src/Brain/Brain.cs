@@ -16,6 +16,7 @@ namespace Villagers
     {
         private readonly Villager V;
         private readonly List<BrainLayer> m_layers;
+        private BrainLayer m_child; // the only one of a child's
         private BrainLayer m_active;
         private float m_nextThink;
         private int m_idleStreak; // empty looks in a row
@@ -43,6 +44,7 @@ namespace Villagers
                 new HelpLayer(v),     // helping a knocked-out friend up
                 new CampLayer(v),     // out at a work camp: nothing below this
                 new TombLayer(v),     // getting their things back from their tombstone
+                new WeddingLayer(v),  // their own, or a guest at one
                 new OrdersLayer(v),
                 new NeedsLayer(v),
                 new RoutineLayer(v),
@@ -122,7 +124,8 @@ namespace Villagers
         {
             BrainLayer chosen = null;
             bool away = Expedition.IsAway(V);
-            foreach (BrainLayer layer in m_layers)
+            if (V.IsChild) chosen = m_child ?? (m_child = new ChildLayer(V));
+            else foreach (BrainLayer layer in m_layers)
             {
                 if (away && !layer.AtCamp) continue;
                 if (layer.Wants()) { chosen = layer; break; }
