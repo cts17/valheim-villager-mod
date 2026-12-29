@@ -12,6 +12,7 @@ namespace Villagers
     /// A follower goes when the tombstone is within ReclaimFollowRange of you; a worker goes when it's within
     /// ReclaimHomeRange of their settlement (not at night). Further away, the hover says how far, so you can take them.
     /// Anything that doesn't fit in their pack stays in the tombstone, and you can still loot it yourself.
+    /// One who falls again on the way there keeps the first in mind, and goes for them one after the other (TombRules).
     /// One raised at their tombstone (GraveMark) doesn't walk: they stand up with their things, dressed and fed (TakeAtOnce).
     /// </summary>
     internal static class TombReclaim
@@ -21,6 +22,7 @@ namespace Villagers
         private static readonly int K_TombVillager = "vlg_tombvlg".GetStableHashCode(); // on a villager's tombstone: 1
         private static readonly int K_Pending = "vlg_tomb".GetStableHashCode();       // on the villager: 1 = a tombstone to get back
         private static readonly int K_Pos = "vlg_tombpos".GetStableHashCode();
+        private static readonly int K_Older = "vlg_tombs".GetStableHashCode();        // the ones before it, still to get back (TombRules)
         private static readonly int K_Retry = "vlg_tombretry".GetStableHashCode();    // game time (s) before trying again after giving up
 
         internal static readonly int K_AtOnce = "vlg_tombnow".GetStableHashCode();  // on the villager: 1 = raised at it, takes their things where they stand
@@ -79,17 +81,58 @@ namespace Villagers
             return s_standing.Contains(uid);
         }
 
-        internal static void Remember(ZDO z, Vector3 pos)
+        internal static void Remember(ZDO z, Vector3 pos, string older)
         {
             z.Set(K_Pending, 1);
             z.Set(K_Pos, pos);
             z.Set(K_Retry, 0L);
+            z.Set(K_Older, older ?? "");
+        }
+
+        /// <summary>They fell at 'here': the record says which tombstone they go for once they're back, and which after it.</summary>
+        internal static void NoteFall(Villager v, DeathRecord rec, bool gear, Vector3 here)
+        {
+            Vector3 there = Pos(v);
+            List<TombRules.Place> older = Older(v);
+            rec.HasTomb = TombRules.Fell(gear, At(here), Pending(v), At(there), older, out TombRules.Place next);
+            rec.TombPos = rec.HasTomb ? At(next) : here;
+            rec.OlderTombs = TombRules.Text(older);
+        }
+
+        private static TombRules.Place At(Vector3 p) => new TombRules.Place(p.x, p.y, p.z);
+        private static Vector3 At(TombRules.Place p) => new Vector3(p.X, p.Y, p.Z);
+        private static List<TombRules.Place> Older(Villager v) => TombRules.Parse(v.Zdo.GetString(K_Older, ""));
+
+        /// <summary>Goes for one of the older ones first; the one they were after waits in its place.</summary>
+        private static void Swap(Villager v, List<TombRules.Place> older, int i)
+        {
+            Vector3 now = Pos(v), next = At(older[i]);
+            older[i] = At(now);
+            Remember(v.Zdo, next, TombRules.Text(older));
+        }
+
+        /// <summary>The one they're after can't be fetched from here, but an older one can: that one first.</summary>
+        internal static bool OtherInReach(Villager v)
+        {
+            if (!VillagerConfig.ReclaimTombstone.Value || !Pending(v)) return false;
+            List<TombRules.Place> older = Older(v);
+            for (int i = 0; i < older.Count; i++)
+                if (Reaches(v, At(older[i]))) { Swap(v, older, i); return true; }
+            return false;
         }
 
         public static bool Pending(Villager v) => v.IsValid && v.Zdo.GetInt(K_Pending, 0) == 1;
         public static Vector3 Pos(Villager v) => v.Zdo.GetVec3(K_Pos, v.transform.position);
 
-        internal static void Clear(Villager v) => v.Zdo.Set(K_Pending, 0);
+        /// <summary>Done with this one: on to the one before it, if they have another.</summary>
+        internal static void Clear(Villager v)
+        {
+            List<TombRules.Place> older = Older(v);
+            if (older.Count == 0) { v.Zdo.Set(K_Pending, 0); return; }
+            Vector3 next = At(older[0]);
+            older.RemoveAt(0);
+            Remember(v.Zdo, next, TombRules.Text(older));
+        }
 
         private static double Now => ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
 
@@ -98,7 +141,11 @@ namespace Villagers
         {
             if (!VillagerConfig.ReclaimTombstone.Value || !Pending(v)) return false;
             if (Now < v.Zdo.GetLong(K_Retry, 0L)) return false;
-            Vector3 pos = Pos(v);
+            return Reaches(v, Pos(v));
+        }
+
+        private static bool Reaches(Villager v, Vector3 pos)
+        {
             if (v.CurrentMode == Villager.Mode.Follow)
             {
                 Player owner = v.FindOwnerPlayer();
@@ -201,6 +248,13 @@ namespace Villagers
         {
             if (v.m_humanoid.IsDead() || !Pending(v)) { v.Zdo.Set(K_AtOnce, 0); return true; }
             if (!v.HasPackLink || !v.PackReady || v.IsDown) return false;
+            // raised at an older one: that one
+            if (Geo.FlatDist(v.transform.position, Pos(v)) > 25f)
+            {
+                List<TombRules.Place> older = Older(v);
+                int i = TombRules.Nearest(older, v.transform.position.x, v.transform.position.z, 25f);
+                if (i >= 0) Swap(v, older, i);
+            }
             TombStone t = Find(v, Pos(v), 25f);
             if (t == null)
             {
@@ -244,7 +298,7 @@ namespace Villagers
         public TombLayer(Villager v) : base(v) { }
         public override string Name => "tombstone";
 
-        private float m_trip, m_search, m_missing;
+        private float m_trip, m_search, m_missing, m_otherAt;
         private TombStone m_tomb;
 
         public override bool Wants()
@@ -253,7 +307,11 @@ namespace Villagers
             if (!V.PackReady || V.IsDown || V.m_humanoid.IsDead()) return false;
             if (Orders.GatherActive(V, out _)) return false;
             if (V.CurrentMode == Villager.Mode.Work && Routine.IsSleepTime(V)) return false;
-            return TombReclaim.InReach(V) && !BardJob.OnStage(V); // it keeps till the music is over
+            if (BardJob.OnStage(V)) return false; // it keeps till the music is over
+            if (TombReclaim.InReach(V)) return true;
+            if (Time.time < m_otherAt) return false;
+            m_otherAt = Time.time + 3f;
+            return TombReclaim.OtherInReach(V);
         }
 
         public override bool Tick(float dt)
@@ -274,7 +332,7 @@ namespace Villagers
                     if (m_tomb == null)
                     {
                         m_missing += 1f;
-                        if (m_missing >= 5f) { TombReclaim.Gone(V); return false; }
+                        if (m_missing >= 5f) { TombReclaim.Gone(V); Next(); return false; }
                     }
                 }
             }
@@ -283,7 +341,7 @@ namespace Villagers
             {
                 V.StopMoving();
                 V.SetStatus("taking my things back from my tombstone");
-                if (TombReclaim.Take(V, m_tomb)) m_tomb = null;
+                if (TombReclaim.Take(V, m_tomb)) Next();
                 return false;
             }
             if (m_trip > TombReclaim.GiveUpSeconds)
@@ -296,13 +354,19 @@ namespace Villagers
             return false;
         }
 
-        public override void Leave()
+        /// <summary>Done with this one. If there's another it's a trip of its own.</summary>
+        private void Next()
         {
-            V.StopMoving();
             m_trip = 0f;
             m_search = 0f;
             m_missing = 0f;
             m_tomb = null;
+        }
+
+        public override void Leave()
+        {
+            V.StopMoving();
+            Next();
         }
     }
 }

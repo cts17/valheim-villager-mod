@@ -574,7 +574,7 @@ namespace Villagers
             // the same id as before, and the tombstone to get back.
             if (r.Uid != 0L) Zdo.Set(TombReclaim.K_Uid, r.Uid);
             Bonds.Raised(this, r.Uid); // friends and rivals remember them
-            if (r.HasTomb) TombReclaim.Remember(Zdo, r.TombPos);
+            if (r.HasTomb) TombReclaim.Remember(Zdo, r.TombPos, r.OlderTombs);
             Carry.Unpack(Zdo, r.Extra);
         }
 
@@ -957,8 +957,7 @@ namespace Villagers
                 Bonds.Fell(this); // friends grieve
             }
             DeathRecord rec = ToRecord();
-            rec.HasTomb = hadGear;
-            rec.TombPos = transform.position + Vector3.up;
+            TombReclaim.NoteFall(this, rec, hadGear, transform.position + Vector3.up);
             Respawner.ReportDeath(rec, transform.position);
         }
     }

@@ -20,6 +20,7 @@ namespace Villagers
         public string Extra = ""; // work log, pay, gear picks, quick slots, stance (see Carry)
         public int Tier = -1;     // the biome tier they were hired from
         public string Jobs = "";  // "main,second,third"
+        public string OlderTombs = ""; // the tombstones they hadn't got back yet when they fell (TombRules), from 1.6.0
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
 
@@ -28,7 +29,7 @@ namespace Villagers
             return string.Join("|", Clean(Name), Model.ToString(CI), Clean(Hair), Clean(Beard), V(Skin), V(HairColor),
                 Job.ToString(CI), HasHome ? "1" : "0", V(Home), OwnerId.ToString(CI), Clean(OwnerName), RespawnAt.ToString("R", CI),
                 Uid.ToString(CI), HasTomb ? "1" : "0", V(TombPos), (Extra ?? "").Replace("|", ""),
-                Tier.ToString(CI), Clean(Jobs));
+                Tier.ToString(CI), Clean(Jobs), Clean(OlderTombs));
         }
 
         public static DeathRecord Parse(string s)
@@ -57,7 +58,8 @@ namespace Villagers
                     TombPos = PV(f[14]),
                     Extra = f[15],
                     Tier = int.TryParse(f[16], NumberStyles.Integer, CI, out int t) ? t : -1,
-                    Jobs = f[17]
+                    Jobs = f[17],
+                    OlderTombs = f.Length > 18 ? f[18] : ""
                 };
             }
             catch { return null; }
@@ -198,7 +200,7 @@ namespace Villagers
         {
             string s = $"{rec.Name} has fallen.";
             if (!rec.HasTomb || !Players.TryFind(rec.OwnerId, out Vector3 from)) return s;
-            return $"{s} Tombstone {CompassWords.Way(where.x - from.x, where.z - from.z)}.";
+            return $"{s} Tombstone {CompassWords.Way(rec.TombPos.x - from.x, rec.TombPos.z - from.z)}."; // an earlier one, when they had nothing on them
         }
 
         /// <summary>Runs every frame on the server.</summary>
