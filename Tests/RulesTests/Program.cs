@@ -38,6 +38,7 @@ namespace Villagers.Tests
             PartyRulesTests.Register(tests);
             DownRulesTests.Register(tests);
             RaiseRulesTests.Register(tests);
+            LookRulesTests.Register(tests);
             ErrandRulesTests.Register(tests);
             JoinRulesTests.Register(tests);
             PayRulesTests.Register(tests);

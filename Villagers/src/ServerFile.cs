@@ -17,6 +17,7 @@ namespace Villagers
         private readonly Func<string> m_defaults;
         private readonly Func<string, string, T> m_parse;
         private readonly Func<T, string> m_textOf, m_summary;
+        private readonly Func<string, string> m_upgrade;
 
         private T m_current, m_fromServer;
         private DateTime m_fileTime = DateTime.MinValue;
@@ -30,11 +31,12 @@ namespace Villagers
         /// <param name="what">"hiring", "trader": for the log.</param>
         /// <param name="parse">Reads a copy from its text; the second argument says where it came from, for the log.</param>
         /// <param name="summary">One line about a copy just read, for the log.</param>
+        /// <param name="upgrade">A file from an older version as it should be now, or null when it's fine as it is.</param>
         public ServerFile(string file, string what, string askRpc, string textRpc, Func<string> defaults,
-            Func<string, string, T> parse, Func<T, string> textOf, Func<T, string> summary)
+            Func<string, string, T> parse, Func<T, string> textOf, Func<T, string> summary, Func<string, string> upgrade = null)
         {
             m_file = file; m_what = what; m_askRpc = askRpc; m_textRpc = textRpc;
-            m_defaults = defaults; m_parse = parse; m_textOf = textOf; m_summary = summary;
+            m_defaults = defaults; m_parse = parse; m_textOf = textOf; m_summary = summary; m_upgrade = upgrade;
         }
 
         public string FilePath => Path.Combine(Paths.ConfigPath, m_file);
@@ -62,7 +64,15 @@ namespace Villagers
                 }
                 DateTime t = File.GetLastWriteTimeUtc(path);
                 if (m_current != null && t == m_fileTime) return;
-                T c = m_parse(File.ReadAllText(path), $"the {m_what} file");
+                string text = File.ReadAllText(path);
+                string newer = m_upgrade?.Invoke(text);
+                if (newer != null)
+                {
+                    SaveUpgrade(path, newer);
+                    text = newer;
+                    t = File.GetLastWriteTimeUtc(path);
+                }
+                T c = m_parse(text, $"the {m_what} file");
                 bool changed = m_current != null;
                 m_current = c;
                 m_fileTime = t; // only once it's read: a file still held by the editor or an upload is tried again in 3 s
@@ -77,6 +87,19 @@ namespace Villagers
                 m_failed = e.Message;
                 if (m_current == null) { m_current = m_parse(m_defaults(), "the built-in defaults"); Version++; }
             }
+        }
+
+        /// <summary>The older file is kept beside it (once). When the folder can't be written to, the new text still counts in play.</summary>
+        private void SaveUpgrade(string path, string text)
+        {
+            try
+            {
+                string old = Path.ChangeExtension(path, ".old" + Path.GetExtension(path));
+                if (!File.Exists(old)) File.Copy(path, old);
+                File.WriteAllText(path, text);
+                Plugin.Log.LogInfo($"Villagers: brought {m_file} up to date. The one from before is {Path.GetFileName(old)}");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't save the newer {m_file}, using it for now: {e.Message}"); }
         }
 
         public void Register()
@@ -147,7 +170,7 @@ namespace Villagers
             for (int n = 0; n < lines.Length; n++)
             {
                 string raw = lines[n].Replace("\t", "  ");
-                int hash = CommentAt(raw);
+                int hash = YamlText.CommentAt(raw);
                 if (hash >= 0) raw = raw.Substring(0, hash);
                 if (raw.Trim().Length == 0) continue;
                 int indent = raw.Length - raw.TrimStart(' ').Length;
@@ -158,36 +181,9 @@ namespace Villagers
                     VLog.Once($"{tag}-line-{n}", $"{where}, line {n + 1}: can't read '{body}'{hint}");
                     continue;
                 }
-                try { take(indent, Unquote(body.Substring(0, colon)), Unquote(body.Substring(colon + 1)), n + 1); }
+                try { take(indent, YamlText.Unquote(body.Substring(0, colon)), YamlText.Unquote(body.Substring(colon + 1)), n + 1); }
                 catch (Exception e) { VLog.Once($"{tag}-line-{n}", $"{where}, line {n + 1}: {e.Message}"); }
             }
-        }
-
-        /// <summary>
-        /// Where a comment starts, or -1: a '#' at the start or after a space, but not a #rrggbb colour (the looks
-        /// file's colours are written that way, and were cut off as comments).
-        /// </summary>
-        private static int CommentAt(string s)
-        {
-            for (int i = 0; i < s.Length; i++)
-            {
-                if (s[i] != '#') continue;
-                if (i > 0 && !char.IsWhiteSpace(s[i - 1])) continue; // inside a word
-                int n = 0;
-                while (i + 1 + n < s.Length && Uri.IsHexDigit(s[i + 1 + n])) n++;
-                int end = i + 1 + n;
-                if (n == 6 && (end == s.Length || char.IsWhiteSpace(s[end]))) continue; // #rrggbb
-                return i;
-            }
-            return -1;
-        }
-
-        public static string Unquote(string s)
-        {
-            s = (s ?? "").Trim();
-            if (s.Length >= 2 && ((s[0] == '"' && s[s.Length - 1] == '"') || (s[0] == '\'' && s[s.Length - 1] == '\'')))
-                s = s.Substring(1, s.Length - 2);
-            return s.Trim();
         }
 
         public static bool Bool(string v, bool fallback)

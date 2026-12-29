@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.3
+
+Everyone needs this version, including a dedicated server.
+
+**New job outfits**
+
+- **Every job has its own head piece and its own body.** Most outfits are redesigned, out of the game's own clothes and armor in their own colours. Eight pieces are dyed, down from 18, all in quiet shades. They're for looks only, as before.
+- **Red shirts and bear heads.** Woodcutters wear a red check tunic with a fur cap. Hunters wear a bear's head over a green shirt and leather bib. Blacksmiths have a sooty leather apron with a headband. Animal keepers wear a shaggy lox jacket. Fishers have the Fishing Hat.
+- **Farmers and Gatherers** are nearly as they were.
+- **Tunic or dress goes by who wears it.** Men get the tunic, women the dress. It was drawn by lot before.
+- **Your own looks stay.** Anything you picked in the Looks window comes first, as before. In `villagers.looks.yaml`, each job still in its old outfit gets the new one the first time this version runs. A job you changed stays yours, as do your settings. The file from before is kept as `villagers.looks.old.yaml`.
+- **For your own file:** put `man` or `woman` after a piece to say who wears it, as in `ArmorTunic4 man | ArmorDress4 woman`.
+
 ## 1.6.2
 
 Everyone needs this version, including a dedicated server.

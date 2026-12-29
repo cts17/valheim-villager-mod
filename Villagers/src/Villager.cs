@@ -23,7 +23,7 @@ namespace Villagers
         internal static readonly int K_Job = "vlg_job".GetStableHashCode();
         internal static readonly int K_HasHome = "vlg_hashome".GetStableHashCode();
         internal static readonly int K_Home = "vlg_home".GetStableHashCode();
-        private static readonly int K_Model = "vlg_model".GetStableHashCode();
+        internal static readonly int K_Model = "vlg_model".GetStableHashCode();
         internal static readonly int K_Hair = "vlg_hair".GetStableHashCode();
         internal static readonly int K_Beard = "vlg_beard".GetStableHashCode();
         internal static readonly int K_Skin = "vlg_skin".GetStableHashCode();

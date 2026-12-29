@@ -36,7 +36,7 @@ namespace Villagers
             "vlg_tint_legs".GetStableHashCode(), "vlg_tint_cape".GetStableHashCode(),
         };
 
-        public class Piece { public string Item = ""; public int Rgb; } // Rgb: 0 none, else 0x1000000 | rrggbb
+        public class Piece { public string Item = ""; public int Rgb, Body = -1; } // Rgb: 0 none, else 0x1000000 | rrggbb; Body: 0 for a man, 1 a woman, -1 both
         public class Look { public readonly List<Piece>[] Options = { new List<Piece>(), new List<Piece>(), new List<Piece>(), new List<Piece>() }; }
 
         public bool JobLooks = true, RealGearInFight = true, GuardsReal = true, FollowersReal = true;
@@ -45,7 +45,7 @@ namespace Villagers
         public string Text = "";
 
         private static readonly ServerFile<Looks> s_file = new ServerFile<Looks>(FileName, "looks", "VLG_LooksAsk", "VLG_LooksText",
-            () => DefaultText, Parse, c => c.Text, c => $"{c.Jobs.Count} job looks");
+            () => LookRules.DefaultText, Parse, c => c.Text, c => $"{c.Jobs.Count} job looks", Upgrade);
 
         public static Looks Current => s_file.Current ?? new Looks();
         public static void Register() => s_file.Register();
@@ -127,6 +127,7 @@ namespace Villagers
                 {
                     switch (k.ToLowerInvariant())
                     {
+                        case LookRules.OutfitsKey: break; // which outfits these are (see LookRules.Upgrade)
                         case "joblooks": c.JobLooks = YamlLines.Bool(value, true); break;
                         case "realgearinfight": c.RealGearInFight = YamlLines.Bool(value, true); break;
                         case "fighthold": c.FightHold = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : 8f; break;
@@ -144,14 +145,14 @@ namespace Villagers
                 look.Options[slot].Clear();
                 foreach (string opt in value.Split('|').Select(x => x.Trim()).Where(x => x.Length > 0))
                 {
-                    string[] f = opt.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
-                    if (f[0] == "-" || f[0].Equals("real", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (f[0].Equals("none", StringComparison.OrdinalIgnoreCase)) { look.Options[slot].Add(new Piece { Item = "none" }); continue; }
-                    var p = new Piece { Item = f[0] };
-                    if (f.Length > 1)
+                    LookRules.Option(opt, out string item, out string colour, out int body);
+                    if (item == "-" || item.Equals("real", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (item.Equals("none", StringComparison.OrdinalIgnoreCase)) { look.Options[slot].Add(new Piece { Item = "none", Body = body }); continue; }
+                    var p = new Piece { Item = item, Body = body };
+                    if (colour.Length > 0)
                     {
-                        if (TryColour(f[1], out Color col)) p.Rgb = Pack(col);
-                        else VLog.Once("looks-colour-" + f[1], $"{where}, line {line}: no colour called {f[1]}");
+                        if (TryColour(colour, out Color col)) p.Rgb = Pack(col);
+                        else VLog.Once("looks-colour-" + colour, $"{where}, line {line}: no colour called {colour}");
                     }
                     look.Options[slot].Add(p);
                 }
@@ -159,104 +160,15 @@ namespace Villagers
             return c;
         }
 
-        private const string DefaultText =
-@"# Villagers: what each job wears, for looks only. Armour always comes from what a villager really has equipped.
-# Each piece: an item name and, if you like, a colour (red, darkred, orange, amber, yellow, gold, green, palegreen,
-# teal, blue, darkblue, purple, brown, black, grey, white, a dye from the Looks window's palette written as one word,
-# such as deepwoad or richmadder (light, mid, rich, deep, dark + madder, rust, weld, olive, moss, sea, woad, indigo,
-# heather, berry, walnut, undyed), or #rrggbb). A colour recolours the piece's main colour only.
-# 'none' shows nothing there. Several choices with | between them: each villager keeps one (dress or tunic). '-' shows their real gear.
-# Edits are read while you play. In multiplayer the server's file counts.
-
-settings:
-  jobLooks: true
-  realGearInFight: true       # while fighting, show what they really wear
-  fightHold: 8                # seconds after a fight before the look comes back
-  guardsShowRealGear: true
-  followersShowRealGear: true # villagers out with you
-
-jobs:
-  Woodcutter:
-    helmet: HelmetAshlandsMediumHood
-    chest: ArmorAshlandsMediumChest
-    legs: ArmorAshlandsMediumlegs
-    cape: none
-  Hunter:
-    helmet: HelmetFenring
-    chest: ArmorTrollLeatherChest green
-    legs: ArmorTrollLeatherLegs green
-    cape: none
-  Tanner:
-    helmet: HelmetHat3            # fur cap, brown
-    chest: ArmorTrollLeatherChest
-    legs: ArmorTrollLeatherLegs
-    cape: none
-  Miner:
-    helmet: HelmetDverger
-    chest: ArmorLeatherChest grey
-    legs: ArmorBronzeLegs
-    cape: none
-  Blacksmith:
-    helmet: HelmetBronze
-    chest: ArmorTrollLeatherChest black
-    legs: ArmorIronLegs
-    cape: none
-  Farmer:
-    helmet: HelmetStrawHat
-    chest: ArmorHarvester1 | ArmorHarvester2   # harvest tunic or dress
-    legs: ArmorLeatherLegs brown
-    cape: none
-  Keeper:
-    helmet: HelmetHat2            # twisted headscarf, green
-    chest: ArmorTunic10           # simple tunic, natural
-    legs: ArmorWolfLegs
-    cape: none
-  Gatherer:
-    helmet: HelmetMidsummerCrown
-    chest: ArmorDress7 | ArmorTunic7   # simple dress or tunic, yellow
-    legs: ArmorLeatherLegs green
-    cape: none
-  Fisher:
-    helmet: HelmetTrollLeather yellow
-    chest: ArmorTunic1            # simple tunic, blue
-    legs: ArmorLeatherLegs black
-    cape: none
-  Cook:
-    helmet: HelmetHat5 white      # simple cap
-    chest: ArmorTunic10 white | ArmorDress10 white
-    legs: ArmorLeatherLegs white
-    cape: none
-  Brewer:
-    helmet: HelmetHat7            # twisted headscarf, red
-    chest: ArmorRootChest
-    legs: ArmorLeatherLegs
-    cape: none
-  Bard:
-    helmet: HelmetHat5            # simple cap, red
-    chest: ArmorTunic5            # cape tunic, red
-    legs: ArmorLeatherLegs yellow
-    cape: CapeFeather
-  Healer:
-    helmet: HelmetHat1 white      # tied headscarf
-    chest: ArmorDress2 palegreen | ArmorTunic1 palegreen
-    legs: ArmorLeatherLegs white
-    cape: none
-  Priest:
-    helmet: HelmetMage
-    chest: ArmorMageChest
-    legs: ArmorMageLegs
-    cape: CapeLinen gold
-  Steward:
-    helmet: HelmetHat4 purple     # extravagant cap
-    chest: ArmorPaddedCuirass
-    legs: ArmorPaddedGreaves
-    cape: CapeLinen purple
-  Trader:
-    helmet: HelmetHat9            # extravagant cap, orange
-    chest: ArmorMageChest_Ashlands
-    legs: ArmorLeatherLegs
-    cape: none
-";
+        /// <summary>A file from before 1.6.3: jobs nobody changed get their new outfit (LookRules.Upgrade).</summary>
+        private static string Upgrade(string text)
+        {
+            var kept = new List<string>();
+            string now = LookRules.Upgrade(text, kept);
+            if (now != null)
+                Plugin.Log.LogInfo($"Villagers: the new job outfits are in {FileName}" + (kept.Count > 0 ? $". Left as you had them: {string.Join(", ", kept)}" : ""));
+            return now;
+        }
 
         // ---------- what shows ----------
 
@@ -287,7 +199,8 @@ jobs:
             List<Piece> opts = look.Options[slot];
             if (opts.Count == 0) return;
             long uid = v.Zdo.GetLong(TombReclaim.K_Uid, 0L);
-            Piece p = opts[(int)((ulong)(uid ^ ((long)job * 7919L)) % (ulong)opts.Count)];
+            int body = v.Zdo.GetInt(Villager.K_Model, 0) == 0 ? 0 : 1;
+            Piece p = opts.Count == 1 ? opts[0] : opts[LookRules.Pick(opts.Select(o => o.Body).ToArray(), body, (ulong)(uid ^ ((long)job * 7919L)))];
             if (p.Item == "none") { hash = NoneHash; rgb = 0; return; } // nothing shows there
             if (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(p.Item) == null)
             {
@@ -295,7 +208,7 @@ jobs:
                 return;
             }
             hash = p.Item.GetStableHashCode();
-            rgb = tint > 0 ? tint : tint < 0 ? 0 : p.Rgb;
+            rgb = tint > 0 && CanTint(p.Item) ? tint : tint < 0 ? 0 : p.Rgb; // a dye picked for an earlier outfit stays off fur or metal
         }
 
         /// <summary>Every second on whoever runs the villager (with the pack ready): saves what shows, and draws it again if it changed.</summary>
@@ -360,17 +273,7 @@ jobs:
         };
         public const string PickRpc = "VLG_LookPick";
 
-        /// <summary>Cloth and leather pieces of one main colour, which take a colour well (the plan's "yes" and "maybe" lists).</summary>
-        private static readonly HashSet<string> Tintable = new HashSet<string>(new[]
-        {
-            "HelmetLeather", "ArmorLeatherChest", "ArmorLeatherLegs", "HelmetTrollLeather", "ArmorTrollLeatherChest", "ArmorTrollLeatherLegs",
-            "CapeTrollHide", "CapeLinen", "ArmorHarvester1", "ArmorHarvester2", "HelmetMage", "ArmorMageChest", "ArmorMageLegs",
-            "HelmetHat1", "HelmetHat2", "HelmetHat4", "HelmetHat5", "HelmetHat6", "HelmetHat7", "HelmetHat9", "HelmetHat10",
-            "CapeDeerHide", "CapeFeather", "HelmetAshlandsMediumHood", "ArmorAshlandsMediumChest", "ArmorAshlandsMediumlegs", "CapeAsksvin",
-            "HelmetMage_Ashlands", "ArmorMageChest_Ashlands", "ArmorMageLegs_Ashlands", "HelmetPadded", "ArmorPaddedCuirass", "ArmorPaddedGreaves",
-        }.Concat(Enumerable.Range(1, 10).Select(i => "ArmorDress" + i)).Concat(Enumerable.Range(1, 10).Select(i => "ArmorTunic" + i)));
-
-        public static bool CanTint(string prefab) => !string.IsNullOrEmpty(prefab) && Tintable.Contains(prefab);
+        public static bool CanTint(string prefab) => !string.IsNullOrEmpty(prefab) && LookRules.Tintable.Contains(prefab);
 
         /// <summary>
         /// On whoever runs the villager, from the Looks window. what: a slot (value "" the job's look, "real", or an item),
