@@ -227,6 +227,9 @@ namespace Villagers
 
         // ---------- repairs ----------
 
+        /// <summary>Someone who'd come when called now: at work, not in bed or off for the evening.</summary>
+        private static bool Comes(Villager o) => o.CurrentMode == Villager.Mode.Work && o.Phase == Routine.Phase.Work;
+
         private bool Repairs(float dt)
         {
             if (!VillagerConfig.BlacksmithRepairs.Value) return false;
@@ -239,7 +242,7 @@ namespace Villagers
                 Settlement s = Here;
                 foreach (Villager o in Villager.Instances)
                 {
-                    if (!o || o == V || !o.IsValid || !o.IsRunHere || o.CurrentMode != Villager.Mode.Work || IsIgnored(o)) continue;
+                    if (!o || o == V || !o.IsValid || !o.IsRunHere || !Comes(o) || IsIgnored(o)) continue;
                     if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                     foreach (ItemDrop.ItemData it in o.Pack.GetAllItems())
                     {
@@ -666,7 +669,7 @@ namespace Villagers
             foreach (Villager o in Villager.Instances)
             {
                 if (!o || !o.IsValid || !o.IsRunHere || !o.PackReady) continue;
-                if (o != V && o.CurrentMode != Villager.Mode.Work) continue; // a worker comes to the station for it
+                if (o != V && (!Comes(o) || IsIgnored(o))) continue; // a worker comes to the station for it
                 if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                 ZDOID id = o.Zdo.m_uid;
                 if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
@@ -692,7 +695,7 @@ namespace Villagers
         /// <summary>The upgrade of one item (a request names it), when it can be done now.</summary>
         private CraftPlan UpgradeFor(Settlement s, Dictionary<string, int> have, Villager o, ItemDrop.ItemData it)
         {
-            if (o != V && o.CurrentMode != Villager.Mode.Work) return null; // done once they're at work (they come to the station)
+            if (o != V && !Comes(o)) return null; // done once they're at work (they come to the station)
             int next = it.m_quality + 1;
             Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
             if (r == null || !Mine(r) || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) return null;
@@ -728,9 +731,10 @@ namespace Villagers
             ItemDrop.ItemData item = o && o.IsValid && o.IsRunHere && o.PackReady
                 ? o.Pack.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == m_fitItem && it.m_quality == m_fitQuality)
                 : null;
-            if (item == null || m_fitRecipe == null || Time.time - m_fitSince > CallSeconds
-                || CraftUtil.Missing(m_fitRecipe, V.Pack, out _, next) != null)
+            bool late = Time.time - m_fitSince > CallSeconds;
+            if (item == null || m_fitRecipe == null || late || CraftUtil.Missing(m_fitRecipe, V.Pack, out _, next) != null)
             {
+                if (late && o && o != V) Ignore(o, 600f); // they didn't come: others first for a while
                 KeepLeftovers();
                 return;
             }

@@ -857,9 +857,7 @@ namespace Villagers
                 return;
             }
 
-            // gear the Blacksmith left for them in the pickup chest.
-            if (m_pickupErrand != null && m_pickupErrand.Tick(dt)) return;
-            if (m_requestErrand != null && m_requestErrand.Tick(dt)) return; // what they asked for, from the chests
+            if (CollectTick(dt)) return;
 
             JobType now = m_scheduler.Choose();
             // a trip to a work camp is seen through (aboard, or back with a load) before an evening job.
@@ -883,6 +881,19 @@ namespace Villagers
             if (m_job == null) { IdleNearHome(dt); return; }
             m_job.Run(dt);
         }
+
+        /// <summary>Gear the Blacksmith left for them in the pickup chest, then what they asked for, from the chests. True while busy.</summary>
+        private bool CollectTick(float dt)
+        {
+            if (m_pickupErrand != null && m_pickupErrand.Tick(dt)) return true;
+            return m_requestErrand != null && m_requestErrand.Tick(dt);
+        }
+
+        /// <summary>
+        /// The same for a guard on duty, whom the orders layer runs, not the work layer: they go to the smith who calls them,
+        /// and collect what was made for them. Fights still come first. True while busy.
+        /// </summary>
+        internal bool ServiceTick(float dt) => SmithyCall.Tick(this, dt) || CollectTick(dt);
 
         /// <summary>Spots a farmer has picked and not sown again yet.</summary>
         internal readonly List<FarmerJob.Replant> ToReplant = new List<FarmerJob.Replant>();

@@ -375,8 +375,9 @@ namespace Villagers
             DailyWage = Admin(cfg, "04 - Settlement", "DailyWage", 0,
                 "Coins each worker at a settlement takes from its chests every game day (a Market chest first). 0 = no wages. The Life tab of a villager's window shows what they're owed, with a button to pay it from your own coins.");
             WageStrikeDays = Admin(cfg, "04 - Settlement", "WageStrikeDays", 2,
-                "With wages on, a worker owed this many days of wages stops working until the chests have the coins. 0 = they never stop.");
-            WorkersNeedFood = Admin(cfg, "10 - Needs, routine and levels", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
+                "With wages on, a worker owed this many days of wages stops working until the chests have the coins. Guards on duty keep their watch all the same. 0 = they never stop.");
+            WorkersNeedFood = Admin(cfg, "10 - Needs, routine and levels", "WorkersNeedFood", true,
+                "Workers with no food fetch it from settlement chests, and rest if there is none. Once a settlement has a dining table they eat only what's set out on its tables. Only its Cook may eat from the chests then, when the tables have nothing left.");
 
             SpawnEnabled = Admin(cfg, "01 - General", "SpawnEnabled", true, "Wandering villagers spawn in the world. Changes count at once, for everyone.");
             SpawnChance = Admin(cfg, "01 - General", "SpawnChance", 8f, "Percent chance per spawn check.");

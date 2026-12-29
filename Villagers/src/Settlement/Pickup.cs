@@ -261,11 +261,11 @@ namespace Villagers
         /// <summary>True while busy with it.</summary>
         public bool Tick(float dt)
         {
+            if (m_chest == null && Time.time < m_next) return false; // first: a guard on duty asks every frame
             if (!m_v.PackReady || !m_v.IsRunHere) return false;
             string id = Pickup.IdText(m_v);
             if (m_chest == null)
             {
-                if (Time.time < m_next) return false;
                 m_next = Time.time + 10f;
                 Settlement s = Settlement.For(m_v.Center, m_v.Radius);
                 m_chest = Pickup.AllIn(s).FirstOrDefault(c => c.GetInventory().GetAllItems().Any(it => Pickup.IsFor(it, id)));

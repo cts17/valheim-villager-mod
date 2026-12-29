@@ -221,6 +221,7 @@ namespace Villagers
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
             bool watch = V.CurrentMode == Villager.Mode.Work && V.OnDuty(Villager.JobType.Guard);
             if (watch) V.LayDownWork(); // one who guards only some of the day: their other job waits
+            if (watch && V.ServiceTick(dt)) return false; // called by the smith, or something made for them is ready
             if (watch && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
             // no route, or none of its lights are there any more (the panel says so)
             if (watch && V.m_patrol.TickAuto(dt)) return false;

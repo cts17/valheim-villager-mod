@@ -30,10 +30,10 @@ namespace Villagers
         /// <summary>True while busy with it.</summary>
         public bool Tick(float dt)
         {
+            if (m_chest == null && Time.time < m_next) return false;
             if (!VillagerConfig.VillagerRequests.Value || !m_v.PackReady || !m_v.IsRunHere) return false;
             if (m_chest == null)
             {
-                if (Time.time < m_next) return false;
                 m_next = Time.time + 10f;
                 if (!Find()) return false;
                 m_since = Time.time;

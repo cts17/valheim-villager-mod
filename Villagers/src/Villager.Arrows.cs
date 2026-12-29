@@ -10,8 +10,8 @@ namespace Villagers
     /// - Fewer than half of ArcherArrows: asks the settlement for more (a gear request: the Tanner makes workbench arrows,
     ///   the Blacksmith forge arrows), in any mode, so a follower asks too.
     /// - A follower inside its settlement, out of a fight, fetches them: what the crafter left for it in the pickup chest
-    ///   first, then arrows from any settlement chest, up to ArcherArrows. Working villagers already do this through their
-    ///   pickup and request errands.
+    ///   first (any gear, with a bow or without), then arrows from any settlement chest, up to ArcherArrows. Working
+    ///   villagers, guards on duty too, do this through their pickup and request errands.
     /// </summary>
     public partial class Villager
     {
@@ -66,7 +66,7 @@ namespace Villagers
             return have < ArrowsWanted / 2 ? "ammo:" + bow.m_shared.m_ammoType : null;
         }
 
-        /// <summary>A follower at home tops up its arrows from the settlement's chests. True while busy with it.</summary>
+        /// <summary>A follower at home collects what was made for it, and tops up its arrows from the settlement's chests. True while busy with it.</summary>
         internal bool FollowerArrowTick(float dt)
         {
             if (!IsRunHere || !PackReady || IsDown || (m_combat != null && m_combat.Target != null) || Time.time < m_lootCalmAt)
@@ -78,9 +78,6 @@ namespace Villagers
             {
                 if (Time.time < m_arrowNext) return false;
                 m_arrowNext = Time.time + 10f;
-                ItemDrop.ItemData bow = AmmoWeapon();
-                if (bow == null) return false;
-                string type = bow.m_shared.m_ammoType;
                 if (Radius <= 0f || Vector3.Distance(transform.position, Center) > Radius) return false; // only at its settlement
                 string id = Pickup.IdText(this);
                 Settlement s = Settlement.For(Center, Radius);
@@ -89,6 +86,9 @@ namespace Villagers
                 m_arrowReserved = m_arrowChest != null;
                 if (m_arrowChest == null)
                 {
+                    ItemDrop.ItemData bow = AmmoWeapon();
+                    if (bow == null) return false;
+                    string type = bow.m_shared.m_ammoType;
                     if (AmmoCount(type) >= ArrowsWanted / 2) return false;
                     m_arrowChest = ChestUtil.FindChestWith(Center, Radius, it => IsAmmoFor(it, type), transform.position);
                     if (m_arrowChest == null) return false;
@@ -104,9 +104,9 @@ namespace Villagers
                 return false;
             }
             ItemDrop.ItemData weapon = AmmoWeapon();
-            if (weapon == null) { m_arrowChest = null; return false; }
-            string ammo = weapon.m_shared.m_ammoType;
-            SetStatus($"fetching {AmmoLabel(ammo)} from a chest");
+            if (weapon == null && !m_arrowReserved) { m_arrowChest = null; return false; }
+            string ammo = weapon?.m_shared.m_ammoType;
+            SetStatus(m_arrowReserved ? "collecting what was made for them from the pickup chest" : $"fetching {AmmoLabel(ammo)} from a chest");
             if (!ChestWalk.Reach(this, m_arrowChest, ref m_arrowSpot, ref m_arrowLooked, dt)) return true;
             StopMoving();
             int n;
@@ -121,7 +121,11 @@ namespace Villagers
                 n = ChestUtil.Take(m_arrowChest, Pack, it => IsAmmoFor(it, ammo), Mathf.Max(0, ArrowsWanted - AmmoCount(ammo)));
                 if (n > 0) SetStatus($"took {n} {AmmoLabel(ammo)}");
             }
-            if (n > 0) { NoteHasAmmo(); EquipBest(); }
+            if (n > 0)
+            {
+                if (ammo != null && AmmoCount(ammo) > 0) NoteHasAmmo();
+                EquipBest();
+            }
             m_arrowChest = null;
             m_arrowNext = Time.time + (n > 0 ? 2f : 20f);
             return n > 0;
