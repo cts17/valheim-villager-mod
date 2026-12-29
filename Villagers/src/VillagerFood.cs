@@ -273,6 +273,7 @@ namespace Villagers
         {
             get
             {
+                KeepFresh();
                 if (m_stamina < 0f) m_stamina = m_v.IsValid ? m_v.Zdo.GetFloat(K_Stamina, MaxStamina) : MaxStamina;
                 return m_stamina;
             }
@@ -497,8 +498,21 @@ namespace Villagers
 
         // ---------- storage ----------
 
+        /// <summary>
+        /// On a game that only looks at them, what they've eaten and their stamina are read again, at most once a second:
+        /// kept, they stayed as they were at the first look, and were saved over the real ones once this game ran them.
+        /// </summary>
+        private void KeepFresh()
+        {
+            if (m_v.IsRunHere || (UnityEngine.Time.time < m_lookedAt + 1f && UnityEngine.Time.time >= m_lookedAt)) return;
+            m_lookedAt = UnityEngine.Time.time;
+            ForgetCache();
+        }
+        private float m_lookedAt = -10f;
+
         private List<Slot> Load()
         {
+            KeepFresh();
             if (m_slots == null) m_slots = ReadZdo();
             return m_slots;
         }

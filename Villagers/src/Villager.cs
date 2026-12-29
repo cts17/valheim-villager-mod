@@ -383,6 +383,7 @@ namespace Villagers
             {
                 // We just became the one simulating this villager.
                 m_wasOwner = true;
+                m_food.ForgetCache(); // read again: what this game had from looking at them may be hours old
                 m_brain.Reset();
                 m_scheduler.Reset();
                 m_pose.ClearStale();
