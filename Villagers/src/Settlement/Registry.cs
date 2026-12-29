@@ -43,7 +43,7 @@ namespace Villagers
         // of a settlement measured all 10,000 pieces in one frame (47 ms). Unmeasured, a small box where it stands.
         private class Seen
         {
-            public Vector3 At; public Bounds B; public bool Measured;
+            public Vector3 At; public Bounds B; public bool Measured, Grows;
             public Bounds Box => Measured ? B : new Bounds(At, new Vector3(6f, 6f, 6f));
         }
         private readonly Dictionary<ZDOID, Seen> m_known = new Dictionary<ZDOID, Seen>();
@@ -140,7 +140,8 @@ namespace Villagers
                 {
                     var z = new Vector2s(x, y);
                     if (!ZoneSystem.instance.IsZoneLoaded(z)) m_zoneSince.Remove(z);
-                    else if (!m_zoneSince.ContainsKey(z)) m_zoneSince[z] = now;
+                    else if (!m_zoneSince.TryGetValue(z, out float since)) m_zoneSince[z] = now;
+                    else if (now - since >= SettledAfter) m_map?.CameIn(z);
                 }
         }
 
@@ -156,7 +157,14 @@ namespace Villagers
                 // 15 minutes: a trip out and back (an Eikthyr fight) no longer forgets the settlement, so
                 // coming home doesn't read all its pieces again and build its walking map from scratch (7.9 s, a 200 ms frame).
                 if (Time.time - kv.Value.m_lastUsed > 900f) s_unused.Add(kv.Key);
-            foreach (Vector3Int k in s_unused) s_all.Remove(k);
+            foreach (Vector3Int k in s_unused)
+            {
+                Settlement s = s_all[k];
+                s_all.Remove(k);
+                // kept elsewhere as well, its lists and its map stayed in memory until the world was left
+                CraftUtil.Forget(s);
+                s.m_map?.Drop();
+            }
             s_unused.Clear();
         }
 
@@ -223,6 +231,13 @@ namespace Villagers
             if (z == null) return;
             m_nowIds.Add(z.m_uid);
             Vector3 at = p.transform.position;
+            // crops and saplings: nobody walks another way for them, so sowing a field isn't a change to the map
+            bool grows = (PieceInfo.Of(p).Kind & PieceKind.Grows) != 0;
+            if (grows)
+            {
+                if (!m_known.ContainsKey(z.m_uid)) m_known[z.m_uid] = new Seen { At = at, Grows = true };
+                return;
+            }
             if (m_known.TryGetValue(z.m_uid, out Seen was))
             {
                 if ((was.At - at).sqrMagnitude < 0.01f) return;
@@ -256,6 +271,7 @@ namespace Villagers
                                 || (ZDOMan.instance != null && ZDOMan.instance.GetZDO(kv.Key) != null);
                 if (unloaded) continue;
                 gone.Add(kv.Key);
+                if (kv.Value.Grows) continue;
                 m_lastChanges.Add(kv.Value.Box);
                 NavLinks.Noticed(kv.Value.At);
             }
@@ -682,7 +698,9 @@ namespace Villagers
         /// <summary>Has a RoleSign.</summary>
         Sign = 4,
         /// <summary>A chest, crafting or cooking station, smelter, fermenter or door: left alone behind another player's ward.</summary>
-        Guarded = 8
+        Guarded = 8,
+        /// <summary>A crop or a sapling, growing or ripe: it changes neither the buildings nor the walking map.</summary>
+        Grows = 16
     }
 
     /// <summary>
@@ -718,6 +736,7 @@ namespace Villagers
             info.Sign = p.GetComponent<RoleSign>();
             PieceKind k = PieceKind.None;
             if (p.GetComponent<Ship>() != null || p.GetComponent<Vagon>() != null) k |= PieceKind.Moves;
+            if (p.GetComponent<Plant>() != null || p.GetComponent<Pickable>() != null) k |= PieceKind.Grows;
             if (info.Chest != null) k |= PieceKind.Chest | PieceKind.Guarded;
             if (info.Sign != null) k |= PieceKind.Sign;
             if (p.GetComponent<CraftingStation>() != null || p.GetComponent<CookingStation>() != null || p.GetComponent<Smelter>() != null

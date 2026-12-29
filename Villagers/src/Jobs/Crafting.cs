@@ -148,6 +148,9 @@ namespace Villagers
 
         internal static void ResetStations() { s_stations.Clear(); s_counts.Clear(); }
 
+        /// <summary>This settlement isn't used any more (Settlement.Sweep).</summary>
+        internal static void Forget(Settlement s) { s_stations.Remove(s); s_counts.Remove(s); }
+
         // ---------- what the chests hold, read again only when a chest changed ----------
 
         /// <summary>Bumped whenever an item is marked or unmarked for pickup (that changes what's free, not the chest's data).</summary>

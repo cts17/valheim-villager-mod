@@ -76,6 +76,7 @@ namespace Villagers
             public float[] Extra;  // stairs, ladder, drop
             public byte[] Kind;
             public int[] Part;     // which joined-up part of the map each spot is in (ways either way)
+            public int Live;       // how many spots are in use: the rest a mend has replaced (they stay, so numbers keep)
             public int Ways(int i) => Off[i + 1] - Off[i];
         }
 
@@ -279,8 +280,45 @@ namespace Villagers
             if (!Ready || m_full != null) { m_stale = true; return; }
             float top = b.max.y + 6f, bottom = b.min.y - 6f;
             if (top > m_top || bottom < m_bottom) { m_stale = true; return; } // above or below what the map reaches
+            if (m_changes.Count == 0) m_changedAt = Time.time;
             m_changes.Add(b);
-            if (m_patchAt < Time.time) m_patchAt = Time.time + 1f;
+            // Once it's been quiet for a moment, or ten seconds after the first of them: each mend copies the whole map.
+            m_patchAt = Mathf.Min(Time.time + 2f, m_changedAt + 10f);
+        }
+        private float m_changedAt;
+
+        // ---------- parts of the settlement that aren't loaded ----------
+
+        private readonly HashSet<Vector2s> m_missing = new HashSet<Vector2s>(); // zones not loaded while the last whole map was built: empty in it
+
+        /// <summary>While a whole map is being built: notes which of the settlement's zones aren't loaded.</summary>
+        private void LookAtZones()
+        {
+            if (ZoneSystem.instance == null) return;
+            Vector3 r = new Vector3(S.Radius, 0f, S.Radius);
+            Vector2s a = ZoneSystem.GetZone(S.Center - r), b = ZoneSystem.GetZone(S.Center + r);
+            for (int x = a.x; x <= b.x; x++)
+                for (int y = a.y; y <= b.y; y++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Abs(x * 64f - S.Center.x) - 32f), dz = Mathf.Max(0f, Mathf.Abs(y * 64f - S.Center.z) - 32f);
+                    if (dx * dx + dz * dz > S.Radius * S.Radius) continue; // only a corner of the square, outside the settlement
+                    var z = new Vector2s(x, y);
+                    if (!ZoneSystem.instance.IsZoneLoaded(z)) m_missing.Add(z);
+                }
+        }
+
+        /// <summary>This zone is loaded now, pieces and all: the map is built again if the last one was made without it.</summary>
+        internal void CameIn(Vector2s z) { if (m_missing.Remove(z)) m_stale = true; }
+
+        /// <summary>Its settlement is forgotten: whatever is being built for it stops.</summary>
+        internal void Drop()
+        {
+            for (int i = s_building.Count - 1; i >= 0; i--)
+                if (s_building[i].Map == this) { s_building[i].Abort(); s_building.RemoveAt(i); }
+            s_reading.Remove(this);
+            m_full = m_mend = null;
+            m_ready = null;
+            m_stale = true;
         }
 
         private void PatchIfDue()
@@ -335,6 +373,8 @@ namespace Villagers
             m_full.PrepTop = S.Center.y + 10f;
             m_full.PrepBottom = S.Center.y - 10f;
             m_full.Prepping = true;
+            m_missing.Clear();
+            LookAtZones();
             s_building.Add(m_full);
         }
 
@@ -385,6 +425,7 @@ namespace Villagers
             for (int i = s_building.Count - 1; i >= 0; i--)
             {
                 Builder b = s_building[i];
+                if (b == b.Map.m_full && Time.time >= b.ZonesAt) { b.ZonesAt = Time.time + 1f; b.Map.LookAtZones(); } // one may go while it's read
                 bool more;
                 try
                 {
@@ -445,6 +486,9 @@ namespace Villagers
                 m_mend = null;
                 // its copy of the paths may be from before the ground was last read: whatever changed since it began is read again
                 if (m_ready != null) m_ready.PaintVersion = Mathf.Min(m_ready.PaintVersion, b.PaintVersion);
+                // the spots it replaced are still in the lists: over a quarter as many as those in use, and it's tidied up
+                Graph g = m_ready?.G;
+                if (g != null && g.Count - g.Live > g.Live / 4) m_stale = true;
             }
         }
 
@@ -505,7 +549,7 @@ namespace Villagers
             public string Phase => Prepping ? "reading the pieces" : !Linking ? (Sync ? "column checks (one at a time)" : "column checks")
                 : NextLink < LinkFrom.Count || m_linkPending ? "linking spots" : m_freeze == 0 ? "ladders, then handing the snapshot off"
                 : m_freeze == 1 ? "waiting for the snapshot" : "swapping the new map in";
-            public float Started;
+            public float Started, ZonesAt;
             // a whole build's first pass over the pieces (heights and ladders), spread over frames.
             public bool Prepping;
             public List<Piece> PrepPieces;
@@ -1183,6 +1227,7 @@ namespace Villagers
                     foreach (KeyValuePair<long, ColRange> kv in NewCols) cols[kv.Key] = kv.Value;
                 }
                 paths = 0;
+                foreach (ColRange r in cols.Values) g.Live += r.Count;
                 foreach (ColRange r in cols.Values)
                     for (int i = r.Start; i < r.Start + r.Count; i++)
                         if (g.Spots[i].Path) paths++;
