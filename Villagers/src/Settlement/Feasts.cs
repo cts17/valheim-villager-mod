@@ -106,14 +106,17 @@ namespace Villagers
         /// <summary>A piece a player places carries their id; the cook's doesn't.</summary>
         private static bool SetOutByPlayer(Feast f) => f.m_nview.GetZDO().GetLong(ZDOVars.s_creator, 0L) != 0L;
 
-        private static readonly Collider[] s_hits = new Collider[32];
+        private static Collider[] s_hits = new Collider[64];
 
         /// <summary>A feast stands on it, whoever put it there.</summary>
         internal static bool IsLaidOn(DiningTable t) => LaidOn(t) != null;
 
         private static Feast LaidOn(DiningTable t)
         {
-            int n = Physics.OverlapSphereNonAlloc(t.transform.position + Vector3.up, 1.6f, s_hits, ~0, QueryTriggerInteraction.Collide);
+            int n;
+            // in a crowded Tavern there's more round a table than it holds, and the feast may be what's left out: room for more
+            while ((n = Physics.OverlapSphereNonAlloc(t.transform.position + Vector3.up, 1.6f, s_hits, ~0, QueryTriggerInteraction.Collide)) == s_hits.Length
+                   && s_hits.Length < 4096) s_hits = new Collider[s_hits.Length * 2];
             for (int i = 0; i < n; i++)
             {
                 Feast f = s_hits[i] ? s_hits[i].GetComponentInParent<Feast>() : null;
