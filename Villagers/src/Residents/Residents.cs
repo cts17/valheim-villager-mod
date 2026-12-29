@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// The way in for other mods: people who live somewhere without a settlement stone, in a village another mod looks after.
+    /// Villagers only knows a resident's village and place in it as two words that the other mod picks; what a village is,
+    /// how it grows and who's missing is that mod's business.
+    ///
+    /// A resident is an unhired villager with a saved mark. They stay round a home spot, nobody can hire or send them away until
+    /// their village offers them, E goes to the other mod first, a trader sells by day from the list their village sets, a guard
+    /// fights as a hired one does, and the other mod hears of it when one dies or joins a player.
+    ///
+    /// Everything takes and gives plain values, so a mod can bind to it by name and do without it when it isn't there. Call Make
+    /// on one game only: the one that runs the village. Keep can be called again and again; it does nothing when nothing changed.
+    /// The events are raised on one game each: Talk on the game of whoever pressed E, Fell and Joined on the game that ran them.
+    /// </summary>
+    public static class Residents
+    {
+        /// <summary>Goes up when something here changes in a way a caller has to know of.</summary>
+        public const int Api = 1;
+
+        // roles, as plain numbers for callers that bind by name
+        public const int Plain = 0, Elder = 1, Guard = 2, Trader = 3;
+
+        internal static readonly int K_Village = "vlg_res_village".GetStableHashCode();
+        internal static readonly int K_Slot = "vlg_res_slot".GetStableHashCode();
+        internal static readonly int K_Role = "vlg_res_role".GetStableHashCode();
+        internal static readonly int K_Home = "vlg_res_home".GetStableHashCode();
+        internal static readonly int K_Range = "vlg_res_range".GetStableHashCode();
+        internal static readonly int K_Goods = "vlg_res_goods".GetStableHashCode();
+        internal static readonly int K_Offer = "vlg_res_offer".GetStableHashCode(); // ResidentRules.SaveOffer
+        internal const string KeepRpc = "VLG_ResidentKeep";
+
+        /// <summary>E on a resident: village, slot, role, who pressed. True when the other mod has dealt with it.</summary>
+        public static event Func<string, string, int, Player, bool> Talk;
+
+        /// <summary>A resident died: village, slot, where.</summary>
+        public static event Action<string, string, Vector3> Fell;
+
+        /// <summary>A resident their village had offered joined a player: village, slot, the player's id and name.</summary>
+        public static event Action<string, string, long, string> Joined;
+
+        /// <summary>
+        /// Makes a resident at home, on the game that calls. village and slot are the caller's own words for where they belong
+        /// (not empty; kept on them). range: how far they stroll from home, in metres. biome: whose levels and gear they have
+        /// (0 Meadows to 7 Deep North). name: empty for one of ours. Null when the game isn't ready for it.
+        /// </summary>
+        public static GameObject Make(string village, string slot, int role, Vector3 home, float range, int biome, string name)
+        {
+            if (string.IsNullOrEmpty(village) || string.IsNullOrEmpty(slot) || ZNetScene.instance == null) return null;
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
+            if (prefab == null) return null;
+            GameObject go = UnityEngine.Object.Instantiate(prefab, home + Vector3.up * 0.3f, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f));
+            Villager v = go.GetComponent<Villager>();
+            if (v == null || !v.IsValid) { ZNetScene.instance.Destroy(go); return null; }
+            // before their first-time setup, which runs in their Start and goes by these
+            v.ComesFrom(Mathf.Clamp(biome, 0, HiringConfig.Ids.Length - 1));
+            ZDO z = v.Zdo;
+            z.Set(K_Village, village);
+            z.Set(K_Slot, slot);
+            z.Set(K_Role, Mathf.Clamp(role, Plain, Trader));
+            z.Set(K_Home, home);
+            z.Set(K_Range, Mathf.Clamp(range, 1f, 30f));
+            if (!string.IsNullOrEmpty(name)) z.Set(Villager.K_ResidentName, NameRules.Clean(name));
+            return go;
+        }
+
+        /// <summary>
+        /// Has a resident who's loaded here keep to this from now on: their home spot and range, what they sell
+        /// (ResidentRules.Goods; empty for nothing) and what they join a player for (coins, 0 for free, -1 for not at all).
+        /// False when no such resident is loaded in this game.
+        /// </summary>
+        public static bool Keep(string village, string slot, Vector3 home, float range, string goods, int offer)
+        {
+            Villager v = Find(village, slot);
+            if (v == null) return false;
+            goods = goods ?? "";
+            range = Mathf.Clamp(range, 1f, 30f);
+            int saved = ResidentRules.SaveOffer(offer);
+            ZDO z = v.Zdo;
+            if ((z.GetVec3(K_Home, home) - home).sqrMagnitude < 0.01f && Mathf.Abs(z.GetFloat(K_Range, 0f) - range) < 0.01f
+                && z.GetString(K_Goods, "") == goods && z.GetInt(K_Offer, 0) == saved) return true;
+            var pkg = new ZPackage();
+            pkg.Write(village);
+            pkg.Write(home);
+            pkg.Write(range);
+            pkg.Write(goods);
+            pkg.Write(saved);
+            v.m_nview.InvokeRPC(KeepRpc, pkg);
+            return true;
+        }
+
+        /// <summary>The slots of a village that have someone in them within radius of a place, loaded here or only known to this game.</summary>
+        public static List<string> Slots(string village, Vector3 centre, float radius)
+        {
+            var list = new List<string>();
+            if (string.IsNullOrEmpty(village)) return list;
+            foreach (ZDO z in ZdoLinks.Around(VillagerPrefab.PrefabName.GetStableHashCode(), centre, radius))
+            {
+                if (z.GetString(K_Village, "") != village || z.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Wild) continue;
+                string slot = z.GetString(K_Slot, "");
+                if (slot.Length > 0) list.Add(slot); // twice when there are two of them: the caller may want to know
+            }
+            return list;
+        }
+
+        /// <summary>Takes one resident out of the world, without a death (the last of them made, when there are two in a slot).</summary>
+        public static bool Remove(string village, string slot)
+        {
+            Villager v = Find(village, slot);
+            if (v == null) return false;
+            v.m_nview.ClaimOwnership();
+            v.m_nview.Destroy();
+            return true;
+        }
+
+        /// <summary>True for a resident of any village; says which, and in which slot.</summary>
+        public static bool Is(GameObject go, out string village, out string slot)
+        {
+            Villager v = go != null ? go.GetComponentInParent<Villager>() : null;
+            bool yes = v != null && v.IsResident;
+            village = yes ? v.Zdo.GetString(K_Village, "") : "";
+            slot = yes ? v.Zdo.GetString(K_Slot, "") : "";
+            return yes;
+        }
+
+        private static Villager Find(string village, string slot)
+        {
+            Villager found = null;
+            foreach (Villager v in Villager.Instances)
+                if (v && v.IsResident && v.Zdo.GetString(K_Slot, "") == slot && v.Zdo.GetString(K_Village, "") == village) found = v;
+            return found;
+        }
+
+        // ---------- the events ----------
+
+        /// <summary>One listener that throws doesn't stop the others, or the game.</summary>
+        private static void Failed(string what, Exception e) =>
+            VLog.Once("resident-" + what, $"Villagers: another mod failed when a resident {what}: {e}");
+
+        internal static bool RaiseTalk(Villager v, Player p)
+        {
+            if (Talk == null) return false;
+            foreach (Func<string, string, int, Player, bool> f in Talk.GetInvocationList())
+            {
+                try { if (f(v.Zdo.GetString(K_Village, ""), v.Zdo.GetString(K_Slot, ""), v.ResidentRole, p)) return true; }
+                catch (Exception e) { Failed("was spoken to", e); }
+            }
+            return false;
+        }
+
+        internal static void RaiseFell(string village, string slot, Vector3 at)
+        {
+            if (Fell == null) return;
+            foreach (Action<string, string, Vector3> f in Fell.GetInvocationList())
+            {
+                try { f(village, slot, at); }
+                catch (Exception e) { Failed("died", e); }
+            }
+        }
+
+        internal static void RaiseJoined(string village, string slot, long player, string name)
+        {
+            if (Joined == null) return;
+            foreach (Action<string, string, long, string> f in Joined.GetInvocationList())
+            {
+                try { f(village, slot, player, name); }
+                catch (Exception e) { Failed("joined a player", e); }
+            }
+        }
+    }
+}

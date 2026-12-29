@@ -34,6 +34,7 @@ namespace Villagers
                 return true;
             }
 
+            if (IsResident) return TalkToResident(p);
             if (CurrentMode == Mode.Wild) return WandererWindow.Open(this, p); // everything about them is in there
             // Traders serve anyone else who walks up. Their owner gets their panel instead, which has the shop
             // button. A trader opens the shop for their owner too (the shop has a button for their panel).
@@ -139,6 +140,8 @@ namespace Villagers
         private void RPC_Hire(long sender, long playerId, string playerName)
         {
             if (!m_nview.IsOwner() || CurrentMode != Mode.Wild) return;
+            if (!ResidentRules.MayHire(IsResident, Zdo.GetInt(Residents.K_Offer, 0))) return; // their village needs them
+            LeaveVillage(playerId, playerName);
             Petition.Forget(this); // hired while visiting a settlement
             Zdo.Set(K_Owner, playerId);
             Zdo.Set(K_OwnerName, playerName);
@@ -347,7 +350,8 @@ namespace Villagers
             {
                 case Mode.Wild:
                     m_ai.SetFollowTarget(null);
-                    if (Petition.Visiting(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; }
+                    if (IsResident) { m_ai.SetPatrolPoint(ResidentHome); m_ai.m_randomMoveRange = ResidentRange; } // round home
+                    else if (Petition.Visiting(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; }
                     else { m_ai.ResetPatrolPoint(); m_ai.m_randomMoveRange = 20f; }
                     break;
                 case Mode.Follow:
@@ -752,6 +756,14 @@ namespace Villagers
             {
                 sb.Append($"\n<color={KitLook.HexBad}>Down, {KnockOut.SecondsLeft(this):0} s left</color>");
                 E("Help up", "Hold $KEY_Use");
+                return Localization.instance.Localize(sb.ToString());
+            }
+            if (IsResident)
+            {
+                string does = ResidentRole == Residents.Elder ? "Elder" : ResidentRole == Residents.Guard ? "Guard" : ResidentRole == Residents.Trader ? "Trader" : "Villager";
+                Dim(ResidentRole == Residents.Trader && !TraderShop.ResidentOpen() ? does + ", closed until morning" : does);
+                if (ResidentOffered) Note("Would come with you");
+                E(ResidentRole == Residents.Trader && !ResidentOffered ? "Buy" : "Talk");
                 return Localization.instance.Localize(sb.ToString());
             }
             if (CurrentMode == Mode.Wild)

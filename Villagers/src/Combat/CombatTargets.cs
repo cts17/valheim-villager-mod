@@ -57,6 +57,7 @@ namespace Villagers
             near.AddRange(Threats.Near(me, Mathf.Max(Mathf.Max(range, 15f), yourRange)));
             bool away = Expedition.IsAway(V);
             if (away) near.RemoveAll(e => e.C == null || Expedition.PastCamp(V, e.C.transform.position)); // no chasing off from a work camp
+            if (V.IsResident) near.RemoveAll(e => e.C == null || V.PastVillage(e.C.transform.position)); // nor from their own village
             m_unseenBusy = false;
             FilterReachable(near, owner); // only what they (or you) can see, or get at
             FilterIndoors(near, owner, mode); // indoors, only what's already after someone

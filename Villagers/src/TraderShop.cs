@@ -60,6 +60,13 @@ namespace Villagers
         public static bool OpenNow(Villager v, Player p)
         {
             if (v == null) return false;
+            if (v.IsResident)
+            {
+                if (v.ResidentRole != Residents.Trader) return false;
+                if (ResidentOpen()) return true;
+                p?.Message(MessageHud.MessageType.Center, "Closed until morning");
+                return false;
+            }
             if (!v.OnDuty(Villager.JobType.Trader))
             {
                 p?.Message(MessageHud.MessageType.Center, v.Shifts.Day == ShiftRules.Trader ? "Closed until morning"
@@ -73,6 +80,26 @@ namespace Villagers
                 return false;
             }
             return true;
+        }
+
+        /// <summary>The trader of another mod's village sells by day, wherever they are.</summary>
+        public static bool ResidentOpen() => ResidentRules.Open(Routine.DayFraction(), VillagerConfig.WakeAt.Value, Routine.NightAt);
+
+        /// <summary>What that trader sells: only the list their village sets, each line so many times a day.</summary>
+        private static List<ShopLine> ResidentLines(Villager v)
+        {
+            var items = new List<ShopLine>();
+            foreach (ResidentGood g in ResidentRules.Goods(v.Zdo.GetString(Residents.K_Goods, "")))
+            {
+                ItemDrop drop = Drop(g.Prefab);
+                if (drop == null) { VLog.Once("stock-" + g.Prefab, $"a village's trader: no item called {g.Prefab}"); continue; }
+                string prefab = drop.gameObject.name;
+                int left = g.Daily > 0 ? g.Daily - TraderBook.Sold(v, prefab) : -1;
+                if (g.Daily > 0 && left <= 0) continue; // sold out until tomorrow morning
+                float price = g.Price * TraderBook.Markup(v, prefab);
+                items.Add(new ShopLine { Drop = drop, Prefab = prefab, Stack = g.Stack, Price = Mathf.Max(1, Mathf.RoundToInt(price)), Exact = price, From = Source.Stock, Key = prefab, Left = left });
+            }
+            return items;
         }
 
         /// <summary>
@@ -156,6 +183,7 @@ namespace Villagers
         {
             var items = new List<ShopLine>();
             weeklyName = "";
+            if (v.IsResident) return ResidentLines(v);
             Settlement s = Settlement.For(v.Center, v.Radius);
             Dictionary<string, int> held = s.Stock();
             HashSet<string> made = Produced(s);
@@ -419,12 +447,12 @@ namespace Villagers
                 if (stored < price)
                     v.SendTradeIncome(price - stored); // no treasury chest, or it's full: the trader carries the rest as before
             }
-            else if (VillagerConfig.TraderPaysOwner.Value && !v.IsMine(buyer))
+            else if (VillagerConfig.TraderPaysOwner.Value && !v.IsMine(buyer) && !v.IsResident)
             {
                 v.SendTradeIncome(price);
             }
 
-            int daily = VillagerConfig.TraderDailyStock.Value;
+            int daily = v.IsResident ? 0 : VillagerConfig.TraderDailyStock.Value; // a village's own list says it in the window
             if (line.From == Source.Stock && daily > 0)
             {
                 int left = daily - TraderBook.Sold(v, line.Key);

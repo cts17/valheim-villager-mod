@@ -96,7 +96,7 @@ namespace Villagers
             Villager probe = null;
             foreach (Villager v in Villager.Instances)
             {
-                if (v == null || !v.IsRunHere || (v.CurrentMode == Villager.Mode.Wild && !v.WildShooter)) continue;
+                if (v == null || !v.IsRunHere || (v.CurrentMode == Villager.Mode.Wild && !v.FightsFully)) continue;
                 centres.Add(v.transform.position);
                 if (probe == null && !v.IsDown) probe = v;
             }

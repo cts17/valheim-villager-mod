@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+
+Everyone needs this version, including a dedicated server.
+
+Nothing changes in your own settlements. This version lets another mod have villages of its own, with villagers living in them.
+
+- **Residents.** A mod that adds villages to the world can ask for people to live in them. They're villagers like any other, but they belong to their village: they stay round their own house, you can't hire them or send them away, and they aren't counted anywhere among yours.
+- **They do their part.** A village's trader sells by day from the village's own list. Its guards fight as well as yours do, but don't chase anyone far from home. Knocked out, anyone can help them up.
+- **Some may come with you.** When their village offers one, press E on them to take them along. From then on they're yours, like anyone you've hired.
+- **For mod makers:** the public class is `Villagers.Residents`. It takes and gives plain values, so a mod can bind to it by name and do without it when it isn't there.
+
 ## 1.6.0
 
 Everyone needs this version, including a dedicated server.

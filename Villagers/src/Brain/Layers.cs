@@ -18,7 +18,7 @@ namespace Villagers
 
         public override bool Wants()
         {
-            if (V.CurrentMode == Villager.Mode.Wild) return false;
+            if (V.CurrentMode == Villager.Mode.Wild && !V.IsResident) return false;
             // only in the flames themselves: standing by a hearth to cook or reach a chest is fine (routes still keep clear)
             if (FireZones.InFlames(V.transform.position, 0.2f)) { m_what = "fire"; return true; }
             if (Lava.At(V.transform.position)) { m_what = "lava"; return true; }
@@ -66,7 +66,8 @@ namespace Villagers
                 V.m_mover.MoveTo(Lava.SafeGoal(me, me), 0.3f, dt);
                 return false;
             }
-            Vector3 toward = V.CurrentMode == Villager.Mode.Follow && V.m_ai.GetFollowTarget() ? V.m_ai.GetFollowTarget().transform.position : Expedition.Base(V);
+            Vector3 toward = V.CurrentMode == Villager.Mode.Follow && V.m_ai.GetFollowTarget() ? V.m_ai.GetFollowTarget().transform.position
+                : V.IsResident ? V.ResidentHome : Expedition.Base(V);
             m_water.Tick(dt, toward);
             return false;
         }
@@ -85,11 +86,12 @@ namespace Villagers
 
         private bool m_vanilla;
 
-        // a wanderer with a bow or staff fights with it: the game's AI would only shoot from arm's length.
+        // a wanderer with a bow or staff fights with it: the game's AI would only shoot from arm's length. So does a guard of
+        // another mod's village (Residents).
         // followers always fight with it, however far from a player (a follower sent off or left behind fought
         // with the game's simple AI before); guards do too while an enemy is near, in any PerformanceMode.
-        private bool UseDriver => VillagerConfig.SmartCombat.Value && (V.CurrentMode != Villager.Mode.Wild || V.WildShooter)
-                                  && (V.CurrentMode == Villager.Mode.Follow || V.WildShooter || Expedition.IsAway(V)
+        private bool UseDriver => VillagerConfig.SmartCombat.Value && (V.CurrentMode != Villager.Mode.Wild || V.FightsFully)
+                                  && (V.CurrentMode == Villager.Mode.Follow || V.FightsFully || Expedition.IsAway(V)
                                       || Players.AnyWithin(V.transform.position, 60f)
                                       || ((Perf.High || V.Guarding) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0));
 

@@ -47,6 +47,7 @@ namespace Villagers
             Leveling.Tick(this); // writes experience that has waited
             Requests.OwnerTick(this); // posts what it needs, every 20 s
             Bonds.BackTick(this);     // just raised: their friends and rivals
+            ResidentTick();           // someone else's village: their gear and food are seen to
 
             m_houseTimer -= 1f;
             if (m_houseTimer <= 0f)

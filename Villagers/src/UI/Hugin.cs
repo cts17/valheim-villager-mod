@@ -79,7 +79,7 @@ namespace Villagers
             {
                 if (v == null || !v.IsValid) continue;
                 bool close = Vector3.Distance(v.transform.position, me) < near;
-                if (v.CurrentMode == Villager.Mode.Wild) { if (close) Tip(Petition.Visiting(v) ? Stranger : Wanderer); continue; }
+                if (v.CurrentMode == Villager.Mode.Wild) { if (close && !v.IsResident) Tip(Petition.Visiting(v) ? Stranger : Wanderer); continue; }
                 if (!v.IsMine(p)) continue;
                 if (v.CurrentMode == Villager.Mode.Follow) Tip(Follower);
                 if (!close) continue;

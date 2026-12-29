@@ -192,7 +192,7 @@ namespace Villagers
             CombatDriver.NudgeNear(v.transform.position, 20f, v); // friends nearby decide at once (help them up, pull it off)
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
-            string whom = v.CurrentMode == Villager.Mode.Wild ? v.VName + ", a wanderer," : v.VName;
+            string whom = v.IsResident ? v.VName + ", of the village," : v.CurrentMode == Villager.Mode.Wild ? v.VName + ", a wanderer," : v.VName;
             TellDown(v, $"{whom} is down! Hold E to help, {VillagerConfig.DownSeconds.Value:0} s left");
             Reactions.Down(v);
         }
