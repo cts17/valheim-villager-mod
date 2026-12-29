@@ -423,6 +423,18 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>
+        /// After HandleStore, in jobs that bring things in: the pack is as good as full still, so there's nowhere for more to
+        /// go. They stop until a chest has room, rather than fell and hunt for nothing. True while waiting for that.
+        /// </summary>
+        protected bool NoRoomLeft(float dt, Func<ItemDrop.ItemData, bool> pred)
+        {
+            if (!V.PackReady || !V.PackNearlyFull()) return false;
+            Claims.Release(V); // someone with room may have what they were at
+            Idle(!V.HasItems(pred) ? "their pack is too full to bring anything in" : Time.time < m_chestIgnored ? "can't get to a chest with room" : "no chest with room", dt);
+            return true;
+        }
+
         /// <summary>The chance each item stored is matched by one more, from the villager's level (0 for most jobs).</summary>
         protected virtual float StoreBonusChance(string prefab) => 0f;
 

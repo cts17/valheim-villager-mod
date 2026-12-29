@@ -118,6 +118,7 @@ namespace Villagers
         {
             if (CampTrip(dt, IsGathered)) return; // work camp trips
             if (HandleStore(dt, Stores, false)) return;
+            if (NoRoomLeft(dt, Stores)) return;
             if (HandlePickup(dt, n => (VillagerConfig.GatherSet.Contains(n) && !Full(n)) || (HiveGood(n) && !Unwanted(n)))) return;
             if (m_pick == null && HandleHives(dt)) return; // beehives and birds' nests
 

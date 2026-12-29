@@ -29,6 +29,7 @@ namespace Villagers
             if (Expedition.State(V) == Expedition.Back && CarryIn(dt)) return;
             if (ExpeditionTick(dt)) return;
             if (HandleStore(dt, IsMined, false)) return;
+            if (NoRoomLeft(dt, IsMined)) return;
             if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n) && !Full(n))) return;
 
             bool found = KeepOrFindTarget(StillThere, () =>

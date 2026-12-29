@@ -23,6 +23,7 @@ namespace Villagers
         {
             if (CampTrip(dt, IsWood)) return; // work camp trips
             if (HandleStore(dt, IsWood, false)) return;
+            if (NoRoomLeft(dt, IsWood)) return;
             if (HandlePickup(dt, n => VillagerConfig.WoodSet.Contains(n) && !Full(n))) return;
 
             if (!FindTree())

@@ -59,6 +59,7 @@ namespace Villagers
         {
             if (CampTrip(dt, IsHunted)) return; // work camp trips
             if (HandleStore(dt, IsHunted, false)) return;
+            if (NoRoomLeft(dt, IsHunted)) return;
             if (HandleLoot(dt)) return;
 
             // A prey that died or vanished: look for what it dropped where it was last seen.

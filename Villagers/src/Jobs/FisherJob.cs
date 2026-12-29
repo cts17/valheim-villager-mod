@@ -48,6 +48,7 @@ namespace Villagers
                 return;
             }
             if (HandleStore(dt, IsFish, false)) return;
+            if (!Crafting && NoRoomLeft(dt, IsFish)) { m_castStart = -1f; return; } // before any bait is used
             if (MakeBait(dt)) { m_castStart = -1f; return; }
 
             // with fishing markers, only the shore around them.
