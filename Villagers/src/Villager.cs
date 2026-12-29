@@ -899,6 +899,8 @@ namespace Villagers
 
         /// <summary>Spots a farmer has picked and not sown again yet.</summary>
         internal readonly List<FarmerJob.Replant> ToReplant = new List<FarmerJob.Replant>();
+        internal string m_spotsText = ""; // as last read from or written on the villager (FarmerJob.KeepSpots)
+        internal float m_spotsAt;
 
         /// <summary>On watch now: the job from an earlier shift lets go of what it was at.</summary>
         internal void LayDownWork() { if (m_job != null) LeaveJob(); }

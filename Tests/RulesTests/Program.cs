@@ -60,6 +60,7 @@ namespace Villagers.Tests
             HiveRulesTests.Register(tests);
             SummonRulesTests.Register(tests);
             TombRulesTests.Register(tests);
+            SpotRulesTests.Register(tests);
             ShotRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)

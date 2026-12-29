@@ -45,6 +45,7 @@ namespace Villagers
                 Idle("doesn't know any crops", dt);
                 return;
             }
+            KeepSpots();
 
             if (HandleStore(dt, IsProduce, false)) return;
             if (HandlePickup(dt, n => IsProduce(n) && !Full(n))) return;
@@ -121,6 +122,39 @@ namespace Villagers
         }
 
         // ---------- replanting harvested spots ----------
+
+        private static readonly int K_Spots = "vlg_replant".GetStableHashCode(); // the spots still to sow (SpotRules)
+
+        /// <summary>
+        /// Keeps the spots on the villager, so whoever runs the farmer next, or this game after the area was unloaded, sows
+        /// the rest of the field. Written every few seconds while they change.
+        /// </summary>
+        private void KeepSpots()
+        {
+            string there = V.Zdo.GetString(K_Spots, "");
+            if (there != V.m_spotsText) // another game ran them since, or this one has only just started
+            {
+                V.m_spotsText = there;
+                Spots.Clear();
+                foreach (SpotRules.Spot s in SpotRules.Parse(there))
+                {
+                    PlantInfo info = PlantTable.BySeed(s.Seed);
+                    if (info != null) Spots.Add(new Replant { Pos = new Vector3(s.X, s.Y, s.Z), Rot = Quaternion.Euler(0f, s.Turn, 0f), Info = info });
+                }
+                m_sowNext = null;
+                m_sowMore = 0;
+                return;
+            }
+            if (Time.time < V.m_spotsAt || (Spots.Count == 0 && there.Length == 0)) return;
+            V.m_spotsAt = Time.time + 3f;
+            var list = new List<SpotRules.Spot>(Spots.Count);
+            foreach (Replant r in Spots)
+                list.Add(new SpotRules.Spot { Seed = r.Info.SeedPrefab, X = r.Pos.x, Y = r.Pos.y, Z = r.Pos.z, Turn = r.Rot.eulerAngles.y });
+            string now = SpotRules.Text(list);
+            if (now == there) return;
+            V.m_spotsText = now;
+            V.Zdo.Set(K_Spots, now);
+        }
 
         private bool DoReplant(float dt)
         {
