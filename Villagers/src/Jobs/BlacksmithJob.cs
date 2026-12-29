@@ -124,8 +124,9 @@ namespace Villagers
             Pickup.FreeMarks(Settlement.For(V.Center, V.Radius)); // set aside for someone who's gone: anyone's again
             if (Recycle(dt)) return; // old pieces handed back
             if (CraftTick(dt, PlanSmith)) return;
+            string away = CantServe();
             Idle((Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
-                ? "needs a forge or workbench here" : SmithWhy.Length > 0 ? SmithWhy : "no orders and nobody needs gear")
+                ? "needs a forge or workbench here" : away.Length > 0 ? away : SmithWhy.Length > 0 ? SmithWhy : "no orders and nobody needs gear")
                 + (StokeWhy != "everything is fed" && !StokeWhy.StartsWith("no smelter") ? "; smelters: " + StokeWhy : ""), dt);
         }
 
@@ -222,6 +223,34 @@ namespace Villagers
         }
 
         // ---------- repairs ----------
+
+        /// <summary>
+        /// Who waits for a mend or an approved upgrade that can't be done now, since another player's game runs them: only the
+        /// game that runs a villager may change what's in their pack. "" for nobody. Looked at every 10 s.
+        /// </summary>
+        private string CantServe()
+        {
+            if (Time.time < m_cantServeAt) return m_cantServe;
+            m_cantServeAt = Time.time + 10f;
+            m_cantServe = "";
+            var who = new List<string>();
+            foreach (Villager o in Villager.Instances)
+            {
+                if (!o || o == V || !o.IsValid || o.IsRunHere || o.CurrentMode != Villager.Mode.Work) continue;
+                if (Vector3.Distance(o.Center, V.Center) > 1f || Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
+                Inventory pack = VillagerConfig.BlacksmithRepairs.Value ? o.PackObject?.Inventory : null;
+                if (pack != null && pack.GetAllItems().Any(RepairUtil.IsBroken)) who.Add(o.VName);
+            }
+            if (VillagerConfig.BlacksmithUpgrades.Value)
+                foreach (VillagerRequest q in Requests.Ranked(V.Center, V.Radius, RequestKind.Gear))
+                    if (q.From && q.From != V && q.From.IsValid && !q.From.IsRunHere && !who.Contains(q.From.VName)
+                        && ApprovalRules.IsUpgrade(q.What) && Requests.MayMakeFor(Here, q)) who.Add(q.From.VName);
+            if (who.Count == 0) return "";
+            string names = who.Count <= 3 ? string.Join(", ", who) : $"{who[0]}, {who[1]} and {who.Count - 2} more";
+            return m_cantServe = $"can't mend or upgrade for {names} while another player's game runs them (until that player is further off)";
+        }
+        private string m_cantServe = "";
+        private float m_cantServeAt;
 
         /// <summary>Someone who'd come when called now: at work, not in bed or off for the evening.</summary>
         private static bool Comes(Villager o) => o.CurrentMode == Villager.Mode.Work && o.Phase == Routine.Phase.Work;
