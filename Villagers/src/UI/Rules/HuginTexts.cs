@@ -81,6 +81,8 @@ namespace Villagers
                 "Close friends may fall in love. They *ask your blessing*, then marry of an evening at your Religious site.\n\nGive them a *House* with a spare bed. They may be blessed with a child." },
             new Tip { Key = "vlg_child", Topic = "A child", Text =
                 "Nothing in these lands will harm a child. They need a *meal a day* to grow, from a dining table or their parents' own chest.\n\nChoose the *trade* they learn. Once grown, they take up work with some of a parent's skill." },
+            new Tip { Key = "vlg_winter", Topic = "Winter", Text =
+                "Fields sleep under the snow. Each house your people sleep in burns *firewood* every winter morning. It needs a *hearth* or a campfire inside to be warm.\n\nThose who go cold or hungry for days fall ill, then die. Fill your chests in the fall. The *Year* page counts what you still need." },
             // ---------- work ----------
             new Tip { Key = "vlg_fieldgate", Topic = "The field gate", Text =
                 "Close a fence with this gate to make a *field*. A Farmer plants it, weeds it, and brings in the harvest.\n\nPress *{alt} + {use}* on the gate to choose what grows. Using a seed on it works too." },

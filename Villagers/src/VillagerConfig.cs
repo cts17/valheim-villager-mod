@@ -81,6 +81,9 @@ namespace Villagers
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
         public enum CouplesMode { ManAndWoman, Any }
         public static ConfigEntry<bool> Families, MarriageBlessing, PlayerMarriage, FamilyNames, FamilyChildren, ChildBodies, OneParentStays;
+        public static ConfigEntry<bool> SettlementWinter, WinterDeaths;
+        public static ConfigEntry<int> WinterWood, WinterSickDays, WinterDeathDays, WinterDeathsADay, WinterWarnDays, WinterGoodDay, WinterBadDay, WinterDeathReputation;
+        public static ConfigEntry<float> WinterColdUnhappiness;
         public static ConfigEntry<CouplesMode> Couples;
         public static ConfigEntry<string> CourtGifts;
         public static ConfigEntry<float> MarriedHappiness, ApartUnhappiness, QuarrelUnhappiness, GriefUnhappiness;
@@ -1182,6 +1185,20 @@ namespace Villagers
             ChildrenPerSettlement = Admin(cfg, c40, "ChildrenPerSettlement", 4, "The most children under age in a settlement (0 to 20).");
             ChildrenPerWorld = Admin(cfg, c40, "ChildrenPerWorld", 12, "The most children under age in the world (0 to 100).");
             ChildLevelShare = Admin(cfg, c40, "ChildLevelShare", 50, "The level a grown child starts with, in percent of the parent's whose trade they learned. Never over what the bosses beaten allow at full speed.");
+            const string c41 = "13 - The year";
+            SettlementWinter = Admin(cfg, c41, "SettlementWinter", false,
+                "Winter is hard. Each winter morning every house somebody sleeps in burns wood from the settlement's chests. A house without its wood, or without a fire inside, is cold. Villagers who go cold or hungry for days fall ill, then die, though they can be raised. " +
+                "Children never do, and days with none of the settlement's players in the world don't count. Needs the Seasons mod, counting game days. Off: winter is as Seasons makes it.");
+            WinterWood = Admin(cfg, c41, "WinterWood", 15, "Wood each house somebody sleeps in burns every winter morning, taken from the settlement's chests. 0: a fire inside is enough.");
+            WinterColdUnhappiness = Admin(cfg, c41, "WinterColdUnhappiness", 15f, "Happiness lost by a villager with no warm house in winter. They don't wake rested either.");
+            WinterSickDays = Admin(cfg, c41, "WinterSickDays", 2, "Winter days spent cold or hungry before a villager falls ill. A day of both counts twice, a good day takes one off (two with a Steward at work). The ill work until noon only, don't wake rested and heal half as fast.");
+            WinterDeathDays = Admin(cfg, c41, "WinterDeathDays", 5, "Winter days spent cold or hungry, counted the same way, before a villager dies. At least two more than WinterSickDays, so you're always warned first.");
+            WinterDeaths = Admin(cfg, c41, "WinterDeaths", true, "Villagers can die of cold and hunger in winter. They're raised like anyone who fell. Off: they stay very ill until things are better.");
+            WinterDeathsADay = Admin(cfg, c41, "WinterDeathsADay", 1, "The most villagers one settlement loses to cold and hunger on one morning. 0: none.");
+            WinterWarnDays = Admin(cfg, c41, "WinterWarnDays", 3, "In the last days of fall, this many, you're told each day what the settlement still lacks for winter. The Year page shows it all year. 0: no messages.");
+            WinterGoodDay = Admin(cfg, c41, "WinterGoodDay", 3, "With SettlementReputation, the reputation for a winter day on which nobody was cold or hungry. ReputationSeasonMax doesn't limit it.");
+            WinterBadDay = Admin(cfg, c41, "WinterBadDay", 3, "With SettlementReputation, the reputation lost on a winter day when a third of the villagers or more were cold or hungry.");
+            WinterDeathReputation = Admin(cfg, c41, "WinterDeathReputation", 5, "With SettlementReputation, the reputation lost for each villager who dies of cold or hunger.");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. While a worker is out of reach of the players there, it goes on running that part. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");

@@ -28,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.8.5";
+        public const string PluginVersion = "1.9.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -47,6 +47,7 @@ namespace Villagers
             AddCommand(new LevelVillagerCommand());
             AddCommand(new ReputationCommand());
             AddCommand(new FamilyCommand());
+            AddCommand(new YearCommand());
 #if VILLAGERS_TEST
             AddCommand(new FightLogCommand()); // test builds only
             AddCommand(new HelmTestCommand()); // steering a ship with nobody at the rudder
@@ -121,6 +122,7 @@ namespace Villagers
             VillageClock.Add("reputation", Reputation.Tick, true);     // and for the settlements' reputation, with that on
             VillageClock.Add("families", Families.Tick, true);         // the server's family book; asking for it elsewhere
             VillageClock.Add("family homes", FamilyHome.Tick, true);   // beds and meals for children, on each stone's game
+            VillageClock.Add("winter", Winter.Tick, true);             // firewood, warm houses, who falls ill, with that on
             VillageClock.Add("emotes", Emotes.Tick, true);
             VillageClock.Add("shared rest", SharedRest.Tick, true);   // companions leave a settlement as rested as you
             VillageClock.Add("approach", Approach.Tick);               // they stop for a player who walks up to them

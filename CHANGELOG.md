@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.9.0
+
+Everyone needs this version, including a dedicated server.
+
+Nothing changes until you turn `SettlementWinter` on. It needs the Seasons mod, on the server and on every PC.
+
+- **Winter can kill.** Villagers who go cold or hungry for days fall ill, then die. You raise them like anyone who fell. You always hear of it at least a day before.
+- **Firewood.** Every winter morning, each house somebody sleeps in burns 15 wood from the settlement's chests. With that wood and a hearth or a campfire inside, it's warm for the day. If there isn't enough for every house, those with somebody ill in them come first. If you add the wood later that day, they burn it then.
+- **A cold house.** Its people lose 15 happiness and don't wake rested. The same goes for anyone without a bed.
+- **Food.** They eat as they always did, but your fields stand still until spring. A day counts as hungry when a villager spent most of it with an empty belly.
+- **Two bad days: ill.** The ill work until noon, then stay by the fire at home. They heal half as fast. They can't be sent on a trip.
+- **Five bad days: dead.** A day both cold and hungry counts twice, so it can take only three. One villager a day at most, the worst off first. The last two days they can't work at all, but a cook still cooks in the mornings.
+- **Getting better.** Each good day takes a bad one off. With a Steward at work it takes off two. Spring heals everyone.
+- **The Year page.** A new page in the stone's window shows the season, how much firewood and food you have against what winter takes, which houses have no fire, and who is ill with how long they have. It's there all year. In the last three days of fall you're also told what's still missing.
+- **Who's safe.** Children never fall ill or die. Nor does anyone away on a trip, at sea or with you as a companion.
+- **Days you don't play.** A winter day only counts when the settlement was running with one of its players in the world, for ten minutes or more. Days away use up firewood and food, three days at most, but hurt nobody.
+- **The first winter.** If winter comes less than five days after you turned this on, or placed the stone, it's cold but nobody falls ill in it.
+- **Reputation.** With `SettlementReputation` on, a winter day with everyone warm and fed gives 3. A day with a third or more cold or hungry costs 3, and each death 5. The season's limit of 40 doesn't count these.
+- **Fixed, with this on:** days you were away in winter no longer bring in crops.
+- **Every amount is a setting**, under `13 - The year`. `WinterDeaths` off means they get very ill but never die. Setting Seasons to follow the real calendar isn't supported: winter then stays harmless.
+- **For testing.** Type `vlg_year` in the console to see how a settlement stands. Server admins can type `vlg_year ready` to skip the harmless first winter, or `vlg_year hardship Leif 3` to make Leif ill.
+
 ## 1.8.5
 
 Everyone needs this version, including a dedicated server.

@@ -344,6 +344,7 @@ namespace Villagers
         /// <summary>After a night in bed: rested, and a heavy sleeper wakes happy. On the game that runs them.</summary>
         internal void WakeRested()
         {
+            if (Winter.SleptBadly(this)) return; // a cold bed in winter, or ill
             m_food.MakeRested();
             if (IsRunHere && Traits.Has(this, Traits.T.HeavySleeper)) Mood.Add(this, Mood.Slept, "slept well", 10f, 2f);
         }

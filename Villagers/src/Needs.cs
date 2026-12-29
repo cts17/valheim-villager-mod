@@ -165,6 +165,7 @@ namespace Villagers
                 else Add("no evening off", -VillagerConfig.EveningJobPenalty.Value);
             }
             if (Around(v).NoWatch) Add("no night watch", -NightWatch.Penalty);
+            foreach (KeyValuePair<string, float> bad in Winter.Unhappy(v)) Add(bad.Key, bad.Value);
             return l;
         }
 

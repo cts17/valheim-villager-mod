@@ -139,12 +139,13 @@ namespace Villagers
 
         /// <summary>Those living here who do this and could leave now, the best first.</summary>
         internal static List<Villager> Ready(List<Villager> people, Villager.JobType job) => people
-            .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && v.MainJob == job && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v) && Families.StaysHome(v).Length == 0)
+            .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && v.MainJob == job && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v) && !Winter.IsSick(v) && Families.StaysHome(v).Length == 0)
             .OrderByDescending(v => Leveling.Level(v)).ToList();
 
         /// <summary>Who isn't offered for their family's sake, and why.</summary>
         private static void StayHome(Parts b, IEnumerable<Villager> who)
         {
+            if (Winter.Wanted) foreach (Villager v in who) if (Winter.IsSick(v)) b.Text($"{v.VName} is ill", true);
             if (!Families.Ready) return;
             foreach (Villager v in who)
                 if (Expedition.State(v) == Expedition.Home && Families.StaysHome(v) is string why && why.Length > 0) b.Text($"{v.VName} {why}", true);

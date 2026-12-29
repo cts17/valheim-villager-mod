@@ -99,6 +99,12 @@ namespace Villagers
             Add("Raid held off", VillagerConfig.ReputationRaid.Value);
             Add("Feast", VillagerConfig.ReputationFeast.Value);
             Add("Boss, first time", VillagerConfig.ReputationBoss.Value);
+            if (Winter.Wanted)
+            {
+                Add("Good winter day", VillagerConfig.WinterGoodDay.Value);
+                if (VillagerConfig.WinterBadDay.Value > 0) l.Add($"A third cold or hungry -{VillagerConfig.WinterBadDay.Value}");
+                if (VillagerConfig.WinterDeaths.Value && VillagerConfig.WinterDeathReputation.Value > 0) l.Add($"Died of cold or hunger -{VillagerConfig.WinterDeathReputation.Value}");
+            }
             if (VillagerConfig.ReputationLeaver.Value > 0) l.Add($"Unhappy worker leaves -{VillagerConfig.ReputationLeaver.Value}");
             return string.Join("\n", l.ToArray());
         }
@@ -181,6 +187,34 @@ namespace Villagers
         internal static void FeastLaid(SettlementBanner b)
         {
             if (On && Mine(b)) Earn(b, VillagerConfig.ReputationFeast.Value);
+        }
+
+        /// <summary>A winter's day that's over, on the stone's game. The season's limit is for busywork: this isn't.</summary>
+        internal static void WinterDay(SettlementBanner b, bool good)
+        {
+            if (good) Give(b, VillagerConfig.WinterGoodDay.Value);
+            else Lose(b, VillagerConfig.WinterBadDay.Value);
+        }
+
+        /// <summary>Somebody died of cold or hunger (on the stone's game).</summary>
+        internal static void WinterDeath(SettlementBanner b) => Lose(b, VillagerConfig.WinterDeathReputation.Value);
+
+        private static void Give(SettlementBanner b, int amount)
+        {
+            if (!On || !Mine(b) || amount <= 0) return;
+            ZDO z = b.NView.GetZDO();
+            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Give(ref k, amount);
+            Save(z, k);
+        }
+
+        private static void Lose(SettlementBanner b, int amount)
+        {
+            if (!On || !Mine(b) || amount <= 0) return;
+            ZDO z = b.NView.GetZDO();
+            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Lose(ref k, amount);
+            Save(z, k);
         }
 
         /// <summary>Raised to a new tier (on the stone's game, just after it was written): its reputation stays what it was.</summary>

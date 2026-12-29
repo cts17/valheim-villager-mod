@@ -100,6 +100,87 @@ namespace Villagers
             }
         }
 
+        // ---------- the whole year, for winter and the spring tax ----------
+
+        private static bool s_yearRead;
+        private static string s_yearWhy = "";
+        private static MethodInfo s_day, s_lengthOf;
+        private static FieldInfo s_ingame;       // false when Seasons follows the real calendar
+        private static float s_yearAt = -10f;
+        private static bool s_yearOk;
+        private static YearRules.Now s_now;
+
+        internal static void ResetWorld() { s_yearAt = s_checkedAt = -10f; s_yearOk = s_winter = false; }
+
+        /// <summary>Everything a year needs is looked up at once: with a part missing there's no year here, rather than half of one.</summary>
+        private static void ReadYear()
+        {
+            Read();
+            if (s_yearRead) return;
+            s_yearRead = true;
+            if (!s_present) { s_yearWhy = "Needs the Seasons mod"; return; }
+            const string moved = "Can't read this version of Seasons";
+            if (s_state == null || !s_state.IsStatic || s_season == null) { s_yearWhy = moved; return; }
+            Type t = s_state.FieldType;
+            s_day = AccessTools.Method(t, "GetCurrentDay", Type.EmptyTypes);
+            s_lengthOf = AccessTools.Method(t, "GetDaysInSeason", new[] { s_season.ReturnType });
+            s_ingame = AccessTools.Field(t, "m_isUsingIngameDays");
+            if (s_day == null || s_lengthOf == null || !s_season.ReturnType.IsEnum || Enum.GetNames(s_season.ReturnType).Length < 4)
+            {
+                s_yearWhy = moved;
+                Plugin.Log.LogWarning("Villagers: this version of Seasons keeps its days elsewhere, so winter's hardship and the spring tax wait. Nothing is lost.");
+            }
+        }
+
+        /// <summary>
+        /// Today in Seasons' year, looked at every 5 s. False, with the reason in few words, when there's none to go by:
+        /// Seasons isn't there, keeps its days elsewhere now, or follows the real calendar.
+        /// </summary>
+        public static bool Year(out YearRules.Now now, out string why)
+        {
+            ReadYear();
+            now = s_now;
+            why = s_yearWhy;
+            if (s_yearWhy.Length > 0) return false;
+            if (EnvMan.instance == null || ZNet.instance == null) return false;
+            if (Time.time - s_yearAt < 5f && Time.time >= s_yearAt) { if (!s_yearOk) why = s_wait; return s_yearOk; }
+            s_yearAt = Time.time;
+            s_yearOk = false;
+            s_wait = "";
+            try
+            {
+                object state = s_state.GetValue(null);
+                if (state == null) return false; // no world's season yet
+                if (s_ingame != null && s_ingame.FieldType == typeof(bool) && !(bool)s_ingame.GetValue(state)) { why = s_wait = "Seasons follows the real calendar"; return false; }
+                object season = s_season.Invoke(state, null);
+                int at = SeasonAt(season.ToString());
+                if (at < 0) { why = s_wait = "Can't read this version of Seasons"; return false; }
+                var n = new YearRules.Now { Season = at, Day = Mathf.Max(1, (int)s_day.Invoke(state, null)), World = EnvMan.instance.GetDay(), Lengths = new int[4] };
+                foreach (object x in Enum.GetValues(s_season.ReturnType))
+                {
+                    int i = SeasonAt(x.ToString());
+                    if (i >= 0) n.Lengths[i] = (int)s_lengthOf.Invoke(state, new[] { x });
+                }
+                now = s_now = n;
+                return s_yearOk = true;
+            }
+            catch (Exception e)
+            {
+                s_yearWhy = "Can't read this version of Seasons";
+                Plugin.Log.LogWarning($"Villagers: Seasons couldn't say what day it is ({(e.InnerException ?? e).Message}), so winter's hardship and the spring tax wait. Nothing is lost.");
+                why = s_yearWhy;
+                return false;
+            }
+        }
+
+        private static string s_wait = "";
+
+        private static int SeasonAt(string name)
+        {
+            for (int i = 0; i < 4; i++) if (string.Equals(name, YearRules.Name(i), StringComparison.OrdinalIgnoreCase)) return i;
+            return string.Equals(name, "Autumn", StringComparison.OrdinalIgnoreCase) ? YearRules.Fall : -1;
+        }
+
         /// <summary>A crop that winter would kill (trees and winter-hardy crops are fine).</summary>
         public static bool Kills(PlantInfo info)
         {

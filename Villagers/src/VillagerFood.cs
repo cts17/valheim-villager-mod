@@ -142,7 +142,7 @@ namespace Villagers
             {
                 m_regenTimer = 0f;
                 float regen = EpicLootEffects.Regen(m_v, slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value); // Epic Loot's regen
-                regen *= RestFactor(K_RestHealth, 1.25f);
+                regen *= RestFactor(K_RestHealth, 1.25f) * Winter.Heals(m_v);
                 if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // no healing while knocked out
             }
 
@@ -151,7 +151,7 @@ namespace Villagers
             else if ((m_calm += dt) >= 10f)
             {
                 m_calm = 0f;
-                float calm = max * Mathf.Clamp01(VillagerConfig.CalmRegen.Value);
+                float calm = max * Mathf.Clamp01(VillagerConfig.CalmRegen.Value) * Winter.Heals(m_v);
                 if (calm > 0f && h.GetHealth() < max) h.Heal(calm, true);
             }
 

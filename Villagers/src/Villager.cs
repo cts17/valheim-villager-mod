@@ -237,6 +237,7 @@ namespace Villagers
             m_nview.Register<int, int>(Wages.PayAnswerRpc, (s, took, back) => Wages.RPC_PayAnswer(this, took, back));
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // a finished quest
             m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d));
+            m_nview.Register<string>(Winter.DieRpc, (s, of) => Winter.RPC_Die(this, of)); // cold or hunger, from the stone's game
             m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t));
             m_nview.Register<long, float>(Bonds.Rpc, (s, other, d) => Bonds.RPC_Bond(this, other, d));
             m_nview.Register<string, string>(Looks.PickRpc, (s, what, value) => Looks.RPC_Pick(this, what, value)); // the Looks window
@@ -868,6 +869,17 @@ namespace Villagers
                 IdleNearHome(dt);
                 return;
             }
+            if (!TripOrders.Has(this) && Winter.Rests(this)) // ill from the cold or from hunger
+            {
+                SetStatus("ill, keeping warm at home");
+                LeaveJob();
+                if (Winter.Hearth(this) is Vector3 hearth && Vector3.Distance(transform.position, hearth) < Radius * 2f)
+                {
+                    if (Vector3.Distance(transform.position, hearth) > 3.5f) MoveTo(hearth, 2.5f, dt); else StopMoving();
+                }
+                else IdleNearHome(dt);
+                return;
+            }
             if (!TripOrders.Has(this) && Needs.OnBreak(this)) // an unhappy worker stops now and then
             {
                 SetStatus(Needs.BreakWhy(this)); // or a lazy spell
@@ -942,6 +954,9 @@ namespace Villagers
 
         // ---------- death ----------
 
+        /// <summary>What winter killed them with (Winter.RPC_Die), "" for any other death.</summary>
+        internal string DiedOf = "";
+
         private void OnDeath()
         {
             if (IsResident) Residents.RaiseFell(Zdo.GetString(Residents.K_Village, ""), Zdo.GetString(Residents.K_Slot, ""), transform.position);
@@ -982,7 +997,8 @@ namespace Villagers
             if (HasHome) // the saga
             {
                 Character by = m_humanoid.m_lastHit != null ? m_humanoid.m_lastHit.GetAttacker() : null;
-                Saga.Note(HomePos, $"{FullName} fell{(by != null && by != m_humanoid ? " to " + (by is Player pl ? pl.GetPlayerName() : Localization.instance.Localize(by.m_name)) : "")}");
+                if (DiedOf.Length > 0) Saga.Note(HomePos, $"{FullName} died of {DiedOf}");
+                else Saga.Note(HomePos, $"{FullName} fell{(by != null && by != m_humanoid ? " to " + (by is Player pl ? pl.GetPlayerName() : Localization.instance.Localize(by.m_name)) : "")}");
                 Mood.AddAll(HomePos, Mood.Fell, $"{VName} fell", -10f, 2f, this);
                 Bonds.Fell(this); // friends grieve
             }

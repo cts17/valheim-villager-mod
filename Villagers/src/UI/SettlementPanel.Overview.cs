@@ -27,6 +27,7 @@ namespace Villagers
             List<Issue> trips = UnderWay();
             Tag(page, "trips", "Trips\nWho's out, when they're home", N(trips.Count));
             if (Tiers.On) Tag(page, "tier", "Tier\nThe next tier", TierCount());
+            YearTag(page);
             Tag(page, "away", "Away\nWhile you were away");
             Tag(page, "all", "Orders");
             page.Left.Line();
@@ -37,6 +38,7 @@ namespace Villagers
             {
                 case "trips": TripsPage(page, trips); break;
                 case "tier": TierPage(page); break;
+                case "year": YearPage(page); break;
                 case "away": AwayPage(page); break;
                 case "all": EveryonePage(page, people); break;
                 case "place": PlacePage(page); break;
@@ -177,6 +179,7 @@ namespace Villagers
                     }
                 });
             }
+            if (Year.Shown && Seasons.Year(out YearRules.Now now, out _)) l.AddRange(YearIssues(now));
             CargoNeeds(l);
             List<Roster.Entry> fallen = Fallen().Where(e => e.Waiting).ToList();
             if (fallen.Count > 0)

@@ -62,6 +62,8 @@ namespace Villagers
             Step("tiers", Tiers.ResetWorld);
             Step("reputation", Reputation.ResetWorld);
             Step("families", Families.ResetWorld);
+            Step("seasons", Seasons.ResetWorld);
+            Step("winter", Winter.ResetWorld);
             Step("emotes", Emotes.ResetWorld);
             Step("chatter", Chatter.ResetWorld);
             Step("approach", Approach.ResetWorld);

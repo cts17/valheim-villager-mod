@@ -96,6 +96,8 @@ namespace Villagers
             var used = new Dictionary<string, int>();
             Dictionary<Villager.JobType, Output> outputs = ParseOutputs(VillagerConfig.CatchUpOutput.Value);
 
+            float growing = Winter.Growing(days); // no field gives a crop for a winter's day
+
             int stokers = 0;
             // a day's work, and a third of a day's for an evening job that makes things
             var shifts = new List<KeyValuePair<Villager, KeyValuePair<Villager.JobType, float>>>();
@@ -129,7 +131,7 @@ namespace Villagers
                 if (string.IsNullOrEmpty(item)) continue;
                 StockItem kind = StockItems.Of(item);
                 if (kind != null && kind.Crafted && !StockControl.MayMake(s, item)) continue; // not turned on
-                int want = Mathf.RoundToInt(o.PerDay * days * shift.Value.Value * XpScale(v));
+                int want = Mathf.RoundToInt(o.PerDay * days * shift.Value.Value * XpScale(v) * (job == Villager.JobType.Farmer ? growing : 1f));
                 bool gathered = kind != null && !kind.Crafted;
                 if (gathered && StockControl.Max(s, item) == 0) continue; // never
                 if (!gathered && StockControl.Max(s, item) >= 0) { s.StockChanged(); want = Mathf.Min(want, StockControl.Room(s, item)); } // the Stock tab's maximum
@@ -169,6 +171,7 @@ namespace Villagers
                 EatRules.AwayMeals(workers.Count, days, perDay, took, out _, out int ordinary);
                 meals = took + Remove(s, chests, i => Eats(i) && !HomeFoods.IsDish(i), ordinary);
             }
+            int firewood = Winter.AwayWood(b, s, days);
             int drinks = AwayDrinks(s, chests, workers, days);
 
             int moved = 0;
@@ -186,6 +189,7 @@ namespace Villagers
             foreach (var kv in used) parts.Add($"{Display(kv.Key)} -{kv.Value}");
             if (fuelled > 0) parts.Add($"Fuel {fuelled}");
             if (meals > 0) parts.Add($"Meals {meals}");
+            if (firewood > 0) parts.Add($"Firewood {firewood}");
             if (drinks > 0) parts.Add($"Drinks {drinks}");
             if (moved > 0) parts.Add($"{moved} brought home");
             string summary = $"{days:0.0} days: " + (parts.Count > 0 ? string.Join(", ", parts) : "nothing to add");
