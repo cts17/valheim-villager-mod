@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.8.0
+
+Everyone needs this version, including a dedicated server.
+
+Nothing changes until you turn `SettlementReputation` on. Bosses raise your tiers as before.
+
+- **Reputation in place of bosses.** With the setting on, each settlement earns a name for itself. That name is what the next tier asks for, where it asked for a boss. The rest of the checklist stays, and you still press Raise yourself.
+- **How it grows.** A quest from the settlement's board gives 2, a raid held off 3, a feast 2. Those three give 40 a season at most, a season being 10 days. The first time each boss falls gives 30 more, to every settlement you have.
+- **How it shrinks.** A worker who leaves because they're unhappy costs 10. If a settlement sinks under what its own tier asks for, newcomers stay away until it's back. A tier never goes down.
+- **Where to see it.** The Tier page of the stone shows it, with what this season has given so far. Rest the mouse on either to see where it comes from. A line at the top left tells you when it changes.
+- **Your world as it is.** A settlement you already have starts with what its tier asks for. Bosses you've already beaten don't count again. Turn it off and bosses raise tiers again, while what you'd earned is kept.
+- **What bosses still do.** What traders sell, which quests you're offered, how far villagers level quickly: all of that still goes by bosses.
+- **What each tier opens.** The same as before: the Dock with all its trips at Homestead, the training yard at Hamlet. With reputation you may get there before the Elder or Bonemass has fallen. Work camps don't get easier for it: a trip still asks for guards in that biome's armor, the biome's own item, and ore you've found yourself.
+- **Prestige.** A companion's prestige still stands in for the checklist. From Settlement up it needs the reputation too, where it needed the boss.
+- **Every amount is a setting.** They all start with `Reputation`. Server admins can type `vlg_reputation` in the console to see how a settlement stands, or `vlg_reputation 60` to set it.
+
 ## 1.7.0
 
 Everyone needs this version, including a dedicated server.

@@ -81,6 +81,7 @@ namespace Villagers
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards, CryptHolds; public static ConfigEntry<bool> CampWorldRate, CampCarts;
+        public static ConfigEntry<bool> SettlementReputation; public static ConfigEntry<string> ReputationMarks; public static ConfigEntry<int> ReputationQuest, ReputationRaid, ReputationFeast, ReputationBoss, ReputationLeaver, ReputationSeasonMax, ReputationSeasonDays;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
@@ -1116,12 +1117,23 @@ namespace Villagers
             TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "3,6,9,12,15,18,21", "Villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Hiring is never limited, only working at the stone.");
             TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100,115,130,150", "The largest Range a stone's slider goes to at each tier, Camp to Town (never past SettlementRadiusMax).");
             TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass, moder, yagluth, queen",
-                "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
+                "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking. Not used while SettlementReputation is on.");
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
-                "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
+                "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss (with SettlementReputation, the reputation) alone is enough.");
             PrestigeRaises = Admin(cfg, c39, "PrestigeRaises", true,
-                "A companion's prestige can raise a settlement instead of the checklist: Prestige I up to Hamlet, then II, III and IV for Settlement, Village and Town, each with that tier's boss beaten. They must follow you or work there. Each prestige then needs only the settlement tier the one before it reaches.");
+                "A companion's prestige can raise a settlement instead of the checklist: Prestige I up to Hamlet, then II, III and IV for Settlement, Village and Town, each with that tier's boss beaten (with SettlementReputation, its reputation reached). They must follow you or work there. Each prestige then needs only the settlement tier the one before it reaches.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
+            SettlementReputation = Admin(cfg, c39, "SettlementReputation", false,
+                "Each settlement earns a reputation, which raises its tiers in place of bosses (TierBosses isn't used). The rest of the checklist stays. Quests from its board, raids held off, feasts and each boss's first defeat add to it. " +
+                "A settlement you already have starts with what its tier needs. Traders, quests and how far villagers level quickly still go by bosses. Off: bosses raise tiers, and what a settlement had earned is kept. Needs SettlementTiers.");
+            ReputationMarks = Admin(cfg, c39, "ReputationMarks", "20,60,120,200,300,420", "The reputation needed to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town.");
+            ReputationQuest = Admin(cfg, c39, "ReputationQuest", 2, "Reputation for each quest handed in at the settlement's board.");
+            ReputationRaid = Admin(cfg, c39, "ReputationRaid", 3, "Reputation for each of the game's raids held off at the settlement.");
+            ReputationFeast = Admin(cfg, c39, "ReputationFeast", 2, "Reputation for each feast the cook lays in the Tavern.");
+            ReputationBoss = Admin(cfg, c39, "ReputationBoss", 30, "Reputation for each boss, the first time it falls, for every settlement. ReputationSeasonMax doesn't limit it.");
+            ReputationLeaver = Admin(cfg, c39, "ReputationLeaver", 10, "Reputation lost when a worker leaves because they're unhappy. 0: none.");
+            ReputationSeasonMax = Admin(cfg, c39, "ReputationSeasonMax", 40, "The most that quests, raids and feasts together give in a season of 10 days. A shorter or longer season gives as much less or more. 0: no limit.");
+            ReputationSeasonDays = Admin(cfg, c39, "ReputationSeasonDays", 10, "Game days in a season, for ReputationSeasonMax. With the Seasons mod, set it to the days your seasons last, and both begin on the same day.");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. While a worker is out of reach of the players there, it goes on running that part. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");
