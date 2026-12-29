@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.5.1
+
+Fixes only. It works on a server with 1.5.0, but update everyone, the server too: whichever game runs a villager needs the fixes.
+
+- **Guards on duty get their gear.** They never collected what the smith made for them, or came when the smith called, so a guard on watch kept old or broken gear for good. Now they do both, as long as there's nothing to fight.
+- **Only the Cook eats from the chests.** In a settlement with a dining table, workers eat what's set out on its tables, or food you put in their pack, and never go to the chests for it. When the tables are empty they stop and say so, until there's food on them again. The Cook may eat from the chests when that happens, so there's always someone to fill the tables. That's anyone with the Cook's job, whoever has the cook's shift that evening, or a helper when nobody else cooks. With meals from the menu only, the Cook keeps to the menu too. A settlement without a dining table works as it did.
+- **A full pack is no reason to starve.** A hungry worker with no room for food eats at the chest.
+- **The Cook knows when to stop.** Dishes in the Cook's own pack count towards your Max now. Cooks and Brewers also keep what's in their own quick slots instead of putting it in the chests.
+- **Full chests stop the work.** With no chest to put it in, workers no longer chop, mine, hunt, gather or fish for things left on the ground. They say "no chest with room".
+- **Nothing gets lost on the way.** Recycled materials that don't fit drop at the smith's feet. A gift or coins for a villager who's just changing hands between two players' games land at their feet, once. Refunds work with a full pack too.
+- **Old packs turn up.** After some deaths a villager got a new pack while the old one followed them unseen. Those now turn into a tombstone, so you may find one with old gear in it.
+- **Tombstones and full stomachs.** Taking things back from a tombstone no longer goes by an old copy of what's in it. Food and stamina stay right when another player's game takes a villager over.
+- **Ships sail without the one who left.** A worker who got a new job or order kept their place in the crew, and the ship waited. Now they give it up. A camp you've taken down can't come back as an empty one either.
+- **While you're away.** The work of those days is added up once the whole settlement has loaded, not before. Ingredients are used only for what fits in the chests.
+- **The far side keeps going.** On a dedicated server, workers at the far end of a big settlement stood still while you were at the stone. The server runs them now.
+- **The trader keeps the good stuff.** Upgraded or enchanted gear is no longer sold as a plain one.
+- **Your choice of bed stands.** A bed you gave a worker stays theirs, even with one free where they work.
+- **Better in a fight.** Villagers let go of an enemy they can't reach, even with a bow in the pack. They finish a step round a wall instead of twitching beside it. An archer who changes to a sword no longer keeps the pose of drawing a bow. With more players near, a villager isn't knocked out by a hit they'd survive. Holdfast gets up by itself once a fight, as it says.
+- **Lava and fire.** Villagers catching up with you, or stepping aside when stuck, look for both first. With lava all round ahead they stop.
+- **Aboard.** Someone you told to wait on a ship keeps their place after you log out.
+- **Smoother in a big settlement.** Sowing a field no longer redraws the walking map. A part that wasn't loaded is filled in when it is. Several searches that ran all the time now run once in a while. Followers keep to their way on paved ground while you walk on.
+- **The Steward carries on.** With no coins to pay wages, they still mend buildings and train people.
+- **A house counts its own beds.** Two joined houses, or two signs in one longhouse, no longer count each other's furniture. A feast in a crowded Tavern is found.
+- **Keys.** Typing the name of a map pin no longer opens a window. The keys for Companions and the settlement close what they opened.
+- **Your settings stay.** `QuestHappiness`, `StewardTrainXp` and `MineItems` went back to their defaults at each start if you'd picked certain values. If you had, set them once more.
+- **Winter and raids.** With the Seasons mod, farmers see winter without any extra setting. Warnings of a raid follow your world's raid setting, and there are none with raids off.
+- **The smith says who has to wait.** They can't mend or upgrade for someone another player's game runs. Now they say who.
+- **Names with emoji.** A long one could be cut in the middle of an emoji, which could break saving.
+
 ## 1.5.0
 
 Everyone needs this version, including a dedicated server.

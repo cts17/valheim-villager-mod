@@ -381,6 +381,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Evening pastimes:** They toast, spar, tell stories and listen to music.
 - **Feasts:** A weekly feast, or one after a boss falls, cheers everyone for days.
 - **Dining tables:** The cook sets them with food and drink for Tavern meals. You can see it all laid out, as if people are in the middle of eating. Feasts go on them too.
+- **Who eats where:** Once there's a dining table, workers no longer take food from the chests. They eat what's on it, and stop when it's empty. Only the Cook may eat from the chests.
 - **Finer dining tables:** A round one, a long one, black marble or runed frostwood. They hold more than the plain table.
 - **Meals from the menu only:** A switch on the Tavern's sign has workers eat only at the dining table, with only what you've ticked on the menu. Off by default.
 - **Spare time:** Idle villagers tidy, sit or wander, and can tell you why they have nothing to do.
