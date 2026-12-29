@@ -355,6 +355,13 @@ namespace Villagers
 
         public static void Bind(ConfigFile cfg)
         {
+            // Old defaults are moved to new ones once, on the first start after the update that changed them. At every start, a
+            // value an owner had chosen was put back whenever it happened to be an old default.
+            ConfigEntry<int> version = cfg.Bind("01 - General", "ConfigVersion", 0,
+                new ConfigDescription("Kept by the mod: which of its old defaults this file has been moved on from. Leave it as it is.", null,
+                    new ConfigurationManagerAttributes { Browsable = false }));
+            bool old = version.Value < 1;
+
             MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 4, "How many villagers can follow you at once, and how many you can mark as companions. Settled workers don't count.");
             HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. Only when hire_with_food is true in villagers.hiring.yaml.");
 
@@ -396,7 +403,7 @@ namespace Villagers
             const string oldMine = "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten";
             MineItems = Admin(cfg, "05 - Work, all jobs", "MineItems", oldMine + ", Softtissue, FlametalOreNew", "What miners pick up and store, and what work camps count as ore.");
             // a file that still has the list from before 1.3.4 gets the new one; a list you've changed is left as it is
-            if (ToSet(MineItems.Value).SetEquals(ToSet(oldMine))) MineItems.Value = (string)MineItems.DefaultValue;
+            if (old && ToSet(MineItems.Value).SetEquals(ToSet(oldMine))) MineItems.Value = (string)MineItems.DefaultValue;
             MineTargets = Admin(cfg, "05 - Work, all jobs", "MineTargets", "rock, copper, tin, silver, obsidian, marble, grausten", "Name parts of rocks and ore deposits miners will break.");
             GatherItems = Admin(cfg, "05 - Work, all jobs", "GatherItems", "Raspberry, Blueberries, Cloudberry, Mushroom, MushroomYellow, MushroomBlue, Thistle, Dandelion, Flint, Stone, Wood, Feathers", "What gatherers pick up and store.");
             GatherExclude = Admin(cfg, "05 - Work, all jobs", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops). They always leave rye.");
@@ -411,7 +418,7 @@ namespace Villagers
             QuestBoardMax = Admin(cfg, "04 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
             QuestsPerDay = Admin(cfg, "04 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
             QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 4f, "Happiness every worker in the settlement gains when an official quest is finished (needs NeedsOn). Abandoning one takes half of it away.");
-            if (Mathf.Approximately(QuestHappiness.Value, 10f)) QuestHappiness.Value = 4f; // official quests cheer a little
+            if (old && Mathf.Approximately(QuestHappiness.Value, 10f)) QuestHappiness.Value = 4f; // official quests cheer a little
             // by the quest's biome, Meadows to Deep North (QuestXp, one number for all, is gone)
             QuestXpByBiome = Admin(cfg, "04 - Settlement", "QuestXpByBiome", "100,200,300,500,800,1200,2000,4000",
                 "Experience the villager who asked for a quest gains when it's finished, by its biome (Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North), for a hunt of 5 ordinary creatures. Tougher or rarer creatures and bigger hunts give more, from half to three times this. It isn't cut by the soft cap.");
@@ -459,7 +466,8 @@ namespace Villagers
                 "The game's raven explains each part of Villagers the first time you meet it (once per character).");
             StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 10f,
                 "A steward with nothing else to do trains a resident of a lower level; each second of it they gain this much for each of the Steward's levels (10: 200 a second from a level 20 Steward; 200 at most). 0 turns training off.");
-            if (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f)) StewardTrainXp.Value = 10f; // by the Steward's level
+            if (old && (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f))) StewardTrainXp.Value = 10f; // by the Steward's level
+            if (old) version.Value = 1;
             StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");
             StewardTrainMinutes = Admin(cfg, "06 - Work, single jobs", "StewardTrainMinutes", 10f, "Each resident is trained at most once in this many minutes.");
             StewardGathersCoins = Admin(cfg, "06 - Work, single jobs", "StewardGathersCoins", true,
