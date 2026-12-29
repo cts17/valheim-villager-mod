@@ -1067,7 +1067,7 @@ namespace Villagers
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
-                "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");
+                "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. While a worker is out of reach of the players there, it goes on running that part. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");
             KeepLoadedHost = cfg.Bind(c35, "KeepLoadedHost", false,
                 "The same on a world you host or play alone: your game also runs your settlements while you are elsewhere in the world (costs frame rate). Off: catch-up adds up their work when you come back.");
             KeepLoadedMax = Admin(cfg, c35, "KeepLoadedMax", 4, "At most this many settlements are kept running, those with the most villagers first.");

@@ -12,7 +12,9 @@ namespace Villagers
     /// server, or a hosted or single-player world when KeepLoadedHost is on) also loads the zones round each settlement
     /// stone that no player is near, and the zones round that settlement's workers who are out working beyond them, and
     /// takes charge of everything there that no player is running. When a player comes near, the game's own rule hands
-    /// those objects to the player's game as it always does between players, and this game lets the settlement go.
+    /// those objects to the player's game as it always does between players, and this game lets the settlement go once
+    /// no worker is out of the players' reach: a player's game runs only the zones round them, so with someone at the
+    /// stone the workers on the far side of a large settlement stood frozen.
     ///
     /// The server lists stones and villagers from its saved objects (it has all of them), so nothing needs to be loaded first.
     /// A stone can be left out with vlg_keeploaded off (saved on the stone as K_Off).
@@ -45,6 +47,9 @@ namespace Villagers
         private static bool s_inPoke;
         private static float s_onlineAt = -100f; // when this game last saw a player in the world
         private const float EmptyHold = 30f;
+        /// <summary>Settlements with a player near and a worker beyond that player's reach: when that was last so.</summary>
+        private static readonly Dictionary<ZDOID, float> s_farSeen = new Dictionary<ZDOID, float>();
+        private const float FarHold = 120f; // kept this long after, so workers going back and forth don't load and unload it
 
         private static int Settlements; // kept running this pass, up to KeepLoadedMax
 
@@ -84,6 +89,7 @@ namespace Villagers
             s_banners.Reset();
             ClearZones();
             s_playerSeen.Clear();
+            s_farSeen.Clear();
             s_refusedAt.Clear();
             s_bad.Clear();
             s_createAt = s_gatherAt = 0f;
@@ -136,6 +142,28 @@ namespace Villagers
                 if (ZNetScene.InActiveArea(pos, p)) return true;
             return false;
         }
+
+        /// <summary>
+        /// Someone at work for this settlement stands where no player's game runs them. Beyond the stone's own zones it
+        /// counts only with KeepLoadedWorkers on.
+        /// </summary>
+        private static bool WorkerOutOfReach(Vector2s stone, int reach, List<ZDO> residents, List<Vector3> players)
+        {
+            foreach (ZDO v in residents)
+            {
+                if (!OutWorking(v)) continue;
+                Vector3 vp = v.GetPosition();
+                if (NearPlayer(vp, players)) continue;
+                if (VillagerConfig.KeepLoadedWorkers.Value) return true;
+                Vector2s z = ZoneSystem.GetZone(vp);
+                if (Mathf.Abs(z.x - stone.x) <= reach && Mathf.Abs(z.y - stone.y) <= reach) return true;
+            }
+            return false;
+        }
+
+        /// <summary>On working orders, and not out at a work camp.</summary>
+        private static bool OutWorking(ZDO v) =>
+            v.GetInt(Villager.K_Mode, 0) == (int)Villager.Mode.Work && v.GetInt(Expedition.K_State, Expedition.Home) != Expedition.Away;
 
         private static void AddZones(Vector2s centre, int r, bool own)
         {
@@ -206,23 +234,30 @@ namespace Villagers
             foreach (var s in stones)
             {
                 Vector3 at = s.Key.GetPosition();
-                // A player's game runs it, and for 30 s after they go, so walking along the edge doesn't load and unload it.
-                if (NearPlayer(at, players)) { s_playerSeen[s.Key.m_uid] = Time.time; continue; }
-                if (s_playerSeen.TryGetValue(s.Key.m_uid, out float seen) && Time.time - seen < 30f) continue;
-                if (Settlements >= max) { continue; }
-                Settlements++;
                 // as far as its range reaches, wherever in its zone the stone stands: chests and buildings past the edge weren't counted
                 float range = s.Key.GetFloat(SettlementBanner.K_Range, 0f);
                 if (range <= 0f) range = SettlementBanner.DefaultRange;
                 int reach = Mathf.Clamp(Mathf.Max(r, Mathf.CeilToInt(range / 64f)), 0, 3);
-                AddZones(ZoneSystem.GetZone(at), reach, LoadOurselves("vlg_stone_" + s.Key.m_uid, s.Key.m_uid, at));
+                Vector2s centre = ZoneSystem.GetZone(at);
+                // A player's game runs it, and for 30 s after they go, so walking along the edge doesn't load and unload it.
+                bool near = NearPlayer(at, players);
+                if (near) s_playerSeen[s.Key.m_uid] = Time.time;
+                if (near || (s_playerSeen.TryGetValue(s.Key.m_uid, out float seen) && Time.time - seen < 30f))
+                {
+                    // ...as far as that game reaches. With a worker beyond it, this game keeps the whole settlement loaded as
+                    // well (they need the stone and its chests) and runs what no player does (see Claim).
+                    if (WorkerOutOfReach(centre, reach, s.Value, players)) s_farSeen[s.Key.m_uid] = Time.time;
+                    if (!s_farSeen.TryGetValue(s.Key.m_uid, out float far) || Time.time - far >= FarHold) continue;
+                }
+                if (Settlements >= max) { continue; }
+                Settlements++;
+                AddZones(centre, reach, LoadOurselves("vlg_stone_" + s.Key.m_uid, s.Key.m_uid, at));
                 if (!VillagerConfig.KeepLoadedWorkers.Value) continue;
                 // Workers out beyond the stone's zones (a forest or mine marker far off) keep their own zones loaded,
                 // so they aren't left frozen where the loaded area ends.
                 foreach (ZDO v in s.Value)
                 {
-                    if (v.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Work) continue;
-                    if (v.GetInt(Expedition.K_State, Expedition.Home) == Expedition.Away) continue; // out at a work camp
+                    if (!OutWorking(v)) continue;
                     Vector3 vp = v.GetPosition();
                     Vector2s vz = ZoneSystem.GetZone(vp);
                     if (s_zones.Contains(vz) || NearPlayer(vp, players)) continue;
@@ -238,6 +273,7 @@ namespace Villagers
         private static void Claim()
         {
             long me = ZDOMan.GetSessionID();
+            List<Vector3> players = PlayerPoints();
             foreach (Vector2s z in s_zoneList)
             {
                 // Only what this game has loaded: owning an object it doesn't run would leave it frozen.
@@ -250,7 +286,7 @@ namespace Villagers
                     if (zdo == null || !zdo.Persistent) continue;
                     long owner = zdo.GetOwner();
                     if (owner == me) continue;
-                    if (owner != 0L && ZDOMan.instance.IsInPeerActiveArea(zdo.GetPosition(), owner)) continue;
+                    if (owner != 0L ? ZDOMan.instance.IsInPeerActiveArea(zdo.GetPosition(), owner) : NearPlayer(zdo.GetPosition(), players)) continue;
                     if (ZNetScene.instance.FindInstance(zdo) == null) continue; // not made here (yet): owning it would freeze it
                     zdo.SetOwner(me);
                 }
