@@ -156,8 +156,10 @@ namespace Villagers
             {
                 // a fight's goal moves with the enemy: the same trip goes on, so its way and its stuck check are kept
                 // (started over each metre, a villager wedged on a corner never noticed it was stuck). A follower's goal moves
-                // with you: the same, and its way is planned again every RepathMoving seconds (NextPoint).
-                if ((Hurry || V.CurrentMode == Villager.Mode.Follow) && m_hasGoal && (goal - m_goal).sqrMagnitude < 16f && !m_graphRoute && !m_mapRoute && m_mapTicket == null && m_memRoute == null)
+                // with you: the same whatever way it's on (the settlement's map, a remembered route, the way graph), and its way
+                // is planned again every RepathMoving seconds (NextPoint).
+                if (m_hasGoal && (goal - m_goal).sqrMagnitude < 16f && (V.CurrentMode == Villager.Mode.Follow
+                        || (Hurry && !m_graphRoute && !m_mapRoute && m_mapTicket == null && m_memRoute == null)))
                 {
                     m_goal = goal;
                     m_goalMoved = true;
@@ -396,6 +398,24 @@ namespace Villagers
                     m_corner = 0;
                     m_memRoute = h;
                     m_nextPath = float.MaxValue;
+                    m_pathAt = Time.time;
+                    m_pathGoal = goal;
+                    m_pathFrom = me;
+                }
+            }
+
+            // A remembered route leads to where the goal was when it was taken up. Someone followed since, or near its end: the
+            // rest is searched. A road is good for longer: it goes to the settlement, and the way on from its end is searched anyway.
+            if (m_memRoute != null && m_goalMoved && !m_roadDone && Time.time >= m_pathAt + 2f)
+            {
+                float moved = Geo.FlatLen(goal - m_pathGoal);
+                if (m_memRoute.Road ? moved > 20f : moved > 5f || (moved > 1f && m_corner >= m_path.Count - 1))
+                {
+                    m_memRoute = null;
+                    m_path.Clear();
+                    m_ladderAt.Clear();
+                    m_corner = 0;
+                    m_nextPath = 0f;
                 }
             }
 
@@ -414,7 +434,7 @@ namespace Villagers
                 && Geo.FlatLen(m_path[m_path.Count - 1] - me) < 1.5f && SameFloor(m_path[m_path.Count - 1], me))
                 DropGraph(false);
             // a goal that has moved on a good way since (someone being followed, a fleeing target): plan again.
-            if (m_graphRoute && Geo.FlatLen(goal - m_pathGoal) > 5f && Time.time >= m_pathAt + 2f) DropGraph(false);
+            if (m_graphRoute && Geo.FlatLen(goal - m_pathGoal) > 5f && Time.time >= m_pathAt + 2f) { DropGraph(false); m_graphTried = false; }
 
             // long trips, and trips to another floor, ask the way graph first (doors, stairs and ladders as points).
             if (m_path.Count == 0 && !m_graphTried && m_memRoute == null && UseGraph(me, goal))
@@ -425,7 +445,8 @@ namespace Villagers
 
             // a new path soon when the goal moved on over a metre (you, an enemy), or
             // when the villager has drifted 6 m off the way (pushed, knocked back, detoured), at most every RepathMoving.
-            if (!m_mapRoute && !m_graphRoute && m_memRoute == null && m_path.Count > 0 && Time.time < m_nextPath && Time.time >= m_pathAt + Perf.RepathMoving
+            // On the settlement's map for someone being followed too: the old way is kept until the new one is in.
+            if ((!m_mapRoute || m_goalMoved) && !m_graphRoute && m_memRoute == null && m_path.Count > 0 && Time.time < m_nextPath && Time.time >= m_pathAt + Perf.RepathMoving
                 && (Geo.FlatLen(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
@@ -457,7 +478,7 @@ namespace Villagers
             {
                 pathsWay = TryMap(me, goal, true);
                 if (!pathsWay && m_mapTicket != null) waitMap = true; // being searched: wait a frame or two for it
-                else if (!pathsWay && !m_mapBusy) m_pathsFailed = true; // no way on the map this trip: the game's way, without asking again
+                else if (!pathsWay && !m_mapBusy) PathsFail(); // no way on the map this trip: the game's way, without asking again
             }
             else if (!pathsWay && m_mapTicket != null && m_ticketForPaths) waitMap = true;
             if (waitMap)
@@ -645,9 +666,14 @@ namespace Villagers
         /// The game found no way, or one that ends on another floor: ask the settlement's own map. Its way is kept
         /// (no new searches every 2 s) until the villager gets stuck on it.
         /// </summary>
+        /// <summary>The map has no way there: not asked again this trip, unless the goal moves on a good way (someone followed).</summary>
+        private void PathsFail() { m_pathsFailed = true; m_failedGoal = m_goal; }
+        private Vector3 m_failedGoal;
+
         /// <summary>A trip inside a settlement that has paths: its map's way (which keeps to them) comes first.</summary>
         private bool PathsFirst(Vector3 me, Vector3 goal)
         {
+            if (m_pathsFailed && m_goalMoved && Geo.FlatLen(goal - m_failedGoal) > 8f) m_pathsFailed = false;
             bool first = VillagerConfig.MapFirst.Value; // the settlement map first for every trip inside it
             if (!(first || VillagerConfig.PreferPaths.Value) || !V.HasHome || Time.time < m_mapOffUntil || m_pathsFailed) return false;
             if (Geo.FlatLen(goal - me) < 6f) return false; // a few steps: straight there
@@ -684,17 +710,18 @@ namespace Villagers
             if (t == null) return false;
             if (!t.Done)
             {
-                if (Time.time - t.AskedAt > 3f) { m_mapTicket = null; if (m_ticketForPaths) m_pathsFailed = true; } // never came back
+                if (Time.time - t.AskedAt > 3f) { m_mapTicket = null; if (m_ticketForPaths) PathsFail(); } // never came back
                 return false;
             }
             m_mapTicket = null;
             bool forPaths = m_ticketForPaths;
-            if (Geo.FlatLen(t.To - goal) > 1f) return false; // the goal moved on: ask again next time
+            // the goal moved on: ask again next time (someone running is a metre further by the time it's back, every time)
+            if (Geo.FlatLen(t.To - goal) > (m_goalMoved ? 3f : 1f)) return false;
             List<Vector3> route = s_route;
             List<Component> ladders = s_ladders;
             if (!m_ticketMap.Finish(t, route, ladders) || route.Count == 0)
             {
-                if (forPaths) m_pathsFailed = true; // no way on the map this trip: the game's way, without asking again
+                if (forPaths) PathsFail(); // no way on the map this trip: the game's way, without asking again
                 return false;
             }
             m_searched = true;
