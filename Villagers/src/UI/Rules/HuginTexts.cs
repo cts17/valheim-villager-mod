@@ -83,6 +83,8 @@ namespace Villagers
                 "Nothing in these lands will harm a child. They need a *meal a day* to grow, from a dining table or their parents' own chest.\n\nChoose the *trade* they learn. Once grown, they take up work with some of a parent's skill." },
             new Tip { Key = "vlg_winter", Topic = "Winter", Text =
                 "Fields sleep under the snow. Each house your people sleep in burns *firewood* every winter morning. It needs a *hearth* or a campfire inside to be warm.\n\nThose who go cold or hungry for days fall ill, then die. Fill your chests in the fall. The *Year* page counts what you still need." },
+            new Tip { Key = "vlg_tax", Topic = "The spring tax", Text =
+                "The snow melts, then the king wants his due. A settlement pays for its *workers* as well as its *buildings*. Fields cost nothing.\n\nYou have all *spring* to pay it, on the stone's *Year* page. A Steward sees to it on the last day if the chests hold enough. What you don't pay waits for you next spring." },
             // ---------- work ----------
             new Tip { Key = "vlg_fieldgate", Topic = "The field gate", Text =
                 "Close a fence with this gate to make a *field*. A Farmer plants it, weeds it, and brings in the harvest.\n\nPress *{alt} + {use}* on the gate to choose what grows. Using a seed on it works too." },

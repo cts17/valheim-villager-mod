@@ -105,6 +105,13 @@ namespace Villagers
                 if (VillagerConfig.WinterBadDay.Value > 0) l.Add($"A third cold or hungry -{VillagerConfig.WinterBadDay.Value}");
                 if (VillagerConfig.WinterDeaths.Value && VillagerConfig.WinterDeathReputation.Value > 0) l.Add($"Died of cold or hunger -{VillagerConfig.WinterDeathReputation.Value}");
             }
+            if (Tax.Wanted)
+            {
+                bool known = Seasons.Year(out YearRules.Now now, out _);
+                Add("Spring tax paid", known ? Tax.Reward(now) : VillagerConfig.TaxPaid.Value);
+                int not = known ? Tax.Penalty(now) : VillagerConfig.TaxUnpaid.Value;
+                if (not > 0) l.Add($"Tax unpaid -{not}");
+            }
             if (VillagerConfig.ReputationLeaver.Value > 0) l.Add($"Unhappy worker leaves -{VillagerConfig.ReputationLeaver.Value}");
             return string.Join("\n", l.ToArray());
         }
@@ -198,6 +205,13 @@ namespace Villagers
 
         /// <summary>Somebody died of cold or hunger (on the stone's game).</summary>
         internal static void WinterDeath(SettlementBanner b) => Lose(b, VillagerConfig.WinterDeathReputation.Value);
+
+        /// <summary>The spring tax, paid (over 0) or not (under 0), on the stone's game. The season's limit doesn't count it.</summary>
+        internal static void Taxed(SettlementBanner b, int amount)
+        {
+            if (amount > 0) Give(b, amount);
+            else Lose(b, -amount);
+        }
 
         private static void Give(SettlementBanner b, int amount)
         {

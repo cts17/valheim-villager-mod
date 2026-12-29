@@ -84,6 +84,9 @@ namespace Villagers
         public static ConfigEntry<bool> SettlementWinter, WinterDeaths;
         public static ConfigEntry<int> WinterWood, WinterSickDays, WinterDeathDays, WinterDeathsADay, WinterWarnDays, WinterGoodDay, WinterBadDay, WinterDeathReputation;
         public static ConfigEntry<float> WinterColdUnhappiness;
+        public static ConfigEntry<bool> SpringTax, TaxSteward;
+        public static ConfigEntry<string> TaxRates;
+        public static ConfigEntry<int> TaxPaid, TaxUnpaid, TaxWarnDays;
         public static ConfigEntry<CouplesMode> Couples;
         public static ConfigEntry<string> CourtGifts;
         public static ConfigEntry<float> MarriedHappiness, ApartUnhappiness, QuarrelUnhappiness, GriefUnhappiness;
@@ -1199,6 +1202,14 @@ namespace Villagers
             WinterGoodDay = Admin(cfg, c41, "WinterGoodDay", 3, "With SettlementReputation, the reputation for a winter day on which nobody was cold or hungry. ReputationSeasonMax doesn't limit it.");
             WinterBadDay = Admin(cfg, c41, "WinterBadDay", 3, "With SettlementReputation, the reputation lost on a winter day when a third of the villagers or more were cold or hungry.");
             WinterDeathReputation = Admin(cfg, c41, "WinterDeathReputation", 5, "With SettlementReputation, the reputation lost for each villager who dies of cold or hunger.");
+            SpringTax = Admin(cfg, c41, "SpringTax", false,
+                "Each settlement is taxed on the first morning of spring, for each worker and each building sign, and has all spring to pay on its Year page. With SettlementReputation, paying earns reputation and not paying costs some. What's owed when summer comes is added to the next spring's tax. " +
+                "The first spring is free, and so is one that nobody played. Needs the Seasons mod, counting game days.");
+            TaxRates = Admin(cfg, c41, "TaxRates", "10,15,20,25,30,35,40", "Coins for each worker and each building sign, in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Fields, forests and pens are free.");
+            TaxPaid = Admin(cfg, c41, "TaxPaid", 20, "With SettlementReputation, the reputation for a spring tax paid in full before summer, for a spring of 10 days. A shorter or longer one gives as much less or more. ReputationSeasonMax doesn't limit it.");
+            TaxUnpaid = Admin(cfg, c41, "TaxUnpaid", 20, "With SettlementReputation, the reputation lost when summer comes and the tax isn't all paid, for a spring of 10 days.");
+            TaxSteward = Admin(cfg, c41, "TaxSteward", true, "A Steward at work pays the tax on the last day of spring, if the settlement's chests hold all of it.");
+            TaxWarnDays = Admin(cfg, c41, "TaxWarnDays", 3, "In the last days of spring, this many, you're reminded each day of tax still to pay. 0: no reminders.");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. While a worker is out of reach of the players there, it goes on running that part. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");

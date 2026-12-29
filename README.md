@@ -296,6 +296,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Settlement stone:** Place it to claim an area with a range you can adjust, then run everything from its window.
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
 - **Winter:** With the Seasons mod, turn on `SettlementWinter` to make winter hard. Every house burns wood each morning, the fields stand still, and villagers left cold or hungry for days fall ill or die. The Year page counts what you still need. Off unless you choose it.
+- **Spring tax:** With the Seasons mod, turn on `SpringTax` and each settlement pays for its workers and buildings every spring. Pay from the Year page, or leave it to a Steward. Off unless you choose it.
 - **Reputation:** Turn on `SettlementReputation` to grow without bosses. Quests, raids held off, feasts and each boss's first defeat earn a settlement its name, and that name opens the next tier. Off unless you choose it.
 - **Families:** Turn on `Families` and close friends court, ask your blessing and marry of an evening. Couples share a House, and may be blessed with children who grow up, learn a trade and take up work. Weddings wait for whoever is on a trip, and one parent stays home with the children. You can court a villager yourself, too. Off unless you choose it.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
@@ -454,4 +455,4 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Other mods' items:** Modded weapons, armor and food work, and traders can sell modded goods.
 - **Built-in support:** Works with Epic Loot, Better Archery, AzuAutoStore, Recycle_N_Reclaim, Useful Paths and several others.
 - **Tuning:** Performance modes, movable windows and editable lists let you adjust the mod.
-- **Admin commands:** Server admins can spawn a wanderer, set a villager's level, set a settlement's reputation skip ahead in a family's life, or see how a settlement gets through winter (`vlg_year`).
+- **Admin commands:** Server admins can spawn a wanderer, set a villager's level, set a settlement's reputation skip ahead in a family's life, or see how a settlement gets through the year (`vlg_year`).

@@ -36,6 +36,7 @@ namespace Villagers.Tests
             ReputationRulesTests.Register(tests);
             FamilyRulesTests.Register(tests);
             WinterRulesTests.Register(tests);
+            TaxRulesTests.Register(tests);
             BedRulesTests.Register(tests);
             ShiftRulesTests.Register(tests);
             PartyRulesTests.Register(tests);

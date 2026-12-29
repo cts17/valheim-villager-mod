@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.10.0
+
+Everyone needs this version, including a dedicated server.
+
+Nothing changes until you turn `SpringTax` on. It needs the Seasons mod. It works with or without `SettlementWinter`.
+
+- **A tax each spring.** On the first morning of spring each settlement gets its bill: a set amount for each worker and each building sign. It's 10 coins at a Camp and 5 more with every tier, up to 40 at a Town. Fields, forests and pens are free. Children don't count.
+- **All spring to pay.** Press Pay on the Year page. The coins come from the settlement's chests, the Market's first, then from your own pack. If you can't pay it all, pay part of it now and the rest later.
+- **The Steward sees to it.** With one at work, they pay it on the last day of spring if the chests hold all of it. In the last three days you're reminded.
+- **Not paying.** What's still owed when summer comes is added to the next spring's tax, with no interest.
+- **Reputation.** With `SettlementReputation` on, paying in full gives 20 and not paying costs 20. Both go by how long your springs are, and the season's limit of 40 doesn't count them.
+- **Who may pay.** Whoever may raise the settlement: whoever built its stone or has a villager at work there.
+- **The first spring is free**, for a new settlement and for one where you've just turned this on.
+- **Springs you don't play** bring no tax. Come home after two years and there's one bill, not three.
+- **Every amount is a setting**, under `13 - The year`.
+- **For testing.** Server admins can type `vlg_year tax` in spring to get the bill at once.
+
 ## 1.9.0
 
 Everyone needs this version, including a dedicated server.

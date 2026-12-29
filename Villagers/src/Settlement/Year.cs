@@ -12,7 +12,7 @@ namespace Villagers
         internal const string TestRpc = "VLG_YearTest";
 
         /// <summary>Anything of the year is on: the Year page shows.</summary>
-        public static bool Shown => Winter.Wanted;
+        public static bool Shown => Winter.Wanted || Tax.Wanted;
 
         /// <summary>Its people: whoever built the stone, and whoever has a villager at work here.</summary>
         internal static HashSet<long> PlayersOf(SettlementBanner b)
@@ -42,7 +42,11 @@ namespace Villagers
 
         // ---------- vlg_year, for testing ----------
 
-        internal static void Register() => ZRoutedRpc.instance.Register<ZDOID, string, long, int>(AskRpc, RPC_Ask);
+        internal static void Register()
+        {
+            ZRoutedRpc.instance.Register<ZDOID, string, long, int>(AskRpc, RPC_Ask);
+            Tax.Register(); // coins that come back
+        }
 
         /// <summary>Through the server, which checks you're an admin, as vlg_reputation does.</summary>
         internal static void AskTest(SettlementBanner b, string what, long id, int number)
@@ -70,6 +74,7 @@ namespace Villagers
             if (sender != Net.ServerUid && !(Net.IsServer && sender == Net.MyUid)) return;
             if (b == null || b.NView == null || !b.NView.IsValid() || !b.NView.IsOwner()) return;
             Winter.Test(b, what, id, number);
+            Tax.Test(b, what);
         }
     }
 
@@ -77,7 +82,7 @@ namespace Villagers
     internal class YearCommand : Jotunn.Entities.ConsoleCommand
     {
         public override string Name => "vlg_year";
-        public override string Help => "Shows how the settlement you stand in gets through the year. As an admin: 'ready' has its next winter count in full, 'hardship Leif 3' sets a villager's hardship. Usage: vlg_year [ready | hardship <name> <number>]";
+        public override string Help => "Shows how the settlement you stand in gets through the year. As an admin: 'ready' has its next winter count in full, 'hardship Leif 3' sets a villager's hardship, 'tax' sends this spring's bill now. Usage: vlg_year [ready | hardship <name> <number> | tax]";
 
         public override void Run(string[] args)
         {
@@ -85,17 +90,19 @@ namespace Villagers
             if (p == null) return;
             void Print(string s) { foreach (string line in s.Split('\n')) global::Console.instance.Print(line); }
             SettlementBanner b = SettlementBanner.FindCovering(p.transform.position);
-            if (!Year.Shown) { Print("Nothing of the year is on (SettlementWinter)."); return; }
+            if (!Year.Shown) { Print("Nothing of the year is on (SettlementWinter, SpringTax)."); return; }
             if (!Seasons.Year(out YearRules.Now now, out string why)) { Print((why.Length > 0 ? why : "No season yet") + "."); return; }
             if (b == null) { Print("Not in a settlement."); return; }
             if (args.Length == 0)
             {
                 Print($"{YearRules.Name(now.Season)}, day {now.Day} of {now.Length} (world day {now.World}).");
                 if (Winter.Wanted) Print(Winter.Report(b, now));
+                if (Tax.Wanted) Print(Tax.Report(b, now));
                 return;
             }
             if (!(ZNet.instance.IsServer() || Jotunn.Managers.SynchronizationManager.Instance.PlayerIsAdmin)) { Print("Only admins can do that."); return; }
             string what = args[0].ToLowerInvariant();
+            if (what == "tax") { if (Tax.Wanted && now.Season == YearRules.Spring) Year.AskTest(b, what, 0L, 0); else Print("Only in spring, with SpringTax on."); return; }
             if (what == "ready") { Year.AskTest(b, what, 0L, 0); Print("The settlement's next winter counts in full."); return; }
             if (what == "hardship" && args.Length >= 3 && int.TryParse(args[args.Length - 1], out int n))
             {

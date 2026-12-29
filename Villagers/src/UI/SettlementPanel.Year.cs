@@ -15,7 +15,7 @@ namespace Villagers
         {
             if (!Year.Shown) return;
             bool ok = Seasons.Year(out YearRules.Now now, out _);
-            Tag(page, "year", "Year\nThe seasons, what winter needs", ok ? YearRules.Name(now.Season) : "", ok && YearIssues(now).Count > 0);
+            Tag(page, "year", "Year\nThe season, winter's stores, the tax", ok ? YearRules.Name(now.Season) : "", ok && YearIssues(now).Count > 0);
         }
 
         private void YearPage(Page page)
@@ -25,11 +25,11 @@ namespace Villagers
             {
                 m.Text(why.Length > 0 ? why : "No season yet", true);
                 b.Head(SeasonIcon(YearRules.Fall), "The year", "Waiting");
-                b.Text("Winter's hardship is on hold. Nothing is lost.");
+                b.Text("What hangs on the seasons is on hold. Nothing is lost.");
                 b.More("It needs the Seasons mod on the server and on every PC, counting game days.");
                 return;
             }
-            Hugin.Tip(Hugin.Winter);
+            Hugin.Tip(Winter.Wanted ? Hugin.Winter : Hugin.Tax);
             b.Head(SeasonIcon(now.Season), YearRules.Name(now.Season), $"Day {now.Day}/{now.Length}");
             int next = (now.Season + 1) % 4;
             b.Fact(YearRules.Name(next), now.Left == 1 ? "Tomorrow" : $"In {now.Left} days");
@@ -39,7 +39,41 @@ namespace Villagers
                 b.Fact("Reputation", Reputation.Of(m_banner).ToString()).About = Reputation.Earns();
                 b.Fact("This season", Reputation.Season(m_banner)).About = Reputation.SeasonAbout();
             }
+            if (Tax.Wanted) TaxParts(m, b, page.Foot, now);
             if (Winter.Wanted) WinterParts(m, b, now);
+        }
+
+        private void TaxParts(Parts m, Parts b, Parts f, YearRules.Now now)
+        {
+            TaxRules.Book k = Tax.BookOf(m_banner);
+            m.Cap("Spring tax");
+            Sprite coins = UiKit.ItemIcon("Coins");
+            string each = $"{Tax.WorkersOf(m_banner)} workers and {Tax.BuildingsOf(m_banner)} buildings, {Tax.RateOf(m_banner)} coins each";
+            if (now.Season == YearRules.Spring && k.Open)
+            {
+                Row r = m.Row(coins, k.Total == 0 ? "No tax this spring" : k.Left == 0 ? "Paid" : $"{k.Left} coins to pay",
+                    k.Left > 0 ? now.Left == 1 ? "Last day" : $"{now.Left} days left" : k.Total == 0 ? "The first spring is free" : "", k.Total > 0 ? $"{k.Paid}/{k.Total}" : "", false, null);
+                r.RightColor = k.Left == 0 ? KitLook.Good : KitLook.Needs;
+                r.About = k.Debt > 0 ? $"{k.Tax} for this spring\n{k.Debt} from before" : "Billed on the first morning of spring";
+                if (k.Left > 0)
+                {
+                    Hugin.Tip(Hugin.Tax);
+                    int chests = Tax.InChests(m_banner), pack = Me != null ? Me.GetInventory().CountItems("$item_coins") : 0, mine = TaxRules.FromPack(k.Left, chests, pack), there = Mathf.Min(k.Left, chests);
+                    b.Fact("From the chests", $"{there} coins").About = "The Market's first";
+                    b.Fact("From you", $"{mine} coins", there + mine < k.Left ? KitLook.Needs : (Color?)null);
+                    int pay = there + mine;
+                    f.Big($"Pay {pay}\nPay {pay} coins of tax", () => Tax.Pay(Me, m_banner), pay > 0 && Tax.MayPay(Me, m_banner));
+                    if (!Tax.MayPay(Me, m_banner)) f.Note("Builder or employers only");
+                }
+            }
+            else
+            {
+                Row r = m.Row(coins, k.Met || k.Debt > 0 ? $"About {Tax.BillOf(m_banner) + k.Debt} coins" : "The first spring is free", k.Debt > 0 ? $"{k.Debt} still owed from before" : "Next spring", "", false, null);
+                r.About = each;
+                if (k.Debt > 0) r.SubColor = KitLook.Needs;
+            }
+            string steward = VillagerConfig.TaxSteward.Value ? " A Steward pays it on the last day if the chests hold enough." : "";
+            b.More($"The tax asks {Tax.RateOf(m_banner)} coins for each worker and each building sign. Fields are free." + steward);
         }
 
         private void WinterParts(Parts m, Parts b, YearRules.Now now)
@@ -87,6 +121,17 @@ namespace Villagers
         private List<Issue> YearIssues(YearRules.Now now)
         {
             var l = new List<Issue>();
+            if (Tax.Wanted && now.Season == YearRules.Spring && Tax.BookOf(m_banner) is TaxRules.Book t && t.Open && t.Left > 0)
+                l.Add(new Issue
+                {
+                    Id = "tax", Icon = UiKit.ItemIcon("Coins"), Name = "Spring tax", Sub = $"{t.Left} coins to pay", Right = now.Left == 1 ? "Today" : $"{now.Left} days", Color = now.Left <= 3 ? KitLook.Bad : KitLook.Needs,
+                    Show = (b, f) =>
+                    {
+                        b.Head(UiKit.ItemIcon("Coins"), "Spring tax", $"{t.Left} coins to pay");
+                        b.Text(now.Left == 1 ? "Today is the last day" : $"{now.Left} days left");
+                        f.Big("Year", () => GoTo(Tab.Overview, "year"));
+                    }
+                });
             if (!Winter.Wanted) return l;
             WinterRules.Book k = Winter.BookOf(m_banner);
             foreach (WinterRules.Body x in k.Bodies.Where(x => WinterRules.IsSick(x.Points, Winter.Amounts) && x.Gain > 0).OrderByDescending(x => x.Points))
@@ -122,7 +167,7 @@ namespace Villagers
                     Show = (b, f) =>
                     {
                         b.Head(SeasonIcon(YearRules.Winter), winter ? "Winter's stores" : "Winter is coming", winter ? $"{now.Left} left" : $"In {now.Left} days");
-                        foreach (string t in lacks) b.Text(t);
+                        foreach (string x in lacks) b.Text(x);
                         f.Big("Year", () => GoTo(Tab.Overview, "year"));
                     }
                 });
