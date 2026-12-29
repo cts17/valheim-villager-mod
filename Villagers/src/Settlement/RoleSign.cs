@@ -679,6 +679,9 @@ namespace Villagers
                 {
                     if (p == null) continue;
                     seen.Add(p);
+                    // joined to a neighbour with a sign of its own, or two signs in one longhouse: each counts what's its own
+                    RoleSign its = Owning(p.transform.position);
+                    if (its != null && its != this) continue;
                     if (!NeedsRoof || UnderRoof(p.transform.position)) list.Add(p);
                 }
                 // Loose furniture inside the walls that touches nothing of the building.
