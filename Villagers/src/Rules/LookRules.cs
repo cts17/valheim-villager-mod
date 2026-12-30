@@ -5,13 +5,14 @@ using System.Linq;
 namespace Villagers
 {
     /// <summary>
-    /// The job outfits as they come with the mod, which pieces take a dye, and how a looks file from before 1.6.3 gets
+    /// The job outfits as they come with the mod, which pieces take a dye, and how a looks file with older outfits gets
     /// the new ones. Text only, nothing of the game's.
     /// </summary>
     internal static class LookRules
     {
-        /// <summary>Which outfits a file holds (settings, outfits). A file without the line is from before 1.6.3: 1.</summary>
-        public const int Outfits = 2;
+        /// <summary>Which outfits a file holds (settings, outfits). A file without the line is from before 1.6.3: 1.
+        /// 2 is the first 1.6.3 test build. Raise it when a default outfit changes, and put the old one in OldOutfits.</summary>
+        public const int Outfits = 3;
         public const string OutfitsKey = "outfits";
 
         // ---------- one choice: "Item colour man" ----------
@@ -54,7 +55,7 @@ namespace Villagers
             "HelmetMage_Ashlands", "ArmorMageChest_Ashlands", "ArmorMageLegs_Ashlands", "HelmetPadded", "ArmorPaddedCuirass", "ArmorPaddedGreaves",
         }.Concat(Enumerable.Range(1, 10).Select(i => "ArmorDress" + i)).Concat(Enumerable.Range(1, 10).Select(i => "ArmorTunic" + i)));
 
-        // ---------- the outfits before 1.6.3 ----------
+        // ---------- older outfits ----------
 
         /// <summary>Job, helmet, chest, legs, then every cape it came with (the first test builds had one on most).</summary>
         private static readonly string[][] Before =
@@ -77,15 +78,28 @@ namespace Villagers
             new[] { "Trader", "HelmetHat9", "ArmorMageChest_Ashlands", "ArmorLeatherLegs", "none", "CapeAsksvin" },
         };
 
+        /// <summary>The first 1.6.3 test build's, only the ones that have changed since.</summary>
+        private static readonly string[][] FirstTest =
+        {
+            new[] { "Farmer", "HelmetStrawHat", "ArmorHarvester1 man | ArmorHarvester2 woman", "ArmorLeatherLegs", "none" },
+            new[] { "Gatherer", "HelmetMidsummerCrown", "ArmorTunic7 man | ArmorDress7 woman", "ArmorLeatherLegs", "none" },
+        };
+
+        /// <summary>By the file's number (from 1): the outfits in it that have changed since.</summary>
+        private static readonly string[][][] OldOutfits = { Before, FirstTest };
+
         private static readonly string[] Slots = { "helmet", "chest", "legs", "cape" };
 
         private static string Plain(string value) =>
             string.Join(" ", (value ?? "").Replace("|", " | ").Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
 
-        /// <summary>The slots given are exactly what this job wore before 1.6.3.</summary>
-        private static bool AsBefore(string job, Dictionary<string, string> slots)
+        /// <summary>What this job wore in the given older outfits, or null when that hasn't changed since.</summary>
+        private static string[] Worn(string[][] outfits, string job) =>
+            outfits.FirstOrDefault(o => o[0].Equals(job, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>The slots given are exactly that older outfit.</summary>
+        private static bool Same(string[] old, Dictionary<string, string> slots)
         {
-            string[] old = Before.FirstOrDefault(o => o[0].Equals(job, StringComparison.OrdinalIgnoreCase));
             if (old == null || slots.Count != Slots.Length) return false;
             for (int i = 0; i < 3; i++)
                 if (!slots.TryGetValue(Slots[i], out string v) || Plain(v) != Plain(old[i + 1])) return false;
@@ -125,7 +139,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A looks file from before 1.6.3, with the new outfit for every job still in its old one. A job the player
+        /// A looks file with older outfits, with the new outfit for every job still in its old one. A job the player
         /// changed stays as it is (its name goes in kept), and so do a job they took out and every setting. Null when
         /// the file already has these outfits: a job set back to its old outfit after that stays so too.
         /// </summary>
@@ -133,7 +147,7 @@ namespace Villagers
         {
             string[] lines = (text ?? "").Replace("\r", "").Split('\n');
             string section = "";
-            int settings = -1;
+            int settings = -1, marked = -1, from = 1;
             for (int n = 0; n < lines.Length; n++)
             {
                 if (!YamlText.Split(lines[n], out int indent, out string key, out string value)) continue;
@@ -143,23 +157,33 @@ namespace Villagers
                     if (section == "settings" && settings < 0) settings = n;
                 }
                 else if (section == "settings" && key.Equals(OutfitsKey, StringComparison.OrdinalIgnoreCase)
-                         && int.TryParse(value, out int has) && has >= Outfits) return null;
+                         && int.TryParse(value, out int has))
+                {
+                    if (has >= Outfits) return null;
+                    marked = n;
+                    from = Math.Max(1, has);
+                }
             }
+            string[][] older = OldOutfits[from - 1];
 
             string[] fresh = DefaultText.Replace("\r", "").Split('\n');
             var news = Blocks(fresh).ToDictionary(b => b.Job, StringComparer.OrdinalIgnoreCase);
             var outLines = new List<string>(lines);
             List<Block> had = Blocks(lines);
+            string mark = $"  {OutfitsKey}: {Outfits}                  # the 1.6.3 outfits are in; 'man' or 'woman' after a piece says who wears it";
+            // in place, so the jobs' line numbers stay right wherever the settings stand
+            if (marked >= 0) outLines[marked] = mark;
+            else if (settings >= 0) outLines[settings] += "\n" + mark;
+            else outLines[0] = "settings:\n" + mark + "\n\n" + outLines[0];
             foreach (Block b in Enumerable.Reverse(had)) // from the bottom, so the line numbers above stay right
             {
                 bool twice = had.Count(o => o.Job.Equals(b.Job, StringComparison.OrdinalIgnoreCase)) > 1;
-                if (b.Odd || twice || !AsBefore(b.Job, b.Slots) || !news.TryGetValue(b.Job, out Block to)) { kept?.Insert(0, b.Job); continue; }
+                string[] old = Worn(older, b.Job);
+                if (old == null && from > 1) continue; // nothing new for this job since
+                if (b.Odd || twice || !Same(old, b.Slots) || !news.TryGetValue(b.Job, out Block to)) { kept?.Insert(0, b.Job); continue; }
                 outLines.RemoveRange(b.From, b.To - b.From + 1);
                 outLines.InsertRange(b.From, fresh.Skip(to.From).Take(to.To - to.From + 1));
             }
-            string mark = $"  {OutfitsKey}: {Outfits}                  # the 1.6.3 outfits are in; 'man' or 'woman' after a piece says who wears it";
-            if (settings >= 0) outLines.Insert(settings + 1, mark);
-            else outLines.InsertRange(0, new[] { "settings:", mark, "" });
             return string.Join("\n", outLines);
         }
 
@@ -176,7 +200,7 @@ namespace Villagers
 # Edits are read while you play. In multiplayer the server's file counts.
 
 settings:
-  outfits: 2                  # which outfits these are; leave it, or jobs in their old outfit get the new one again
+  outfits: 3                  # which outfits these are; leave it, or jobs in their old outfit get the new one again
   jobLooks: true
   realGearInFight: true       # while fighting, show what they really wear
   fightHold: 8                # seconds after a fight before the look comes back
@@ -211,8 +235,8 @@ jobs:
     cape: none
   Farmer:
     helmet: HelmetStrawHat
-    chest: ArmorHarvester1 man | ArmorHarvester2 woman # harvest tunic or dress
-    legs: ArmorLeatherLegs
+    chest: ArmorTunic7 man | ArmorDress7 woman # gold like ripe barley, green sleeves
+    legs: ArmorWolfLegs man | ArmorLeatherLegs woman # baggy tan trousers, wrapped shins; plain ones under the dress
     cape: none
   Keeper:
     helmet: HelmetHat8            # grey wool cap, fur brim
@@ -221,9 +245,9 @@ jobs:
     cape: none
   Gatherer:
     helmet: HelmetMidsummerCrown
-    chest: ArmorTunic7 man | ArmorDress7 woman # yellow over green
-    legs: ArmorLeatherLegs
-    cape: none
+    chest: ArmorRootChest         # bark, moss and roots
+    legs: ArmorFenringLegs        # dark brown, tied with cord
+    cape: CapeLinen deepmoss
   Fisher:
     helmet: HelmetFishingHat      # brimmed hat with a lure
     chest: ArmorTunic2            # blue tunic, brown wool mantle
