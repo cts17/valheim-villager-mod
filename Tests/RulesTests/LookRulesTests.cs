@@ -133,22 +133,33 @@ namespace Villagers.Tests
             T.False(read.ContainsKey("Miner"), "a job they took out stays out");
             T.Eq("HelmetHat3", read["Woodcutter"]["helmet"], "the rest are new");
             T.Eq("false", read[""]["jobLooks"], "settings stay");
-            T.Eq("3", read[""]["outfits"], "and it's marked");
+            T.Eq("4", read[""]["outfits"], "and it's marked");
             // back to the old outfit by hand, afterwards: it stays
             string back = now.Replace("helmet: HelmetHat3 ", "helmet: HelmetAshlandsMediumHood ");
             T.True(LookRules.Upgrade(back, kept) == null, "their choice from now on");
-            T.True(LookRules.Upgrade("jobs:\n  Cook:\n    chest: ArmorTunic1\n", kept).StartsWith("settings:\n  outfits: 3"), "no settings at all: marked anyway");
-            T.True(LookRules.Upgrade("", kept).Contains("outfits: 3"), "an empty file is fine");
+            T.True(LookRules.Upgrade("jobs:\n  Cook:\n    chest: ArmorTunic1\n", kept).StartsWith("settings:\n  outfits: 4"), "no settings at all: marked anyway");
+            T.True(LookRules.Upgrade("", kept).Contains("outfits: 4"), "an empty file is fine");
+        }
+
+        /// <summary>A default file as an earlier 1.6.3 test build wrote it.</summary>
+        private static string TestBuild(int mark, params string[] blocks)
+        {
+            string text = LookRules.DefaultText.Replace("\r", "").Replace("outfits: 4 ", "outfits: " + mark + " ");
+            foreach (string b in blocks)
+            {
+                string[] lines = text.Split('\n');
+                int at = Array.IndexOf(lines, b.Substring(0, b.IndexOf('\n')));
+                text = string.Join("\n", lines.Take(at)) + "\n" + b + string.Join("\n", lines.Skip(at + 5));
+            }
+            return text;
         }
 
         private static void FirstTest()
         {
             var kept = new List<string>();
-            string first = LookRules.DefaultText.Replace("\r", "").Replace("outfits: 3 ", "outfits: 2 ");
-            int farmer = first.IndexOf("  Farmer:"), keeper = first.IndexOf("  Keeper:"), gatherer = first.IndexOf("  Gatherer:"), fisher = first.IndexOf("  Fisher:");
-            first = first.Substring(0, farmer) + Farmer + first.Substring(keeper, gatherer - keeper) + Gatherer + first.Substring(fisher);
+            string first = TestBuild(2, Hunter, Steward, Farmer, Gatherer);
             string now = LookRules.Upgrade(first, kept);
-            T.Eq(Same(LookRules.DefaultText), Same(now), "the Farmer and Gatherer in their newest");
+            T.Eq(Same(LookRules.DefaultText), Same(now), "the four in their newest");
             T.Eq(0, kept.Count, "none left behind");
             T.Eq(1, now.Split('\n').Count(l => l.Trim().StartsWith("outfits:")), "marked once");
             T.True(LookRules.Upgrade(now, kept) == null, "and only once");
@@ -161,7 +172,18 @@ namespace Villagers.Tests
             T.Eq("HelmetHat7", read["Farmer"]["helmet"], "their hat stays");
             T.Eq("ArmorHarvester1 man | ArmorHarvester2 woman", read["Farmer"]["chest"], "with the rest of it");
             T.Eq("HelmetAshlandsMediumHood", read["Woodcutter"]["helmet"], "an old outfit put back by hand stays");
-            T.Eq("ArmorRootChest", read["Gatherer"]["chest"], "the Gatherer is new");
+            T.Eq("ArmorHarvester1 man | ArmorHarvester2 woman", read["Gatherer"]["chest"], "the Gatherer is new");
+            T.Eq("HelmetAshlandsMediumHood", read["Hunter"]["helmet"], "so is the Hunter");
+
+            // the second one
+            kept.Clear();
+            string second = TestBuild(3, Hunter, Steward, Farmer2, Gatherer2);
+            now = LookRules.Upgrade(second, kept);
+            T.Eq(Same(LookRules.DefaultText), Same(now), "the second build's four too");
+            T.Eq(0, kept.Count, "none left behind there either");
+            read = Read(LookRules.Upgrade(second.Replace("CapeLinen darkheather", "CapeLinen gold"), kept));
+            T.Eq("Steward", string.Join(",", kept), "a changed Steward is kept");
+            T.Eq("CapeLinen gold", read["Steward"]["cape"], "cape and all");
 
             // the settings below the jobs
             int jobs = first.IndexOf("jobs:");
@@ -170,9 +192,17 @@ namespace Villagers.Tests
             T.True(LookRules.Upgrade(LookRules.Upgrade(turned, kept), kept) == null, "marked there too");
         }
 
-        /// <summary>The two as the first 1.6.3 test build wrote them.</summary>
+        /// <summary>As the first 1.6.3 test build wrote them.</summary>
         private const string Farmer =
 "  Farmer:\n    helmet: HelmetStrawHat\n    chest: ArmorHarvester1 man | ArmorHarvester2 woman # harvest tunic or dress\n    legs: ArmorLeatherLegs\n    cape: none\n";
+        private const string Hunter =
+"  Hunter:\n    helmet: HelmetBerserkerHood   # a bear's head\n    chest: ArmorAshlandsMediumChest # green shirt under a leather bib\n    legs: ArmorAshlandsMediumlegs # grey trousers, laced boots\n    cape: none\n";
+        private const string Steward =
+"  Steward:\n    helmet: HelmetHat10           # purple cap\n    chest: ArmorPaddedCuirass deepheather # quilted coat, gold studs\n    legs: ArmorPaddedGreaves deepheather\n    cape: CapeLinen darkheather\n";
+        private const string Farmer2 =
+"  Farmer:\n    helmet: HelmetStrawHat\n    chest: ArmorTunic7 man | ArmorDress7 woman # gold like ripe barley, green sleeves\n    legs: ArmorWolfLegs man | ArmorLeatherLegs woman # baggy tan trousers, wrapped shins; plain ones under the dress\n    cape: none\n";
+        private const string Gatherer2 =
+"  Gatherer:\n    helmet: HelmetMidsummerCrown\n    chest: ArmorRootChest         # bark, moss and roots\n    legs: ArmorFenringLegs        # dark brown, tied with cord\n    cape: CapeLinen deepmoss\n";
         private const string Gatherer =
 "  Gatherer:\n    helmet: HelmetMidsummerCrown\n    chest: ArmorTunic7 man | ArmorDress7 woman # yellow over green\n    legs: ArmorLeatherLegs\n    cape: none\n";
 
@@ -183,7 +213,7 @@ namespace Villagers.Tests
             tests.Add(new KeyValuePair<string, Action>("looks: colours and who wears it", Words));
             tests.Add(new KeyValuePair<string, Action>("looks: an older file gets the new outfits", Untouched));
             tests.Add(new KeyValuePair<string, Action>("looks: what the player changed stays", Changed));
-            tests.Add(new KeyValuePair<string, Action>("looks: the first 1.6.3 test build's file gets the newer two", FirstTest));
+            tests.Add(new KeyValuePair<string, Action>("looks: earlier 1.6.3 test builds' files get the newer ones", FirstTest));
         }
 
         /// <summary>The file as 1.0.0 to 1.6.2 wrote it.</summary>

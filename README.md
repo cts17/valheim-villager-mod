@@ -430,7 +430,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Looks and screens
 
-- **Job outfits:** Each job has its own look, from the Hunter's bear head to the Blacksmith's sooty apron, while their real armor still protects them. `villagers.looks.yaml` changes any of them.
+- **Job outfits:** Each job has its own look, from the Hunter's green hood to the Blacksmith's sooty apron, while their real armor still protects them. `villagers.looks.yaml` changes any of them.
 - **New names:** Call anyone you've hired whatever you like, in their window.
 - **Custom looks:** Choose clothes, dyes, hair, beard, colours, shield and cape, with a live preview.
 - **Villager list and map pins:** Find anyone and see their job from a list or on the map.

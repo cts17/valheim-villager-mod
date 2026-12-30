@@ -11,8 +11,8 @@ namespace Villagers
     internal static class LookRules
     {
         /// <summary>Which outfits a file holds (settings, outfits). A file without the line is from before 1.6.3: 1.
-        /// 2 is the first 1.6.3 test build. Raise it when a default outfit changes, and put the old one in OldOutfits.</summary>
-        public const int Outfits = 3;
+        /// 2 and 3 are the first 1.6.3 test builds. Raise it when a default outfit changes, and put the old one in OldOutfits.</summary>
+        public const int Outfits = 4;
         public const string OutfitsKey = "outfits";
 
         // ---------- one choice: "Item colour man" ----------
@@ -78,15 +78,28 @@ namespace Villagers
             new[] { "Trader", "HelmetHat9", "ArmorMageChest_Ashlands", "ArmorLeatherLegs", "none", "CapeAsksvin" },
         };
 
+        private static readonly string[]
+            BearHunter = { "Hunter", "HelmetBerserkerHood", "ArmorAshlandsMediumChest", "ArmorAshlandsMediumlegs", "none" },
+            PlumSteward = { "Steward", "HelmetHat10", "ArmorPaddedCuirass deepheather", "ArmorPaddedGreaves deepheather", "CapeLinen darkheather" };
+
         /// <summary>The first 1.6.3 test build's, only the ones that have changed since.</summary>
         private static readonly string[][] FirstTest =
         {
+            BearHunter, PlumSteward,
             new[] { "Farmer", "HelmetStrawHat", "ArmorHarvester1 man | ArmorHarvester2 woman", "ArmorLeatherLegs", "none" },
             new[] { "Gatherer", "HelmetMidsummerCrown", "ArmorTunic7 man | ArmorDress7 woman", "ArmorLeatherLegs", "none" },
         };
 
+        /// <summary>The second's.</summary>
+        private static readonly string[][] SecondTest =
+        {
+            BearHunter, PlumSteward,
+            new[] { "Farmer", "HelmetStrawHat", "ArmorTunic7 man | ArmorDress7 woman", "ArmorWolfLegs man | ArmorLeatherLegs woman", "none" },
+            new[] { "Gatherer", "HelmetMidsummerCrown", "ArmorRootChest", "ArmorFenringLegs", "CapeLinen deepmoss" },
+        };
+
         /// <summary>By the file's number (from 1): the outfits in it that have changed since.</summary>
-        private static readonly string[][][] OldOutfits = { Before, FirstTest };
+        private static readonly string[][][] OldOutfits = { Before, FirstTest, SecondTest };
 
         private static readonly string[] Slots = { "helmet", "chest", "legs", "cape" };
 
@@ -200,7 +213,7 @@ namespace Villagers
 # Edits are read while you play. In multiplayer the server's file counts.
 
 settings:
-  outfits: 3                  # which outfits these are; leave it, or jobs in their old outfit get the new one again
+  outfits: 4                  # which outfits these are; leave it, or jobs in their old outfit get the new one again
   jobLooks: true
   realGearInFight: true       # while fighting, show what they really wear
   fightHold: 8                # seconds after a fight before the look comes back
@@ -214,10 +227,10 @@ jobs:
     legs: ArmorIronLegs           # baggy dark trousers, strapped boots
     cape: none
   Hunter:
-    helmet: HelmetBerserkerHood   # a bear's head
+    helmet: HelmetAshlandsMediumHood # green hood
     chest: ArmorAshlandsMediumChest # green shirt under a leather bib
-    legs: ArmorAshlandsMediumlegs # grey trousers, laced boots
-    cape: none
+    legs: ArmorLeatherLegs
+    cape: CapeDeerHide            # a deer hide over the shoulders
   Tanner:
     helmet: HelmetLeather
     chest: ArmorLeatherChest
@@ -235,7 +248,7 @@ jobs:
     cape: none
   Farmer:
     helmet: HelmetStrawHat
-    chest: ArmorTunic7 man | ArmorDress7 woman # gold like ripe barley, green sleeves
+    chest: ArmorTunic10 deeprust man | ArmorDress10 deeprust woman # russet homespun, pale trim
     legs: ArmorWolfLegs man | ArmorLeatherLegs woman # baggy tan trousers, wrapped shins; plain ones under the dress
     cape: none
   Keeper:
@@ -244,10 +257,10 @@ jobs:
     legs: ArmorLeatherLegs
     cape: none
   Gatherer:
-    helmet: HelmetMidsummerCrown
-    chest: ArmorRootChest         # bark, moss and roots
-    legs: ArmorFenringLegs        # dark brown, tied with cord
-    cape: CapeLinen deepmoss
+    helmet: HelmetHat7            # twisted headscarf, red
+    chest: ArmorHarvester1 man | ArmorHarvester2 woman # green over linen, pouches on the belt
+    legs: ArmorLeatherLegs
+    cape: none
   Fisher:
     helmet: HelmetFishingHat      # brimmed hat with a lure
     chest: ArmorTunic2            # blue tunic, brown wool mantle
@@ -279,10 +292,10 @@ jobs:
     legs: ArmorDeepNorthMagelegs
     cape: CapeDeepNorth           # pale hide, gold trim
   Steward:
-    helmet: HelmetHat10           # purple cap
-    chest: ArmorPaddedCuirass deepheather # quilted coat, gold studs
-    legs: ArmorPaddedGreaves deepheather
-    cape: CapeLinen darkheather
+    helmet: HelmetHat10 darkwoad  # navy cap
+    chest: ArmorPaddedCuirass     # dark blue quilted coat, gold studs
+    legs: ArmorPaddedGreaves
+    cape: CapeLinen darkmadder    # wine red
   Trader:
     helmet: HelmetHat9            # extravagant cap, orange
     chest: ArmorDeepNorthMediumChest # fur collar, gold knotwork
