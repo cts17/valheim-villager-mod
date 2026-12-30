@@ -504,7 +504,7 @@ jobs:
             {
                 if (__instance.m_nview == null || (ZNet.instance != null && ZNet.instance.IsDedicated())) return; // nobody looks at a dedicated server
                 ZDO z = __instance.m_nview.GetZDO();
-                if (z == null || __instance.GetComponent<Villager>() == null) return;
+                if (z == null || (__instance.GetComponent<Villager>() == null && (Raider.All.Count == 0 || __instance.GetComponent<Raider>() == null))) return;
                 State s = __instance.GetComponent<State>();
                 if (s == null) s = __instance.gameObject.AddComponent<State>();
                 if (Time.time < s.Next) return;

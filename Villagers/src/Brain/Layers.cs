@@ -96,7 +96,7 @@ namespace Villagers
         public override bool Wants()
         {
             if (V.m_humanoid.IsDead() || V.IsDown) return false;
-            if (UseDriver)
+            if (V.IsTestFighter ? V.TestFullBrain : UseDriver) // a stand-in in the battle test: as the test says
             {
                 m_vanilla = false;
                 return V.m_combat.Think();
@@ -109,7 +109,7 @@ namespace Villagers
                 V.m_ai.SetAlerted(false);
                 return false;
             }
-            if (V.InCombat) return true;
+            if (V.InCombat || V.IsTestFighter) return true;
             // Workers look up from their work for enemies (the game's AI does this itself in other modes).
             if (V.CurrentMode == Villager.Mode.Work && !V.Guarding)
             {

@@ -119,7 +119,7 @@ namespace Villagers
                 {
                     if (__instance == null) return;
                     if (__instance.IsBoss()) Reactions.BossFell(__instance);
-                    if (__instance.m_lastHit == null) return;
+                    if (__instance.m_lastHit == null || Raider.Is(__instance)) return; // the battle test counts for nothing
                     Character attacker = __instance.m_lastHit.GetAttacker();
                     Villager v = attacker ? attacker.GetComponent<Villager>() : null;
                     if (v == null || v == __instance.GetComponent<Villager>()) return;

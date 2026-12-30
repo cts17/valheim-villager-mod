@@ -102,6 +102,7 @@ namespace Villagers
             Step("formation", Formation.ResetWorld);
             Step("raid alarm", RaidAlarm.ResetWorld);
             Step("combat", CombatDriver.ResetWorld);
+            Step("battle test", BattleTest.ResetWorld);
             Step("patrol", Patrol.ResetWorld);
             Step("signs", RoleSign.ResetWorld);
             Step("houses", Houses.ResetWorld);

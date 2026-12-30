@@ -133,7 +133,7 @@ namespace Villagers
 
         // ---------- how they are ----------
 
-        public static bool Usable(Villager v) => v != null && v.IsValid && !v.IsDown && v.m_humanoid != null && !v.m_humanoid.IsDead();
+        public static bool Usable(Villager v) => v != null && v.IsValid && !v.IsTestFighter && !v.IsDown && v.m_humanoid != null && !v.m_humanoid.IsDead();
 
         /// <summary>On their feet and still: a gesture won't look wrong.</summary>
         public static bool Standing(Villager v)

@@ -29,6 +29,7 @@ namespace Villagers
             get
             {
                 if (CurrentMode != Mode.Wild) return false;
+                if (IsTestFighter) return true;
                 if (Time.time < m_shooterAt) return m_shooter;
                 m_shooterAt = Time.time + 3f;
                 CombatRole.Role r = CombatRole.Effective(this);

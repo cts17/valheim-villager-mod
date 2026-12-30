@@ -48,18 +48,21 @@ namespace Villagers
             if (hurt != null) DamageWatch.OnDamage(hurt, __1);
             if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // protective villagers
             FocusFire.OnDamage(__instance, hurt, __1);
-            Leveling.OnDamage(__instance, hurt, __1);
+            bool raider = hurt == null && Raider.Is(__instance);
+            if (Raider.All.Count > 0) BattleTest.NoteHit(__instance, __1); // before armor, whoever is hit
+            if (!raider) Leveling.OnDamage(__instance, hurt, __1); // a raider from the battle test teaches nothing
             if (hurt == null)
             {
                 if (__instance is Player p) { Specialisations.OnPlayerHit(p, __1); Faith.OnHit(null, p, __1); } // a Protector nearby; the Religious site's trophy, while blessed
                 else { Ambush(__instance, __1); Specialisations.OnCreatureHit(__instance, __1); } // the attacker's paths
+                if (raider) { VillagerArmor.BeforeRaider(__instance, __1); __state = 1; } // they wear armor as villagers do
                 return true;
             }
 
             __state = 1;
             // what this attack can do, before blocks and armor (a roll that dodges it still learns it)
             Character by = __1.GetAttacker();
-            if (by != null && !(by is Player) && !by.IsTamed() && by.GetComponent<Villager>() == null)
+            if (by != null && !(by is Player) && !by.IsTamed() && by.GetComponent<Villager>() == null && !Raider.Is(by))
                 SwingTimes.LearnHit(by, SwingTimes.CharacterDamage(__1));
             if (!DodgeGuard.Lands(hurt, __1)) return false;
             Specialisations.OnVillagerHit(hurt, __1); // Vanguard, Holdfast, a Protector nearby

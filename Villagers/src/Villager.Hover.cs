@@ -21,6 +21,7 @@ namespace Villagers
             if (hold || !IsValid) return false;
             Player p = user as Player;
             if (p == null) return false;
+            if (IsTestFighter) { p.Message(MessageHud.MessageType.Center, $"{VName} is only here for the battle test"); return true; }
 
             // anyone can help a knocked-out villager up, a wanderer too (before hiring them); finishing a patrol route.
             if (IsDown)
@@ -142,7 +143,7 @@ namespace Villagers
 
         private void RPC_Hire(long sender, long playerId, string playerName)
         {
-            if (!m_nview.IsOwner() || CurrentMode != Mode.Wild) return;
+            if (!m_nview.IsOwner() || CurrentMode != Mode.Wild || IsTestFighter) return;
             Petition.Forget(this); // hired while visiting a settlement
             Zdo.Set(K_Owner, playerId);
             Zdo.Set(K_OwnerName, playerName);

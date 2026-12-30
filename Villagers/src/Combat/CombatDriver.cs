@@ -221,7 +221,7 @@ namespace Villagers
         private bool CheckNews()
         {
             if (m_news) return true;
-            if (Engaged || !V.IsRunHere || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
+            if (Engaged || !V.IsRunHere || (V.CurrentMode == Villager.Mode.Wild && !V.IsTestFighter) || V.IsDown) return false;
             if (V.CurrentMode != Villager.Mode.Follow && V.m_brain != null && V.m_brain.Far && !V.Guarding) return false; // the game's AI fights there
             List<Threats.Entry> all = Threats.All; // rebuilds it when due
             if (Threats.Gen == m_newsGen) return false;
@@ -311,7 +311,7 @@ namespace Villagers
         }
 
         /// <summary>Following you. Companions decide about twice as often and fight harder than other villagers.</summary>
-        internal bool Companion => V.CurrentMode == Villager.Mode.Follow;
+        internal bool Companion => V.CurrentMode == Villager.Mode.Follow || V.IsTestFighter; // the battle test measures companions
 
         /// <summary>The share of the usual waits a companion waits (decisions, gaps between combos).</summary>
         internal float Keen => Companion ? 0.5f : 1f;

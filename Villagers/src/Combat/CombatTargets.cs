@@ -43,7 +43,7 @@ namespace Villagers
             bool passive = stance == Stances.Stance.Passive;
             // "Start fights themselves" off: nothing that isn't after anyone yet, until you strike (your target counts)
             bool waitForYou = !worker && Stances.Applies(V) && Orders.IsOff(V, Orders.K_WaitForYou);
-            if (follow && !holdBack) range *= 1.5f; // companions go further for a fight (30 m normally)
+            if ((follow || V.IsTestFighter) && !holdBack) range *= 1.5f; // companions go further for a fight (30 m normally)
             range *= Traits.SightFactor(V); // sharp-eyed, short-sighted
             range = range * Specialisations.SightFactor(V) + Specialisations.EngageBonus(V); // Sharpshooter, Vanguard
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);

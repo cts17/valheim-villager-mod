@@ -418,7 +418,7 @@ namespace Villagers
             {
                 try
                 {
-                    if (__instance == null || __instance.IsPlayer() || __instance.m_lastHit == null || ZRoutedRpc.instance == null) return;
+                    if (__instance == null || __instance.IsPlayer() || __instance.m_lastHit == null || ZRoutedRpc.instance == null || Raider.Is(__instance)) return; // the battle test counts for nothing
                     if (!(__instance.m_lastHit.GetAttacker() is Player killer)) return;
                     ZNetView nv = killer.GetComponent<ZNetView>();
                     if (nv == null || !nv.IsValid()) return;

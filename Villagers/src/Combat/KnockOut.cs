@@ -132,7 +132,7 @@ namespace Villagers
                 Character by = __0.GetAttacker();
                 float lands = __0.GetTotalDamage() * DamageShare(__instance.transform.position);
                 if (!v.IsDown && by != null && !(by is Player)) v.m_combat?.NoteHitTaken(lands);
-                if (!Enabled) return true;
+                if (!Enabled || v.IsTestFighter) return true; // the battle test's stand-ins die at once
 
                 if (v.IsDown)
                 {
@@ -181,7 +181,7 @@ namespace Villagers
         /// </summary>
         internal static bool CatchDeath(Villager v, HitData lastHit)
         {
-            if (!Enabled || s_finishing || !v.IsRunHere || v.IsDown) return false;
+            if (!Enabled || s_finishing || !v.IsRunHere || v.IsDown || v.IsTestFighter) return false;
             if (s_meantToDie.Remove(v.m_humanoid)) return false;
             if (IsSafe(v)) v.m_humanoid.SetHealth(1f);
             else GoDown(v, lastHit != null ? lastHit.GetAttacker() : null);

@@ -456,6 +456,7 @@ namespace Villagers
             Zdo.Set(K_Biome, tier);
             BiomeHire b = HiringConfig.Current.Tier(tier);
             Leveling.Init(this, b.LevelMin, b.LevelMax); // by biome from
+            if (IsTestFighter) { DressForBattle(); return; } // a stand-in from vlg_battle
             GiveStarterItems(b);
             Errands.Pick(this);
         }

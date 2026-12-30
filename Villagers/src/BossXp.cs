@@ -70,7 +70,7 @@ namespace Villagers
                 {
                     if (!Leveling.On || __instance == null || __instance.IsPlayer() || __instance.GetComponent<Villager>() != null) return;
                     if (__instance.IsBoss()) { Boss(__instance); return; }
-                    if (__instance.IsTamed() || __instance.m_lastHit == null) return;
+                    if (__instance.IsTamed() || __instance.m_lastHit == null || Raider.Is(__instance)) return; // the battle test teaches nothing
                     Character attacker = __instance.m_lastHit.GetAttacker();
                     Villager v = attacker ? attacker.GetComponent<Villager>() : null;
                     if (v == null || !v.IsValid) return;

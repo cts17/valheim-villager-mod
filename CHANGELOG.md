@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.4
+
+Everyone needs this version, including a dedicated server.
+
+**The battle test**
+
+For testing only, and off until you turn on `BattleTest` in the settings. Nothing changes in your game before that.
+
+- **`vlg_battle`.** An admin command that sets down 1 to 20 raiders in front of you: Vikings in the gear of the biome you're in, a fifth of them archers. They run on the game's own simple AI. `vlg_battle 20` is 20 of them against you.
+- **A side of your own.** `vlg_battle 20 20 full` adds 20 stand-ins who think as your companions do. With `simple` they use the game's AI instead, with `mix` eight of them think for themselves.
+- **What it costs.** After each battle you see the frame rate, the worst frame, how much of a frame went to the villagers' planning, how much to the game. It's in the console and the log, plus `VillagersBattleTest.txt` in the BepInEx folder.
+- **It leaves nothing behind.** Raiders and stand-ins are never saved with the world. They drop nothing, can't be hired, live nowhere. Your own villagers have no part in it: it won't start near a settlement or with your companions about.
+- **Armor between Vikings.** At least a quarter of every hit gets through armor when raiders fight you or your villagers. Hits from monsters work as before, and so does your own armor. The setting is `VikingHitShare`, 0 turns it off.
+
+The commands, and what to test in which order, are in `docs/battle-test.md`.
+
 ## 1.6.2
 
 Everyone needs this version, including a dedicated server.

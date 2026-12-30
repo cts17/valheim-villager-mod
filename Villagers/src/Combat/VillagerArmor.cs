@@ -30,6 +30,8 @@ namespace Villagers
         private static Character s_target;   // the villager whose hit is being worked out right now
         private static HitData s_hit;
         private static Villager s_villager;
+        private static Humanoid s_raider;    // or the raider (battle test)
+        private static bool s_vikings;       // the attacker is a Viking too: VikingHitShare
         private static bool s_done;
         private static bool s_wasStaggering;
 
@@ -69,6 +71,8 @@ namespace Villagers
             s_target = null;
             s_hit = null;
             s_villager = null;
+            s_raider = null;
+            s_vikings = false;
             try
             {
                 if (__instance == null || __1 == null || __instance is Player) return;
@@ -79,6 +83,7 @@ namespace Villagers
                 s_target = __instance;
                 s_hit = __1;
                 s_villager = v;
+                s_vikings = Raider.All.Count > 0 && Raider.Is(__1.GetAttacker());
                 s_done = false;
                 s_wasStaggering = __instance.IsStaggering();
 
@@ -88,6 +93,41 @@ namespace Villagers
             {
                 s_target = null;
             }
+        }
+
+        /// <summary>
+        /// The same for a raider (battle test): the game gives a creature no armor for what it wears. From you or a villager it
+        /// lets at least VikingHitShare of a hit through, as theirs does on a villager.
+        /// </summary>
+        internal static void BeforeRaider(Character raider, HitData hit)
+        {
+            After();
+            try
+            {
+                if (hit == null || !(raider is Humanoid h) || h.m_nview == null || !h.m_nview.IsOwner()) return;
+                if (VillagerConfig.PlayerDamageRules.Value) hit.m_backstabBonus = 1f;
+                Character by = hit.GetAttacker();
+                s_raider = h;
+                s_vikings = by != null && (by is Player || by.GetComponent<Villager>() != null);
+                s_target = raider;
+                s_hit = hit;
+                s_done = false;
+                s_wasStaggering = raider.IsStaggering();
+                if (s_resistance == null) Apply(hit);
+            }
+            catch (Exception) { After(); }
+        }
+
+        /// <summary>The player's armor rule, and between Vikings at least VikingHitShare of the hit.</summary>
+        private static void Cut(HitData hit, float armor)
+        {
+            float before = hit.GetTotalDamage();
+            hit.ApplyArmor(armor);
+            if (!s_vikings) return;
+            float after = hit.GetTotalDamage();
+            float factor = BattleRules.ShareFactor(before, after, BattleTest.HitShare);
+            if (factor > 1f) hit.ApplyModifier(factor);
+            BattleTest.NoteArmor(before, after * factor, factor > 1f);
         }
 
         private static void ResistancePostfix(HitData __instance)
@@ -103,11 +143,20 @@ namespace Villagers
             s_target = null;
             s_hit = null;
             s_villager = null;
+            s_raider = null;
+            s_vikings = false;
         }
 
         private static void Apply(HitData hit)
         {
             s_done = true;
+            if (s_raider != null)
+            {
+                if (VillagerConfig.PlayerDamageRules.Value && s_wasStaggering) hit.ApplyModifier(0.5f);
+                float worn = VillagerConfig.ArmorWorks.Value ? BodyArmor(s_raider) * Mathf.Max(0f, VillagerConfig.ArmorScale.Value) : 0f;
+                if (worn > 0f) Cut(hit, worn);
+                return;
+            }
             Villager v = s_villager;
             if (v == null) return;
             float before = hit.GetTotalDamage();
@@ -122,7 +171,7 @@ namespace Villagers
                 armor = BodyArmor(v.m_humanoid) * Mathf.Max(0f, VillagerConfig.ArmorScale.Value);
                 if (armor > 0f)
                 {
-                    hit.ApplyArmor(armor);
+                    Cut(hit, armor);
                     Wear(v.m_humanoid, hit);
                 }
             }

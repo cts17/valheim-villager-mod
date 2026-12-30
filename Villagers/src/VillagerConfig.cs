@@ -42,6 +42,7 @@ namespace Villagers
         public static ConfigEntry<bool> StokerFillFires;
         public static ConfigEntry<string> StokerKilnWood;
         public static ConfigEntry<float> ArmorScale;
+        public static ConfigEntry<bool> BattleTest; public static ConfigEntry<int> VikingHitShare;
         public static ConfigEntry<bool> LandingHold;
         public static ConfigEntry<float> LandingHoldSeconds;
         public static ConfigEntry<bool> AvoidLava;
@@ -746,6 +747,10 @@ namespace Villagers
                 "Villagers' armor takes damage off hits the way a player's does, and worn armor loses durability when hit.");
             ArmorScale = Admin(cfg, c13, "ArmorScale", 1f,
                 "How much of their armor counts for villagers. 1 is the player's rule; lower it if geared villagers feel too hard to kill.");
+            BattleTest = Admin(cfg, c13, "BattleTest", false,
+                "For testing only. On: the admin command vlg_battle sets down raiders, and stand-ins for your side, to measure how a battle runs on this PC. They're never saved with the world, and your own villagers have no part in it. Off: the command does nothing.");
+            VikingHitShare = Admin(cfg, c13, "VikingHitShare", 25,
+                "Between Vikings (raiders against you and your villagers), at least this percent of a hit gets through armor. Hits from monsters stay as they are, and so does your own armor. 0 turns it off. Only the battle test has raiders so far.");
             PlayerDamageRules = Admin(cfg, c13, "PlayerDamageRules", true,
                 "Villagers take hits like a player: no sneak-attack bonus against them, and no double damage while they're staggered.");
             EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");

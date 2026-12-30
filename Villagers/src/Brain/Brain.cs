@@ -40,7 +40,9 @@ namespace Villagers
                 new VoyageLayer(v),   // sailing to a work camp, or bringing a ship
                 new SafetyLayer(v),
                 new HelpLayer(v, true), // a Reviver helps a knocked-out friend up before fighting
+                new BattleLayer(v, true),  // a stand-in in the battle test, before it starts
                 new CombatLayer(v),
+                new BattleLayer(v, false), // and with nobody to fight
                 new HelpLayer(v),     // helping a knocked-out friend up
                 new BoardLayer(v),    // running to the ship that waits for them
                 new RoadLayer(v),     // with a cart on its way to a work camp or back

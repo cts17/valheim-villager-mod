@@ -28,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.6.2";
+        public const string PluginVersion = "1.6.4";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -45,6 +45,7 @@ namespace Villagers
             AddCommand(new ResetPanelsCommand());
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
+            AddCommand(new BattleTestCommand()); // does nothing unless the BattleTest setting is on
 #if VILLAGERS_TEST
             AddCommand(new FightLogCommand()); // test builds only
             AddCommand(new HelmTestCommand()); // steering a ship with nobody at the rudder
@@ -148,6 +149,8 @@ namespace Villagers
             PrefabManager.OnVanillaPrefabsAvailable -= OnVanillaPrefabsAvailable;
             try { VillagerPrefab.Register(); }
             catch (Exception e) { Log.LogError($"Could not create the villager prefab: {e}"); }
+            try { BattleBodies.Register(); }
+            catch (Exception e) { Log.LogError($"Could not create the battle test's bodies: {e}"); }
             try { SettlementBanner.RegisterPiece(); }
             catch (Exception e) { Log.LogError($"Could not create the settlement stone: {e}"); }
             try { AreaMarker.RegisterPieces(); }
@@ -222,6 +225,7 @@ namespace Villagers
             Step("help up", p, q => PlayerHelpUp.Tick(q));
             Step("players down", p, q => PlayerDown.Tick(q)); // on a server too: it runs creatures, who leave them alone
             Step("the fight log", () => FightLog.Tick()); // test builds only
+            Step("the battle test", () => BattleTest.Tick()); // vlg_battle, nothing otherwise
 #if VILLAGERS_TEST
             Step("the helm test", () => HelmTest.Tick());
 #endif
