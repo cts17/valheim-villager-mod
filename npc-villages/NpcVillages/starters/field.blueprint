@@ -1,0 +1,19 @@
+#Name:field (stand-in)
+#Creator:NPC Villages
+#Description:""
+#Category:Blueprints
+#Pieces
+wood_fence;Building;-3.3;0;-4.4;0;0;0;1;null;1;1;1
+wood_fence;Building;-4.4;0;-3.3;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;4.4;0;-3.3;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;-1.1;0;-4.4;0;0;0;1;null;1;1;1
+wood_fence;Building;-4.4;0;-1.1;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;4.4;0;-1.1;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;1.1;0;-4.4;0;0;0;1;null;1;1;1
+wood_fence;Building;-4.4;0;1.1;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;4.4;0;1.1;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;3.3;0;-4.4;0;0;0;1;null;1;1;1
+wood_fence;Building;-4.4;0;3.3;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;4.4;0;3.3;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence;Building;-3.3;0;4.4;0;0;0;1;null;1;1;1
+wood_fence;Building;3.3;0;4.4;0;0;0;1;null;1;1;1

@@ -1,0 +1,18 @@
+#Name:watchtower (stand-in)
+#Creator:NPC Villages
+#Description:""
+#Category:Blueprints
+#Pieces
+wood_pole2;Building;-1;1;-1;0;0;0;1;null;1;1;1
+wood_pole2;Building;-1;1;1;0;0;0;1;null;1;1;1
+wood_pole2;Building;1;1;-1;0;0;0;1;null;1;1;1
+wood_pole2;Building;1;1;1;0;0;0;1;null;1;1;1
+wood_pole2;Building;-1;3;-1;0;0;0;1;null;1;1;1
+wood_pole2;Building;-1;3;1;0;0;0;1;null;1;1;1
+wood_pole2;Building;1;3;-1;0;0;0;1;null;1;1;1
+wood_pole2;Building;1;3;1;0;0;0;1;null;1;1;1
+wood_pole2;Building;-1;5;-1;0;0;0;1;null;1;1;1
+wood_pole2;Building;-1;5;1;0;0;0;1;null;1;1;1
+wood_pole2;Building;1;5;-1;0;0;0;1;null;1;1;1
+wood_pole2;Building;1;5;1;0;0;0;1;null;1;1;1
+wood_floor;Building;0;6;0;0;0;0;1;null;1;1;1

@@ -1,0 +1,16 @@
+# The smallest village there is, to try the mod out: npcv_place test
+# A fire and a hut; bring 20 wood and 10 cooked meat, and a minute later a longhouse goes up. Nobody lives here.
+
+name "Test Camp"
+radius 16
+days 0.03
+inworld no
+
+stage "Found"
+build fire at 0 0
+build hut at -8 2 turn 90
+
+stage "Longhouse"
+food 10
+bring Wood 20
+build longhouse at 0 -9

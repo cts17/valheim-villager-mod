@@ -1,0 +1,71 @@
+# A village, line by line. Edit it as you like, then type npcv_reload in the console (or restart the server).
+# The mod never writes over this file. Delete it to get the mod's own back.
+#
+# Places are in metres from the village's middle: first to the right (x), then to the front (z).
+# turn: degrees clockwise, seen from above. Without it, a building's front looks to the village's front.
+# The buildings are the files in blueprints/. The ones there now are bare stand-ins: put your own over them, under the same name.
+
+name "Meadow Camp"          # a placeholder
+knownfor "bread and honey"
+biome Meadows
+tier 0                      # whose levels and gear its people have: 0 Meadows, 1 Black Forest, 2 Swamp ...
+radius 28                   # nobody else builds within this; 30 at most
+days 1                      # from the last delivery until the next stage goes up
+post at 3 -3
+inworld yes                 # new worlds get some of these
+
+# ---- the first stage is the village as it's found ----
+stage "Struggling"
+build fire at 0 0
+build hut as first_hut at -12 3 turn 90 worn
+build hut as second_hut at 12 3 turn 270 worn
+build storehouse at 12 -7 turn 270 worn
+person elder elder at 2 2
+person first villager at -6 3
+person second villager at 6 3
+
+stage "Fed"
+food 30                     # meals: one cooked boar meat is one, better food counts for more
+bring Wood 100
+build longhouse at 0 -13
+build field at -13.5 -10.5 ground cultivated
+mend first_hut
+mend second_hut
+mend storehouse
+person trader trader at 5 -7 range 2
+person farmer villager at -11 -8
+sell Bread 1 25 daily 5
+sell Honey 1 12 daily 10
+sell CarrotSeeds 3 20
+share CookedMeat 3
+share Honey 2
+
+stage "Safe"
+bring Stone 100
+bring DeerHide 20
+clear Greyling 4
+clear Greydwarf 2
+build palisade at 0 0 ground none
+build watchtower at 7 20
+person gate_guard guard at -3 23
+person tower_guard guard at 5 17
+sell ArrowFlint 20 15
+sell DeerStew 1 30 daily 3
+share CookedMeat 5
+share Honey 3
+share Coins 25
+
+stage "Thriving"
+food 60
+bring RoundLog 40           # core wood
+bring Bronze 20
+build hall at -13 14 turn 135
+build house at 13 13 turn 225
+person smith villager at 10 10
+person hunter villager at -9 10
+move elder at -7 8
+sell BronzeNails 20 40 daily 5
+share CookedMeat 8
+share Honey 5
+share Coins 50
+offer hunter                # one of them may go with a player, once

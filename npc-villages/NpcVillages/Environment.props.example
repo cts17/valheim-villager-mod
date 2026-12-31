@@ -1,0 +1,16 @@
+<!--
+  Copy this file to Environment.props (same folder as NpcVillages.csproj) and set your own paths.
+  Leave a line out to use the default in NpcVillages.csproj.
+-->
+<Project>
+  <PropertyGroup>
+    <!-- The folder that holds valheim_Data. -->
+    <GamePath>/home/YOU/.local/share/Steam/steamapps/common/Valheim</GamePath>
+
+    <!-- The BepInEx folder your game loads. Gale and r2modman keep one per profile. -->
+    <BepInExPath>/home/YOU/.local/share/com.kesomannen.gale/valheim/profiles/Default/BepInEx</BepInExPath>
+
+    <!-- Optional: every build copies NpcVillages.dll here. -->
+    <NpcvDeployDir>$(BepInExPath)/plugins/NpcVillages</NpcvDeployDir>
+  </PropertyGroup>
+</Project>

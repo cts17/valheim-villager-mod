@@ -1,0 +1,67 @@
+# Changelog
+
+## 2.0.0
+
+NPC Villages is numbered 2.x from here on, to keep it apart from Villagers 1.x. This is the version first handed out as 0.6.0; nothing else changed. Not played yet either.
+
+- **Villages build one by one.** A village looks for what it lacks most (beds, food, a kitchen, safety), asks for the goods of the one building that helps, and puts it on a free plot. Each building is earned by itself. The next stage begins once nothing it wants is missing.
+- **Each building is made once** and can stand on any plot it fits. More files for one building take turns.
+- **A house whenever it's crowded,** also after the last stage. The refugees no longer bring a house of their own: they need beds, so the village asks for one.
+- **Building sites:** a building goes up from the ground in a third of a day to a day, with corner poles and a pile of wood and stone. Two villagers work at it by day.
+- **Plots you mark in the game:** `npcv_plot`, and `npcv_plots` to see them. Also new: `npcv_build`, and `npcv_skip stage`. `npcv_skip` now goes one building at a time.
+- **Less work for the game:** its rain and support checks are skipped for village buildings (not with `BuildingsCanBreak` on). `npcv_speed` shows the difference.
+- **One building limit for all villages:** `PiecesPerFrame` (8) was for each village; now they share it.
+- **Reputation:** the goods for a building count as one thing, so it's 5 for a building, not 5 for its wood and 5 for its stone.
+- Villages from 0.5.0 keep what they have. A `meadows.village` you never changed is brought up to date by itself; one you changed works as before.
+- For village files: `need`, `plot`, `was`, `building` (with `file`, `gives`, `bring`, `days`, `most`, `from`, `ground`), `want` in a stage, and `kind build` for a worker.
+
+## 0.5.0
+
+Not played yet either. It goes with Villagers 1.11.0, and works with earlier ones as 0.4.0 did.
+
+- **Your settlement is known for it.** With `SettlementReputation` on in Villagers, helping a village gives your settlement nearest it 5 reputation: for each thing the village asked for once all of it is there, for each errand (the creatures before Safe too), and for each request you pay for with goods. Villagers' limit of 40 a season holds for these too. Goodwill stays what it was: what this one village thinks of you.
+- **Hard winters.** With `SettlementWinter` on in Villagers, two new requests come in winter: firewood and food. Every other question the elder asks then is one of them. One that's still open when spring comes goes away, and nobody minds.
+- For village files: `winter yes` in a request.
+- A `meadows.village` you never changed gets the new requests by itself. To one you changed, copy `cold_hearth` and `thin_soup` over from a fresh one.
+
+## 0.4.0
+
+Not played yet either.
+
+- **A farmer who farms:** sows the village's field plant by plant, hoes while it grows, and brings it in a day and a half later. The crops are pictures only, so nobody can take the harvest.
+- **A cook**, there from the start: works at the fire, then in the longhouse, wherever your building has its cauldron, cooking station or fire.
+- **A fisherman**, from Fed on, in villages with a shore within 60 m. Elsewhere there's no such person and no fish.
+- What they make comes with each share: 2 carrots, a deer stew, 3 raw fish. The fisherman's catch is also in the shop. None of it counts for the next stage. Who's dead, away or has joined a player makes nothing.
+- They work by day. They stop for raids and feasts, and the farmer and the fisherman for a thunderstorm.
+- `npcv_now work`: they work for five minutes whatever the hour, and what grows is ripe.
+- For village files: `worker`, with `kind field`, `cook` or `fish`.
+- The stand-in longhouse has a fire and a cauldron. One that's in your folder already isn't changed.
+- Fixed: the buildings of paths, requests and errands weren't sent to players who join a game. If such a player's game ran the village, those buildings didn't go up there. This was also in 0.2.0 and 0.3.0.
+
+## 0.3.0
+
+Not played yet either.
+
+- **Eight requests** instead of four. New: an old field to rest or to feed, a peddler who may pay you back, a trader who wants to go home, and neighbours who ask for the village's guards. What you answer can now come to something days later, change every share or the shop for good, or send people away for a while.
+- **Eight errands** instead of four, counting the creatures to clear for Safe. New: search the grass for lost herbs, carry a pot of stew without running, hold the old graves while something keeps coming, and light three signal fires at night so that they burn together.
+- New ones and ones you had before take turns, never the same twice in a row, so a village doesn't use everything up in its first weeks.
+- `npcv_now` takes the name of any request or errand, plus `clear` and `later`.
+- An answer that brings raiders never puts off a raid that would have come sooner.
+- For village files: `takes`, `later`, `share`, `sell` and `away` in an answer, `about` in a request, and the errand kinds `search`, `deliver`, `guard` and `beacons`.
+
+## 0.2.0
+
+Not played yet either.
+
+- **Raids:** from its second stage on a village is raided now and then, only while players are there. Winning brings a share; losing costs one, or half a day. Never more.
+- **Requests:** the elder brings problems where every answer costs something. What you answer can bring people and buildings.
+- **Paths:** at its last stage you pick what a village becomes: farming, crafting or fighting. That sets its last building, its shop, its shares and who may join you.
+- **More errands:** find someone who's missing, walk someone to the village, bring back what was stolen.
+- **Ties:** a supply crate at your home that trades with a village by the clock, villagers of yours who lend a hand, and feasts.
+- **Goodwill:** what you do for a village moves its prices.
+- Each of these has its own setting, and all of it is in the village files. A `meadows.village` that you never changed is brought up to date by itself. One that you changed stays as it is.
+- Command `npcv_now`.
+
+## 0.1.0
+
+First version, not played yet: villages that grow in four stages, deliveries, one errand, a trader, shares, someone who may join you, and your own buildings from files.

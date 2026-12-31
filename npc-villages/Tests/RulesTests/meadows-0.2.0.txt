@@ -1,0 +1,245 @@
+# A village, line by line. Edit it as you like, then type npcv_reload in the console (or restart the server).
+# The mod never writes over this file. Delete it to get the mod's own back.
+#
+# Places are in metres from the village's middle: first to the right (x), then to the front (z).
+# turn: degrees clockwise, seen from above. Without it, a building's front looks to the village's front.
+# The buildings are the files in blueprints/. The ones there now are bare stand-ins: put your own over them, under the same name.
+
+name "Meadow Camp"          # a placeholder
+knownfor "bread and honey"
+biome Meadows
+tier 0                      # whose levels and gear its people have: 0 Meadows, 1 Black Forest, 2 Swamp ...
+radius 28                   # nobody else builds within this; 30 at most
+days 1                      # from the last delivery until the next stage goes up
+post at 3 -3
+inworld yes                 # new worlds get some of these
+
+feast CookedDeerMeat 5      # what a feast takes, all at once; without these lines there are none
+feast Honey 5
+feastfrom 2                 # from the second stage on
+raidminutes 5               # how long raiders keep trying
+raidloot 150                # how much they can take: one a second for each of them within 10 m of the middle
+routedays 2                 # one trip of the supply route; half a day more for each kilometre
+
+# What's said at some moments. {village} is its name. The others: request_new, errand_done, errand_failed, raid_over.
+text raid_coming "Smoke on the hills. Raiders are coming for {village}!"
+text raid_won "{village} held! They put a share aside for you"
+text raid_lost "The raiders got away with some of {village}'s things"
+text feast "There's a feast in {village}!"
+
+# ---- the first stage is the village as it's found ----
+stage "Struggling"
+build fire at 0 0
+build hut as first_hut at -12 3 turn 90 worn
+build hut as second_hut at 12 3 turn 270 worn
+build storehouse at 12 -7 turn 270 worn
+person elder elder at 2 2
+person first villager at -6 3
+person second villager at 6 3
+
+stage "Fed"
+food 30                     # meals: one cooked boar meat is one, better food counts for more
+bring Wood 100
+build longhouse at 0 -13
+build field at -13.5 -10.5 ground cultivated
+mend first_hut
+mend second_hut
+mend storehouse
+person trader trader at 5 -7 range 2
+person farmer villager at -11 -8
+sell Bread 1 25 daily 5
+sell Honey 1 12 daily 10
+sell CarrotSeeds 3 20
+share CookedMeat 3
+share Honey 2
+raid Greyling 5             # who comes from this stage on, for one player; more come for more players
+
+stage "Safe"
+bring Stone 100
+bring DeerHide 20
+clear Greyling 4
+clear Greydwarf 2
+build palisade at 0 0 ground none
+build watchtower at 7 20
+person gate_guard guard at -3 23
+person tower_guard guard at 5 17
+sell ArrowFlint 20 15
+sell DeerStew 1 30 daily 3
+share CookedMeat 5
+share Honey 3
+share Coins 25
+raid Greyling 3
+raid Greydwarf 4
+routepay CookedMeat 5       # the supply route: what each trip takes from the crate at your home
+routeget Wood 20            # and what it brings
+routeget Resin 10
+
+stage "Thriving"
+food 60
+bring RoundLog 40           # core wood
+bring Bronze 20
+build hall at -13 14 turn 135
+build house at 13 13 turn 225
+person smith villager at 10 10
+person hunter villager at -9 10
+move elder at -7 8
+sell BronzeNails 20 40 daily 5
+share CookedMeat 8
+share Honey 5
+share Coins 50
+raid Greydwarf 6
+raid Greydwarf_Shaman 1
+offer hunter                # one of them may go with a player, once. Only used with the setting Paths off
+
+# ---- at the last stage a player picks one of these, for good. Each is one more stage, with the same kinds of lines ----
+path farming
+title "A farming village"
+say "Fields as far as the palisade lets us, and enough honey for everyone who comes by."
+bring CarrotSeeds 20
+bring RoundLog 20
+build barn at 0 12 turn 180
+person beekeeper villager at -4 8
+person miller villager at 5 8
+sell Carrot 5 10
+sell CarrotSoup 1 20 daily 5
+sell QueensJam 1 15 daily 5
+share CarrotSoup 4
+share Honey 6
+share Coins 50
+routepay Wood 30
+routeget Honey 6
+routeget Carrot 15
+offer beekeeper
+
+path crafting
+title "A village of smiths"
+say "Our smith has taught half the village by now. Give us metal, and we'll give you something better back."
+bring Bronze 10
+bring Coal 40
+build workshop at 0 12 turn 180
+person tanner villager at -4 8
+person apprentice villager at 5 8
+sell BronzeNails 20 30 daily 10
+sell LeatherScraps 10 15
+sell DeerHide 5 25
+share BronzeNails 15
+share LeatherScraps 10
+share Coins 50
+routepay CookedMeat 8
+routeget BronzeNails 10
+routeget LeatherScraps 8
+offer apprentice
+
+path fighting
+title "A stronghold"
+say "We've been robbed often enough. Arm us, and nobody will try it twice."
+bring SwordBronze 2
+bring ShieldBronzeBuckler 2
+food 20
+build barracks at 0 12 turn 180
+person captain guard at -4 8
+person recruit guard at 5 8
+sell ArrowBronze 20 25
+sell MeadHealthMinor 1 30 daily 5
+share ArrowBronze 20
+share CookedMeat 8
+share Coins 60
+routepay CookedMeat 8
+routeget ArrowFlint 20
+routeget ArrowBronze 10
+offer recruit
+
+# ---- what the elder asks you. Every answer should cost something: goods (needs), a share that waits (loseshares), time
+#      (wait, in days), goodwill (below 0), or raiders (raid, in so many days). It can also bring something: gain, goodwill,
+#      build, person. again yes: it may come back once everything else was asked ----
+request refugees
+from Fed
+say "Six people stand at the gate. Their village burned down, and there's snow coming. We can't feed them on what we have."
+choice "Take them in. I'll bring food"
+needs CookedMeat 15
+wait 0.5
+goodwill 2
+build refuge at 10 -15
+person refugee villager at 7 -11
+after "They cry when they hear it. One of them stays for good"
+choice "They have to move on"
+goodwill -2
+after "Nobody says much that evening"
+
+request caught_raider
+from Safe
+say "We caught one of the raiders, a boy really. The guards want him gone for good. He says he can tell us where the others are."
+choice "Let him go"
+raid 1
+goodwill 1
+after "He runs without looking back"
+choice "Keep him here, and feed him"
+needs CookedMeat 10
+loseshares 1
+gain Coins 40
+after "He talks. What his friends had buried is yours"
+
+request empty_stores
+from Fed
+again yes
+say "Something got into the storehouse. We can get by, but it'll be thin for a while."
+choice "I'll fill it up again"
+needs CookedMeat 10
+needs Honey 3
+goodwill 1
+after "The storehouse is full, and so are they"
+choice "Then eat what you set aside for me"
+loseshares 1
+after "They're glad you see it that way"
+choice "You'll manage"
+wait 1
+goodwill -1
+
+request sick_trader
+from Safe
+again yes
+say "Our trader has a fever. A mead would help. Or rest, but then nobody minds the shop and the work."
+choice "I have a mead here"
+needs MeadHealthMinor 2
+goodwill 1
+after "By evening they're haggling again"
+choice "Let them rest"
+wait 0.5
+after "It takes a while, but they get better"
+
+# ---- errands: kind find (someone waits out there and then goes home alone), escort (they walk with you to the village),
+#      stolen (drive the thieves off and carry it back). far: metres from the middle, 100 at most ----
+errand lost_scout
+kind find
+from Fed
+say "Our scout went out for deer yesterday and hasn't come back. Would you go and look?"
+far 85
+person scout villager at -6 -4
+foe Greyling 3
+gain Coins 30
+goodwill 1
+after "The scout is safe. There's something set aside for you"
+
+errand settler
+kind escort
+from Safe
+say "A woman and her cart are stuck out there, afraid of the road. She'd live here if someone walked with her."
+far 85
+person settler villager at 5 -4
+foe Greydwarf 2
+gain Coins 50
+goodwill 2
+after "She's here! There's something set aside for you"
+
+errand stolen_seed
+kind stolen
+from Fed
+again yes
+say "They took our seed corn in the night. Without it there's no harvest."
+thing "the seed corn"
+far 80
+foe Greyling 4
+gain Honey 5
+gain Coins 20
+goodwill 1
+after "The seed corn is back! There's something set aside for you"

@@ -1,0 +1,66 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Build:  dotnet build -c Release
+    The same paths as Villagers uses: put your own in Environment.props next to this file (copy Environment.props.example;
+    the one from Villagers works too), or give them on the line:
+      dotnet build -c Release -p:GamePath="/path/to/Valheim" -p:BepInExPath="/path/to/BepInEx"
+    Villagers.dll isn't needed to build this.
+  -->
+  <Import Project="Environment.props" Condition="Exists('Environment.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <AssemblyName>NpcVillages</AssemblyName>
+    <RootNamespace>NpcVillages</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GamePath Condition="'$(GamePath)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Valheim</GamePath>
+    <BepInExPath Condition="'$(BepInExPath)' == ''">$(GamePath)/BepInEx</BepInExPath>
+    <ManagedPath>$(GamePath)/valheim_Data/Managed</ManagedPath>
+    <JotunnDll Condition="'$(JotunnDll)' == '' And Exists('$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll')">$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnDll>
+    <JotunnDll Condition="'$(JotunnDll)' == ''">$(BepInExPath)/plugins/Jotunn.dll</JotunnDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The village files and stand-in buildings that are written to the config folder when they're missing -->
+    <EmbeddedResource Include="starters\*.*" LogicalName="NpcVillages.starters.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="assembly_valheim" Publicize="true">
+      <HintPath>$(ManagedPath)/assembly_valheim.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils"><HintPath>$(ManagedPath)/assembly_utils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="assembly_guiutils"><HintPath>$(ManagedPath)/assembly_guiutils.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.CoreModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.PhysicsModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.AssetBundleModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.TextRenderingModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.UI.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.UIModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/SoftReferenceableAssets.dll"><Private>false</Private></Reference> <!-- part of the shape of Jotunn's CustomLocation -->
+    <Reference Include="$(ManagedPath)/Splatform.dll"><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(BepInExPath)/core/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Jotunn"><HintPath>$(JotunnDll)</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- With NpcvDeployDir set (in Environment.props or on the line), each build copies NpcVillages.dll there. Not DeployDir:
+       with Villagers' Environment.props copied over, that's Villagers' own folder. -->
+  <Target Name="DeployToProfile" AfterTargets="Build" Condition="'$(NpcvDeployDir)' != ''">
+    <MakeDir Directories="$(NpcvDeployDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(NpcvDeployDir)" />
+    <Message Importance="high" Text="NPC Villages: copied $(TargetFileName) to $(NpcvDeployDir)" />
+  </Target>
+
+</Project>

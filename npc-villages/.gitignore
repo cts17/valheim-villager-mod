@@ -1,0 +1,9 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Local build paths
+Environment.props
