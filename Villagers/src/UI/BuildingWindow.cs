@@ -13,12 +13,14 @@ namespace Villagers
     /// </summary>
     internal partial class BuildingWindow : KitWindow<BuildingWindow>
     {
-        private const string Main = "Building", Songs = "Songs";
+        private const string Main = "Building", Songs = "Songs", Plans = "Blueprint";
 
         private RoleSign m_sign;
         private string m_tab = Main;
         private Vector3 m_from; // where you stood when it opened: a villager or the settlement's window opens it from afar
         private readonly Dictionary<string, string> m_picks = new Dictionary<string, string>();
+
+        private readonly BlueprintPages m_plans = new BlueprintPages();
 
         private static Player Me => Player.m_localPlayer;
         private static void Say(string s) => Me?.Message(MessageHud.MessageType.Center, s);
@@ -42,6 +44,7 @@ namespace Villagers
         private static bool Open(RoleSign sign, string tab)
         {
             if (sign == null || Me == null || !sign.IsValid) return false;
+            sign.GetComponent<BuildSite>()?.Learn(Me);
             return Open("VLG_Building", "building's window", HasTrips(sign), w => { w.m_sign = sign; w.m_trips = HasTrips(sign); w.m_tab = tab; w.m_from = Me.transform.position; }) != null;
         }
 
@@ -75,6 +78,8 @@ namespace Villagers
             tabs.AddRange(lists.Select(ListName));
             if (role == RoleSign.Role.Tavern) tabs.Add(Songs);
             if (role == RoleSign.Role.Farm) tabs.AddRange(FarmTabs);
+            BuildSite site = VillagerConfig.Blueprints.Value ? s.GetComponent<BuildSite>() : null;
+            if (site != null) tabs.Insert(tabs.IndexOf(Main) + 1, Plans);
             if (!tabs.Contains(m_tab)) m_tab = Main;
 
             SettlementBanner stone = m_banner;
@@ -85,6 +90,11 @@ namespace Villagers
             if (tabs.Count > 1)
                 foreach (string x in tabs) { string t = x; page.Tab(t, m_tab == t, () => { if (m_tab != t) { ClearFind(); m_tab = t; } }); }
 
+            if (m_tab == Plans)
+            {
+                m_plans.Fill(page, site, (int)role, Finds, Find.Length > 0, ClearFind, Away);
+                return;
+            }
             if (m_tab == Main) BuildingTab(page, stone);
             else if (m_tab == Camps) CampsTab(page, Residents());
             else if (m_tab == Ships) CargoTab(page, Residents());

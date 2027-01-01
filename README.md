@@ -294,6 +294,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
 - **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Barracks, Smelter, Brewery, Dock, Religious site or Tannery.
+- **Blueprints:** Pick a blueprint at a building sign, or put a Building site anywhere, and your villagers build it piece by piece with material from the chests.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.
 - **Shrine or church:** A Religious site can be a Nordic shrine or a church.
 - **Field and pen gates:** Fence in ground behind one of these gates to mark a crop field or an animal pen.

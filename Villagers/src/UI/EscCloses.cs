@@ -26,6 +26,7 @@ namespace Villagers
             bool any = OpenWindows.CloseAll();
             if (CompanionWheel.IsOpen) { CompanionWheel.Close(); any = true; }
             if (Patrol.Editing && Player.m_localPlayer != null) { Patrol.StartOrCancel(Player.m_localPlayer, null); any = true; }
+            if (PlanPlacer.On) { PlanPlacer.Stop(); any = true; }
             if (!any) return true;
             s_frame = Time.frameCount;
             return false;

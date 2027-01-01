@@ -16,6 +16,10 @@ namespace Villagers
             Step("stock rules", StockControl.ResetWorld);
             Step("herd limits", HerdLimits.ResetWorld);
             Step("field counts", FieldCrops.ResetWorld);
+            Step("building sites", BuildSite.ResetWorld);
+            Step("blueprint pieces", BuildMarks.ResetWorld);
+            Step("placing a blueprint", PlanPlacer.ResetWorld);
+            Step("pieces for blueprints", PlanParts.ResetWorld);
             Step("compost bins", CompostBin.ResetWorld);
             Step("dining tables", DiningTable.ResetWorld);
             Step("smithy calls", SmithyCall.ResetWorld);

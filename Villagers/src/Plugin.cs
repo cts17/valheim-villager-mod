@@ -28,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.6.3";
+        public const string PluginVersion = "1.12.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -75,6 +75,7 @@ namespace Villagers
 #if VILLAGERS_TEST
             Safe("helm test", () => HelmTest.Patch(_harmony));
 #endif
+            Safe("placing blueprints", () => PlanPlacer.Patch(_harmony)); // the mouse is the blueprint's while you place one
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));
@@ -164,6 +165,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the compost: {e}"); }
             try { CompostBin.RegisterPiece(); }
             catch (Exception e) { Log.LogError($"Could not create the compost bin: {e}"); }
+            try { BuildBoard.RegisterPiece(); }
+            catch (Exception e) { Log.LogError($"Could not create the building site's board: {e}"); }
             try { Expedition.RegisterPieces(); }
             catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
             try { EirStaffs.Register(); }
@@ -214,6 +217,7 @@ namespace Villagers
             Step("telling the server this PC is willing", () => Ownership.ClientTick());
             Step("the wanderers' spawns", () => VillagerPrefab.SpawnTick()); // the server's settings, once they're here
             Step("the village clock", () => VillageClock.Tick());     // the settlement-wide frame tasks (AddClockTasks)
+            Step("building sites", () => BuildSite.TickAll());
             Step("window layers", () => UiKit.LayerTick());
             Step("window prebuild", () => WindowCache.Tick());
             Step("known recipes", () => KnownRecipes.Tick());
@@ -239,6 +243,7 @@ namespace Villagers
             Step("asking for the hiring file", () => HiringConfig.Tick()); // and for its hiring file
             Step("beams over the fallen", () => DownBeacon.Tick());
             Step("patrol lines", () => Patrol.DrawTick());
+            Step("placing a blueprint", p, q => PlanPlacer.Tick(q, OpenWindows.Any || CompanionWheel.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible() || Minimap.IsOpen()));
             Step("the villager list", p, q => Roster.Tick(q)); // the villager list and its map pins
             Step("your settlements' tiers", p, q => YourTiers.Tick(q)); // which jobs villagers will take
             Step("the villager's window", () => VillagerFrame.Tick()); // the villager's own window, with the pack grid moved into it

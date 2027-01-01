@@ -75,6 +75,7 @@ namespace Villagers.Tests
             BerthRulesTests.Register(tests);
             TrophyRulesTests.Register(tests);
             TrainingRulesTests.Register(tests);
+            BlueprintRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

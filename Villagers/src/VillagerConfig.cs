@@ -92,6 +92,10 @@ namespace Villagers
         public static ConfigEntry<bool> Compost; public static ConfigEntry<string> CompostItems;
         public static ConfigEntry<int> CompostPer, CompostHolds, CompostCovers, CompostKept;
         public static ConfigEntry<float> CompostMinutes, CompostTwoExtra, CompostOneExtra;
+        public static ConfigEntry<bool> Blueprints, BlueprintsCost, BlueprintsCanFall, BlueprintsLevelGround;
+        public static ConfigEntry<PlanParts.Unlocks> BlueprintUnlocks;
+        public static ConfigEntry<float> BlueprintSeconds;
+        public static ConfigEntry<string> BlueprintFolders;
         public static HashSet<string> CompostSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
         public static HashSet<string> HerderDropSet = new HashSet<string>();
@@ -892,6 +896,17 @@ namespace Villagers
             CompostTwoExtra = Admin(cfg, c23, "CompostTwoExtra", 10f, "The chance (%) that a composted crop gives two more when a farmer picks it.");
             CompostOneExtra = Admin(cfg, c23, "CompostOneExtra", 33f, "The chance (%) that a composted crop gives one more when a farmer picks it.");
             CompostKept = Admin(cfg, c23, "CompostKept", 50, "Farmers stop filling the bin while the settlement has this much compost.");
+            const string bp = "04 - Settlement";
+            Blueprints = Admin(cfg, bp, "Blueprints", true, "Villagers build blueprints you pick at a building sign or a building site's board.");
+            BlueprintsCost = Admin(cfg, bp, "BlueprintsCost", true, "Every piece of a blueprint takes its usual material out of the settlement's chests. Off: villagers build them for free.");
+            BlueprintUnlocks = Admin(cfg, bp, "BlueprintUnlocks", PlanParts.Unlocks.Materials,
+                "Which pieces villagers may build for you. Materials: those made of things you've found. Hammer: those your own hammer shows. Off: all of them.");
+            BlueprintSeconds = Admin(cfg, bp, "BlueprintSeconds", 2f, "Seconds a level 1 villager takes over each piece of a blueprint. A level 20 villager takes half as long.");
+            BlueprintsCanFall = Admin(cfg, bp, "BlueprintsCanFall", false,
+                "Once a blueprint is finished, pieces the game wouldn't hold up fall down. Off: they're kept up. While it's being built nothing falls either way.");
+            BlueprintsLevelGround = cfg.Bind(bp, "BlueprintsLevelGround", true, "(This PC) \"Level the ground\" is ticked when you pick a blueprint. Never for a Dock.");
+            BlueprintFolders = cfg.Bind(bp, "BlueprintFolders", "",
+                "(This PC) More folders to look for .blueprint and .vbuild files in, separated by semicolons. Your profile's and the game's Blueprints folders, BepInEx/config/Villagers/Blueprints and the folders PlanBuild is set to are always looked in.");
             HerderMin = Admin(cfg, c23, "HerderMin", 2, "Herders never butcher an animal kind below this many (counting young ones). A Farm's Animals tab can set it for one settlement.");
             HerderMax = Admin(cfg, c23, "HerderMax", 10,
                 "Herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower). A Farm's Animals tab can set fewer for one settlement, never more.");

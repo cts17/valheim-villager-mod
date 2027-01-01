@@ -282,6 +282,7 @@ namespace Villagers
         internal static void Forget(Villager v)
         {
             if (v == null || !v.IsRunHere) return;
+            BuildWork.Forget(v); // and off a building site
             ReleaseSeat(v);
             if (v.Zdo.GetInt(K_Kind, 0) != 0) v.Zdo.Set(K_Kind, 0);
             if (v.Zdo.GetBool(K_WasFollowing, false)) v.Zdo.Set(K_WasFollowing, false);

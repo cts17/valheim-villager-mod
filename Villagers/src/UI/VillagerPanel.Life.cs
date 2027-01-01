@@ -146,6 +146,7 @@ namespace Villagers
             Line("Kills", "#kill");
             Line("Recycled", "#recycled");
             Line("Repairs", "#fixed");
+            Line("Pieces built", "#built");
             Line("Sales", "#coins");
             Line("Wages paid", "#paid");
             long trained = WorkLog.Count(d, "#trained"); // in seconds

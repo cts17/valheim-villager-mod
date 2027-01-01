@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.0
+
+Everyone needs this version, including a dedicated server. It's a test version on top of 1.6.3, with nothing of 1.6.4 to 1.11 in it.
+
+**Villagers build blueprints**
+
+- **Pick one at a building sign.** Every building sign has a Blueprint tab. It lists the blueprints of the sign's own kind: taverns at a Tavern sign, smithies at a Blacksmith's. Other kinds are one click away.
+- **Or put one anywhere.** The hammer has a new piece, the Building site, a post with a board (4 wood, under Misc). Press E on it for all your blueprints by kind.
+- **See it before it's there.** The building is drawn in light where you look. The wheel turns it, Shift and the wheel lift or lower it, Ctrl and the wheel turn it a little. A click places it, a right-click stops. Red means it can't stand there, and a click says why.
+- **Villagers build it piece by piece.** They take the material out of the settlement's chests, carry it over and put the pieces up from the ground, walls and roof first, then doors, then furniture. The Stock tab's minimums stay in the chests.
+- **Who builds.** Anyone with nothing to do lends a hand. Or pick a crew, who leave their own work for it until it's finished. Companions can be sent too, also far from home.
+- **Your files.** Blueprints from PlanBuild or Infinity Hammer (`.blueprint`) and BuildShare (`.vbuild`) are found by themselves in your profile's `Blueprints` folder, the game's, PlanBuild's and `BepInEx/config/Villagers/Blueprints`. Only whoever places a building needs its file.
+- **The kind of a file** comes from its folder (one called Taverns, say), its name or what stands in it. Change it in the window with Kind, and it's remembered.
+- **Nothing ahead of your time.** Pieces made of something you haven't found yet wait until you have. Pieces from mods you don't have, crops, wards, ships and groundwork are left out. The window says how many.
+- **Nothing falls down halfway.** Once it's finished, what the game wouldn't hold up is kept up.
+- **Change your mind.** Pause it, stop and keep what stands, or have it taken down with the material back in the chests.
+- The settings are under `04 - Settlement`: `Blueprints`, `BlueprintsCost`, `BlueprintUnlocks`, `BlueprintSeconds`, `BlueprintsCanFall`, `BlueprintsLevelGround`, `BlueprintFolders`. What to try is in `docs/blueprints.md`.
+
 ## 1.6.3
 
 Everyone needs this version, including a dedicated server.
