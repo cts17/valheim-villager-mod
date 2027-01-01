@@ -325,9 +325,12 @@ namespace NpcVillages
 
         // ---- Its buildings ----
 
-        /// <summary>The buildings that should stand by now, in the order they go up.</summary>
-        public static List<BuildDef> Builds(VillageDef d, VillageState s) => Stood(d, s).SelectMany(x => x.Builds)
-            .Concat(Answers(d, s).SelectMany(c => c.Builds)).Concat(DoneErrands(d, s).SelectMany(e => e.Builds)).Concat(AddedBuilds(d, s)).ToList();
+        /// <summary>The buildings that should stand by now, in the order they go up. Not the one that's being made better: that's a building site.</summary>
+        public static List<BuildDef> Builds(VillageDef d, VillageState s) => AllBuilds(d, s).Where(b => !(s.Raising && s.Building && b.Id == s.Site.Id)).ToList();
+
+        /// <summary>That one too, as it was; each as good as it's been made.</summary>
+        public static List<BuildDef> AllBuilds(VillageDef d, VillageState s) => Stood(d, s).SelectMany(x => x.Builds)
+            .Concat(Answers(d, s).SelectMany(c => c.Builds)).Concat(DoneErrands(d, s).SelectMany(e => e.Builds)).Concat(AddedBuilds(d, s)).Select(b => AsRaised(d, s, b)).ToList();
 
         private static IEnumerable<ChoiceDef> Answers(VillageDef d, VillageState s) =>
             d.Requests.Where(r => s.Did.TryGetValue(r.Id, out int c) && c >= 0 && c < r.Choices.Count).Select(r => r.Choices[s.Did[r.Id]]);

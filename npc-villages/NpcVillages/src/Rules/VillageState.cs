@@ -29,6 +29,9 @@ namespace NpcVillages
     /// <summary>A building the village added by itself, and where. Id: what its pieces in the world are marked with.</summary>
     public struct Placed { public string Id, Kind, Plot, File; }
 
+    /// <summary>A building that was made better: how good it is now, and from which file.</summary>
+    public struct Raised { public int Level; public string File; }
+
     /// <summary>
     /// Everything a village has to remember, saved as one line of text on its marker. One line, so it's always whole: the stage,
     /// the counts and the receipts can never be from different moments. Names in it are letters, digits, _ and - only.
@@ -106,11 +109,15 @@ namespace NpcVillages
         public int SiteNo; // goes up with each: goods brought for an earlier one can't be put right any more
         public double SiteFrom, SiteTo; // when work on it began, and is done; 0: it still needs things
         public readonly Dictionary<string, int> Stock = new Dictionary<string, int>(); // goods for buildings
+        // from 2.1.0
+        public int SiteLevel; // above 0: the site is a building that stands (Site.Id) and is made better, to this level
+        public readonly Dictionary<string, Raised> Better = new Dictionary<string, Raised>(); // which were, by their id
         /// <summary>Plots a player has built on. Not saved: only the game that runs the village knows, and looks again now and then.</summary>
         public readonly HashSet<string> Taken = new HashSet<string>();
 
         public bool HasSite => !string.IsNullOrEmpty(Site.Kind);
         public bool Building => HasSite && SiteTo > 0;
+        public bool Raising => HasSite && SiteLevel > 0;
 
         /// <summary>Goes up with each stage, the path's own included: what was meant for an earlier one doesn't count any more.</summary>
         public int Mark => Stage + (PathStands ? 1 : 0);
@@ -180,6 +187,8 @@ namespace NpcVillages
             Put("added", Join(Added.Select(One)));
             if (HasSite) Put("site", One(Site));
             if (SiteNo > 0) Put("siteno", N(SiteNo));
+            if (HasSite && SiteLevel > 0) Put("sitelevel", N(SiteLevel));
+            Put("better", Join(Better.OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + ":" + N(g.Value.Level) + ":" + g.Value.File)));
             if (SiteTo > 0) Put("sitetime", N(SiteFrom) + ":" + N(SiteTo));
             Put("stock", Join(Stock.Where(g => g.Value > 0).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + ":" + N(g.Value))));
             Put("receipts", Join(Receipts.Select(r => r.Id + "*" + N(r.Stage) + (r.Site > 0 ? "*" + N(r.Site) : "") + string.Concat(r.Lines.Select(l => $":{l.Prefab}*{N(l.Count)}*{N(l.Each)}")))));
@@ -266,6 +275,8 @@ namespace NpcVillages
                         case "grows": s.Grows = v == "1"; break;
                         case "added": foreach (string[] p in Pairs()) s.Added.Add(One(p)); break;
                         case "site": s.Site = One(v.Split(':')); break;
+                        case "sitelevel": s.SiteLevel = int.Parse(v, inv); break;
+                        case "better": foreach (string[] p in Pairs()) s.Better[p[0]] = new Raised { Level = int.Parse(p[1], inv), File = p[2] }; break;
                         case "siteno": s.SiteNo = int.Parse(v, inv); break;
                         case "sitetime": s.SiteFrom = double.Parse(v.Split(':')[0], inv); s.SiteTo = double.Parse(v.Split(':')[1], inv); break;
                         case "stock": foreach (string[] p in Pairs()) s.Stock[p[0]] = int.Parse(p[1], inv); break;

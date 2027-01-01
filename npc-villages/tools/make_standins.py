@@ -43,6 +43,8 @@ write("workshop", house(8, [("piece_table", -2, 0.1, -1, 0)]))
 write("barracks", house(8, [("bed", -3, 0.1, -1, 0), ("bed", 3, 0.1, -1, 0)]))
 write("refuge", house(4, [("bed", -1, 0.1, -1, 0)]))
 write("house", house(6, [("bed", -2, 0.1, -1, 0)]))
+# three levels of one building, for growing.village only
+for n, size in ((1, 4), (2, 6), (3, 8)): write(f"cabin_{n}", house(size, [("bed", -size / 2 + 1, 0.1, -1, 0)]))
 write("fire", [("fire_pit", 0, 0, 0, 0)])
 write("field", [q for i in range(4) for q in (
     ("wood_fence", -3.3 + 2.2 * i, 0, -4.4, 0), ("wood_fence", -4.4, 0, -3.3 + 2.2 * i, 90), ("wood_fence", 4.4, 0, -3.3 + 2.2 * i, 90))]

@@ -211,11 +211,11 @@ namespace NpcVillages
             {
                 List<Lack> lacks = VillageRules.Lacks(d, s);
                 bool goods = next.Food > 0 || next.Asks.Count > 0 || next.Foes.Count > 0;
-                l.Add(new Line { Text = $"To get to \"{next.Name}\" they {(s.HasSite ? "also " : "")}need:", Head = true });
+                l.Add(new Line { Text = $"To get to \"{next.Name}\" they {(s.HasSite && !s.Raising ? "also " : "")}need:", Head = true });
                 // what other buildings are for: it says why the next stage isn't there yet, also when everything else is
-                List<Lack> later = lacks.Where(x => !s.HasSite || d.Building(s.Site.Kind)?.GivesOf(x.Need.Name) < x.Want - x.Have).ToList();
+                List<Lack> later = lacks.Where(x => !s.HasSite || s.Raising || d.Building(s.Site.Kind)?.GivesOf(x.Need.Name) < x.Want - x.Have).ToList();
                 if (later.Count > 0) l.Add(new Line { Text = "More buildings, for: " + string.Join(", ", later.Select(x => Short(x))), Quiet = true });
-                else if (!goods) l.Add(new Line { Text = s.HasSite ? "Nothing more than that building" : "Nothing more: it begins any moment", Quiet = true });
+                else if (!goods) l.Add(new Line { Text = s.HasSite ? s.Raising ? "Nothing more: it begins any moment" : "Nothing more than that building" : "Nothing more: it begins any moment", Quiet = true });
                 List<Offered> pack = busy ? new List<Offered>() : Pack.All(p);
                 if (next.Food > 0)
                 {
@@ -273,13 +273,16 @@ namespace NpcVillages
                 return;
             }
             string what = VillageMarker.A(s.Site.Kind);
+            string where = VillageMarker.Words(s.Site.Kind); // which of them: there may be several
+            if (s.Raising && VillageRules.AllBuilds(d, s).Find(b => b.Id == s.Site.Id) is BuildDef old && m.Spot(old.X, old.Z) is Vector3 at && VillageRules.AllBuilds(d, s).Count(b => b.Of == old.Of) > 1) where += $" ({m.Way(at.x, at.z)} of the middle)";
             bool why = VillageRules.WhySite(d, s, out Lack lack);
             if (s.Building)
             {
-                l.Add(new Line { Text = $"They're building {what}: {VillageRules.SitePart(s, World.Now) * 100.0:0}% is up, about {Hours(s.SiteTo)} to go", Head = true });
+                l.Add(new Line { Text = $"{(s.Raising ? $"They're making the {where} better" : $"They're building {what}")}: {VillageRules.SitePart(s, World.Now) * 100.0:0}% done, about {Hours(s.SiteTo)} to go", Head = true });
                 return;
             }
-            l.Add(new Line { Text = $"They want to build {what}", Head = true });
+            l.Add(new Line { Text = s.Raising ? $"They'd like to make the {where} better" : $"They want to build {what}", Head = true });
+            if (s.Raising) l.Add(new Line { Text = $"Level {s.SiteLevel} of {VillageDef.MostLevel}. It can wait: nothing else waits for it", Quiet = true });
             if (why) l.Add(new Line { Text = (lack.Need.Say.Length > 0 ? $"\"{lack.Need.Say}\" " : "") + Capital(Short(lack)), Quiet = true });
             List<Offered> pack = busy ? new List<Offered>() : Pack.All(p);
             foreach (Need n in VillageRules.SiteNeeds(d, s))

@@ -1,4 +1,4 @@
-# Testing NPC Villages 2.0.1
+# Testing NPC Villages 2.1.0
 
 Use a copy of a world, or a new one. Nothing here has run in the game yet. If you want to start with less, 0.1.0 has the same first test and little else. Use one version at a time.
 
@@ -21,7 +21,7 @@ cd NpcVillages
 dotnet build -c Release
 ```
 
-Put `NpcVillages/bin/Release/net462/NpcVillages.dll` in the profile's `BepInEx/plugins`. The log should say "NPC Villages 2.0.1 loaded" and "People come from Villagers 1.11.0". If it names an earlier Villagers, the wrong branch was built: that one gives no reputation and no winter requests.
+Put `NpcVillages/bin/Release/net462/NpcVillages.dll` in the profile's `BepInEx/plugins`. The log should say "NPC Villages 2.1.0 loaded" and "People come from Villagers 1.11.0". If it names an earlier Villagers, the wrong branch was built: that one gives no reputation and no winter requests.
 
 ## 2. The first small test (one camp, one delivery, one longhouse)
 
@@ -52,7 +52,22 @@ Works with the Villagers you have now too, but then nobody is seen building.
 10. A tree on a plot is cut down when they start. (Place one without `clear` in a light wood.)
 11. **An old village:** in a copy of a world with a 0.5.0 village, nothing should move, come down or be built twice. `npcv_status` lists its buildings by their old names.
 
-## 4. The whole village
+## 4. New in 2.1.0: buildings that get better
+
+First with the small test village, then with your own files.
+
+1. `npcv_place growing clear`, then `npcv_skip` until two cabins, the field and the longhouse stand. `npcv_status` lists the level of each.
+2. E on the post: "They'd like to make the house better", with what it takes. Give it (or `npcv_fill`).
+3. Watch: the roof goes first, then the walls and the floor. Then the better cabin comes up in the same place, its door on the same side. It takes a minute and a half.
+4. Put something in a chest inside one of them (place a chest in your own copy and save it with `npcv_save`), then `npcv_upgrade house`. The chest and your things stay. Empty it: it's gone after the next upgrade, or when you come back to the village.
+5. Walk off 300 m while the old one is coming down, and come back later: the new one stands, with nothing of the old one in it. Once more, and leave the game halfway.
+6. Let both get to level 3. Then it should ask for nothing more.
+7. **Your own files:** put `house_1.blueprint` and `house_2.blueprint` in `BepInEx/config/NpcVillages/blueprints`, and type `npcv_reload`, then `npcv_levels`. It names the files with their sizes, and says which are too big for where. Send me that text if something doesn't fit.
+8. `npcv_place meadows clear`, `npcv_skip stage`, then `npcv_upgrade house` beside a house. `npcv_upgrade house 1` takes it back. Does it look right, and does the game stutter with a building of 2,000 pieces?
+9. **People:** while a house with people in it is down, do they stay around, and not stand inside the new walls?
+10. **An old village:** in a copy of a world with a 2.0 village, nothing moves by itself. It may now ask for a better hut. `npcv_rebuild house` puts your `house_1` in place of the stand-in.
+
+## 5. The whole village
 
 1. `npcv_place meadows clear`, on another flat place at least 80 m away. An elder, a cook and two villagers should come once the huts stand.
 2. E on the elder opens the village's window. `npcv_fill` and `npcv_skip` move it on without the goods.
@@ -62,9 +77,9 @@ Works with the Villagers you have now too, but then nobody is seen building.
 6. After two days in the game a share waits in the window.
 7. Take the refugees in (`npcv_now refugees`). With more people than beds, they ask for a house next.
 
-## 5. Raids, paths and ties
+## 6. Raids, paths and ties
 
-`npcv_now` brings each of these on at once. Do them in the village from part 4.
+`npcv_now` brings each of these on at once. Do them in the village from part 5.
 
 1. **Raid:** at Fed or later, `npcv_now raid`, and wait near the middle until the warning. Watch whether the raiders really walk in, whether the guards fight them, and whether the window counts what they take. Win one and see that a share is added. Then run off 100 m from the next one: it should end without costing anything.
 2. **Request:** `npcv_now request`, then E on the elder. Try an answer you haven't got the goods for (no button), then one you have. Check your pack. Taking the refugees in should bring one more villager.
@@ -78,7 +93,7 @@ Works with the Villagers you have now too, but then nobody is seen building.
 7. **Feast:** needs 5 cooked deer meat and 5 honey. The people come to the fire, and after three minutes you're rested.
 8. Turn one setting off, `Raids` for example, and see that it's gone.
 
-## 6. The requests and errands from 0.3.0
+## 7. The requests and errands from 0.3.0
 
 Bring any one on with `npcv_now` and its name, at any stage. An errand that's under way has to be finished first; a request takes the place of the one that's open. For the requests, `devcommands` and `spawn` give you the goods, and `npcv_now share` a share.
 
@@ -98,7 +113,7 @@ Errands:
 9. Restart the game in the middle of one of them, and look whether it goes on: what you found stays found.
 10. Play on for a while without `npcv_now`. The same one shouldn't come twice in a row.
 
-## 7. From 0.4.0: the farmer, the cook and the fisherman
+## 8. From 0.4.0: the farmer, the cook and the fisherman
 
 Use a meadows village at Fed or later, set down within 60 m of a lake or the sea. `npcv_now work` makes them work for five minutes whatever the hour, and `npcv_status` says where each of them is.
 
@@ -113,7 +128,7 @@ If your config folder still has the longhouse from an earlier version, delete `b
 7. **A village without water:** nobody fishes, no fish in the shop, and the window looks as before.
 8. Let one of them die: the window no longer counts them, and someone new comes after three days.
 
-## 8. From 0.5.0: neighbours
+## 9. From 0.5.0: neighbours
 
 Turn on `SettlementReputation` in Villagers first, and have a settlement stone of your own somewhere. The settlement's Tier page shows its reputation.
 
@@ -124,7 +139,7 @@ Turn on `SettlementReputation` in Villagers first, and have a settlement stone o
 5. **Reputation off:** the same deliveries give nothing, and nothing is said about it.
 6. **Winter:** with `SettlementWinter` and Seasons on, in winter, `npcv_now request` a few times. Every other one is about firewood or food. Leave one open until spring: it goes a minute after you're there.
 
-## 9. With someone else
+## 10. With someone else
 
 1. Both bring wood at the same moment. Together no more is taken than the village needs.
 2. Both open the elder's request and give different answers at the same moment. One counts; the other keeps their goods.
@@ -134,13 +149,13 @@ Turn on `SettlementReputation` in Villagers first, and have a settlement stone o
 6. One starts a delivery while the other, who was there first, logs out. Nothing is lost, and nothing is built twice.
 7. Both watch a building go up: the same pieces at the same time. Then the one who was there first leaves: it goes on for the other.
 
-## 10. A new world
+## 11. A new world
 
 Make one and look for a village: the map doesn't show them, so fly round with `debugmode`, or use Upgrade World's or another mod's location finder for `NPCV_meadows`.
 
 ## 2.0.1: the fixes
 
-1. **Blocked plots:** set `NoBuildingInside` off. In a `growing` village put a wall on every plot a house could go on, then deliver what it asks. It should stay at its stage, with a line in the window that says something stands in the way. Take the walls down: within a minute it picks a plot.
+1. **Blocked plots:** set `NoBuildingInside` off. In a `growing` village put a wall on every plot a house could go on, then deliver what it asks. It should stay at its stage, with a line in the window that says something stands in the way. Take the walls down: within a minute it picks a plot. From Safe on it may ask to make another building better meanwhile: it should say so once, not every minute.
 2. **One route:** build a supply crate, then agree on a route with the same village again. It should say you have one. Take the crate down and ask again: now it's agreed. Try it on the dedicated server too, with your crate far from the village.
 3. **Errand creatures:** `npcv_now old_graves` and `npcv_now signal_fires`. Finish each with some creatures still alive: they should be gone at once.
 4. **Hammer:** with `NoBuildingInside` off, try to take down a village's wall. It should refuse.
@@ -220,3 +235,12 @@ From 2.0.0:
 20. **How long:** field and watchtower a third of a day, house 0.4, longhouse 0.6, palisade 0.8, hall a day. A day is half an hour.
 21. **How many people to a house:** 3 beds. A full village of 16 needs 3 houses beside the longhouse and huts; there are 5 plots for them.
 22. **Goods without you:** none. A village never gathers its own wood, so it only grows when someone helps.
+
+From 2.1.0:
+
+23. **When:** level 2 from Safe on, level 3 from Thriving on. Only when nothing else is missing, and a stage never waits for it.
+24. **Which one:** the village picks: the lowest level first, then the one that has stood longest.
+25. **What it takes:** level 2 mostly core wood and stone, level 3 fine wood, bronze nails and stone. First guesses, in `meadows.village`.
+26. **What it gives:** more beds in houses, huts and the longhouse (a house 3, 4, 5), and more food from the field. The others only look better.
+27. **The swap:** the whole old building comes down and the whole new one goes up, as your two files may have nothing in common. People stay and their beds count all the while.
+28. **The fire in the middle** has no levels.

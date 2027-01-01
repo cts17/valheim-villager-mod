@@ -18,7 +18,7 @@ namespace NpcVillages.Tests
             {
                 BuildingDef b = d.Buildings.Where(x => x.Most > 0 && VillageRules.MayStand(x, p) && x.Files.Exists(f => VillageRules.Fits(f, p))).OrderByDescending(x => x.Files.Max(f => f.Reach)).FirstOrDefault();
                 T.True(b != null, "nothing fits on plot " + p.Name);
-                yield return VillageRules.AsBuild(d, new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = b.Files[0].Name });
+                yield return VillageRules.AsBuild(d, new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = b.Files.Where(f => VillageRules.Fits(f, p)).OrderByDescending(f => f.Reach).First().Name });
             }
         }
 
@@ -63,6 +63,7 @@ namespace NpcVillages.Tests
                 {
                     VillageDef d = VillageDef.Read(Path.GetFileNameWithoutExtension(f), File.ReadAllText(f));
                     T.Eq("", string.Join("; ", d.Problems), "problems");
+                    d.Find(Directory.GetFiles(dir, "*.blueprint").Select(Path.GetFileNameWithoutExtension));
                     T.Eq("", string.Join("; ", d.Measure(name => File.Exists(Path.Combine(dir, name + ".blueprint")) ? Plan(name).Reach : (float?)null)), "sizes");
                     foreach (string file in d.AllFiles) Plan(file);
                     Plots(d, Plan);

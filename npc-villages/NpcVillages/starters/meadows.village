@@ -101,6 +101,7 @@ raid Greyling 5             # who comes from this stage on, for one player; more
 
 stage "Safe"
 want safety 3
+level 2                     # from this stage on what stands can be made better, up to this level
 bring DeerHide 20
 clear Greyling 4
 clear Greydwarf 2
@@ -119,6 +120,7 @@ routeget Resin 10
 
 stage "Thriving"
 want gathering 1
+level 3
 food 60
 bring Bronze 20
 person smith villager at 10 10
@@ -194,14 +196,36 @@ offer recruit
 #            sink 0.3 after it: 30 cm deeper
 #      gives <need> <number>; bring: what it takes; days: how long they work on it; most: no more than so many in one village
 #      (0: it never adds one itself; it only says what the ones in the "build" lines give); from: not before they're on their
-#      way to that stage or path; ground: dirt, cultivated, paved or none ----
+#      way to that stage or path; ground: dirt, cultivated, paved or none
+#
+#      Levels. A building can have three, each from a file of its own: house_1, house_2 and house_3 in blueprints/. More looks
+#      for one level: house_2_stone, house_2_old. They're found by their names, nothing has to be written here. The plain
+#      house.blueprint is only used as long as there's no house_1. When nothing is missing and a stage has opened the next level,
+#      the village asks for what that takes, and puts the better one in the same place. Without a file for it the building stays
+#      as it is, and one that's too big for its plot is passed over (npcv_levels says which).
+#      level 2, and under it: bring, days, and gives (only where it's another number). Without bring: twice what the building
+#      itself takes, three times for level 3 ----
 building hut
 gives beds 2
 most 0
+level 2
+gives beds 3
+bring Wood 30
+bring Stone 10
+level 3
+gives beds 4
+bring FineWood 20
+bring BronzeNails 5
 
 building storehouse
 gives stores 1
 most 0
+level 2
+bring Wood 30
+bring Stone 10
+level 3
+bring FineWood 20
+bring Stone 20
 
 building field
 gives food 8
@@ -209,6 +233,14 @@ bring Wood 30
 days 0.3
 most 1
 ground cultivated
+level 2
+gives food 10
+bring Wood 30
+bring Stone 10
+level 3
+gives food 12
+bring FineWood 15
+bring Stone 30
 
 building longhouse
 gives kitchen 1
@@ -217,12 +249,28 @@ bring Wood 70
 bring Resin 10
 days 0.6
 most 1
+level 2
+gives beds 5
+bring RoundLog 30
+bring Stone 30
+level 3
+gives beds 6
+bring FineWood 40
+bring BronzeNails 15
 
 building house              # as many as it takes: when more people come to live there than there are beds
 gives beds 3
 bring Wood 40
 bring Stone 10
 days 0.4
+level 2
+gives beds 4
+bring RoundLog 15
+bring Stone 20
+level 3
+gives beds 5
+bring FineWood 25
+bring BronzeNails 10
 
 building palisade
 from Safe
@@ -232,6 +280,12 @@ bring Stone 40
 days 0.8
 most 1
 ground none
+level 2
+bring RoundLog 40
+bring Stone 60
+level 3
+bring Stone 150
+bring BronzeNails 20
 
 building watchtower
 from Safe
@@ -240,6 +294,12 @@ bring Wood 30
 bring Stone 20
 days 0.3
 most 1
+level 2
+bring RoundLog 15
+bring Stone 15
+level 3
+bring FineWood 15
+bring Stone 30
 
 building hall
 from Thriving
@@ -248,6 +308,12 @@ bring RoundLog 40           # core wood
 bring Stone 30
 days 1
 most 1
+level 2
+bring RoundLog 40
+bring FineWood 20
+level 3
+bring FineWood 50
+bring BronzeNails 20
 
 building barn
 from farming
@@ -255,6 +321,12 @@ gives stores 2
 bring RoundLog 20
 days 0.5
 most 1
+level 2
+bring RoundLog 20
+bring Stone 20
+level 3
+bring FineWood 30
+bring BronzeNails 10
 
 building workshop
 from crafting
@@ -263,6 +335,12 @@ bring RoundLog 20
 bring Stone 20
 days 0.5
 most 1
+level 2
+bring RoundLog 20
+bring Stone 20
+level 3
+bring FineWood 30
+bring BronzeNails 10
 
 building barracks
 from fighting
@@ -271,6 +349,12 @@ gives beds 2
 bring RoundLog 20
 days 0.5
 most 1
+level 2
+bring RoundLog 20
+bring Stone 20
+level 3
+bring FineWood 30
+bring BronzeNails 10
 
 # ---- who works. worker <person>: kind field, cook, fish or build. By day they are seen at it; the real work goes by the clock.
 #      makes: what each share gets extra, as long as they are alive and there. It is for whoever comes by, and never counts for

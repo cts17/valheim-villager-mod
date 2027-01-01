@@ -24,10 +24,29 @@ namespace NpcVillages
         public string Ground = ""; // what's painted under it: dirt, cultivated, paved or none; empty: dirt under small ones
         public string Of = ""; // the kind of building it is, by its "building" heading; empty when there's none for it
         public bool Around; // it goes round the village: people stand inside it, not beside it
+        public int Level = 1;
+        public float Size; // how many metres across it may become. Left out: as much as there's room for (VillageDef.Measure)
+
+        /// <summary>The same building in the same place, from another file.</summary>
+        public BuildDef As(string file, int level, float sink) => new BuildDef { Id = Id, File = file, X = X, Z = Z, Turn = Turn, Sink = sink, Ground = Ground, Of = Of, Around = Around, Level = level, Size = Size };
     }
 
     /// <summary>One look of a building: its file, and how big that is. Reach: -1 when there's no such file.</summary>
-    public sealed class FileDef { public string Name = ""; public float Sink, Reach; }
+    public sealed class FileDef
+    {
+        public string Name = "";
+        public float Sink, Reach;
+        public int Level = 1;
+        public bool Plain; // the file with the building's own name, as long as there's no other for level 1
+    }
+
+    /// <summary>What it takes to make a building better, and what it gives from then on. (What isn't said: see BuildingDef.)</summary>
+    public sealed class LevelDef
+    {
+        public int Level;
+        public readonly List<Goods> Gives = new List<Goods>(), Asks = new List<Goods>();
+        public float Days = -1f;
+    }
 
     /// <summary>A building a village can add by itself, as often as it needs one: made once, set down on any plot it fits.</summary>
     public sealed class BuildingDef
@@ -38,7 +57,17 @@ namespace NpcVillages
         public readonly List<Goods> Asks = new List<Goods>();
         public float Days = 0.5f;
         public int Most = 99; // of its kind in one village, those of the "build" lines included
-        public int GivesOf(string need) => Gives.Where(g => g.Prefab == need).Sum(g => g.Count);
+        public readonly List<LevelDef> Levels = new List<LevelDef>(); // from 2 on
+        /// <summary>At a level: what that one says of this need, or else the one before it.</summary>
+        public int GivesOf(string need, int level = 1)
+        {
+            foreach (LevelDef l in Levels.Where(l => l.Level <= level).OrderByDescending(l => l.Level))
+                if (l.Gives.Exists(g => g.Prefab == need)) return l.Gives.Find(g => g.Prefab == need).Count;
+            return Gives.Where(g => g.Prefab == need).Sum(g => g.Count);
+        }
+        /// <summary>To get to a level. One that doesn't say: twice what the building itself takes for level 2, three times for level 3.</summary>
+        public List<Goods> AsksOf(int level) => level <= 1 ? Asks : Levels.Find(l => l.Level == level) is LevelDef d && d.Asks.Count > 0 ? d.Asks : Asks.Select(a => new Goods(a.Prefab, a.Count * level)).ToList();
+        public float DaysOf(int level) => level > 1 && Levels.Find(l => l.Level == level) is LevelDef d && d.Days >= 0f ? d.Days : Days;
     }
 
     /// <summary>Something a village can be short of: so much for each person, and what its stages want.</summary>
@@ -80,6 +109,7 @@ namespace NpcVillages
         public readonly List<SaleDef> Sells = new List<SaleDef>();
         public readonly List<Goods> Share = new List<Goods>();
         public string Offer = ""; // the slot of who may join a player
+        public int Level; // how good its buildings can get from this stage on. 0: not said
         public readonly List<Goods> Raid = new List<Goods>(); // who comes when it's raided. Empty: as the stage before
         public readonly List<Goods> Wants = new List<Goods>(); // how much of a need the village has to have before it begins (Prefab: the need)
         public readonly List<Goods> RoutePay = new List<Goods>(), RouteGet = new List<Goods>(); // one trip of the supply route
@@ -339,15 +369,65 @@ namespace NpcVillages
             {
                 case "file":
                     if (b.Files.Exists(f => f.Name.Equals(l.Id(1), StringComparison.OrdinalIgnoreCase))) throw new FormatException($"{l.At(1)} is there already");
-                    b.Files.Add(new FileDef { Name = l.Id(1), Sink = l.After("sink", 0f) });
+                    b.Files.Add(new FileDef { Name = l.Id(1), Sink = l.After("sink", 0f), Level = l.Has("level") ? ReadLevel(l, l.Find("level") + 1, 1) : Math.Max(1, LevelIn(b.Name, l.Id(1))) });
                     break;
-                case "gives": Put(b.Gives, new Goods(l.Id(1), l.Whole(2, 1))); break;
-                case "bring": Put(b.Asks, new Goods(l.Id(1), l.Whole(2, 1))); break;
-                case "days": b.Days = Math.Max(0f, Math.Min(30f, l.Num(1))); break;
+                case "level":
+                    int level = ReadLevel(l, 1, 2);
+                    if (b.Levels.Exists(x => x.Level == level)) throw new FormatException($"there's a level {level} already");
+                    b.Levels.Add(new LevelDef { Level = level });
+                    break;
+                // under a "level" line: for that level
+                case "gives": Put(b.Levels.Count > 0 ? b.Levels[b.Levels.Count - 1].Gives : b.Gives, new Goods(l.Id(1), l.Whole(2, 1))); break;
+                case "bring": Put(b.Levels.Count > 0 ? b.Levels[b.Levels.Count - 1].Asks : b.Asks, new Goods(l.Id(1), l.Whole(2, 1))); break;
+                case "days":
+                    float days = Math.Max(0f, Math.Min(30f, l.Num(1)));
+                    if (b.Levels.Count > 0) b.Levels[b.Levels.Count - 1].Days = days; else b.Days = days;
+                    break;
                 case "most": b.Most = l.Whole(1, 0); break;
                 case "from": b.From = l.Rest(1); break;
                 case "ground": b.Ground = ReadGround(l, 1); break;
                 default: throw new FormatException($"there's no \"{word}\" for a building");
+            }
+        }
+
+        public const int MostLevel = 3;
+        private static int ReadLevel(Line l, int i, int least)
+        {
+            int n = l.Whole(i, least);
+            return n <= MostLevel ? n : throw new FormatException($"there are {MostLevel} levels");
+        }
+
+        /// <summary>Which level of a building a file is by its name: house_2, house_2_stone. 0: it isn't one.</summary>
+        public static int LevelIn(string building, string file)
+        {
+            if (file.Length < building.Length + 2 || !file.StartsWith(building + "_", StringComparison.OrdinalIgnoreCase)) return 0;
+            int n = file[building.Length + 1] - '0';
+            return n >= 1 && n <= MostLevel && (file.Length == building.Length + 2 || file[building.Length + 2] == '_') ? n : 0;
+        }
+
+        /// <summary>
+        /// Takes up the building files that are there, by their names: house_1, house_2 and house_3 are the levels of a house, and
+        /// house_2_stone is another look of its second. Where there's a first level of its own, the plain "house" isn't used any more.
+        /// </summary>
+        public void Find(IEnumerable<string> files)
+        {
+            List<string> all = files.Where(f => f.All(c => (c < 128 && char.IsLetterOrDigit(c)) || c == '_' || c == '-')).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            foreach (BuildingDef b in Buildings)
+            {
+                foreach (string f in all)
+                    if (LevelIn(b.Name, f) is int n && n > 0 && Building(f) == null && !b.Files.Exists(x => x.Name.Equals(f, StringComparison.OrdinalIgnoreCase))) b.Files.Add(new FileDef { Name = f, Level = n });
+                if (b.Files.Exists(f => f.Level == 1 && !f.Plain)) b.Files.RemoveAll(f => f.Plain);
+            }
+            // those of the "build" lines too, each look in turn
+            var turn = new Dictionary<string, int>();
+            foreach (BuildDef b in AllBuilds.Where(b => b.Of.Length > 0 && b.File == b.Of))
+            {
+                List<FileDef> first = Building(b.Of).Files.Where(f => f.Level == 1).ToList();
+                if (first.Count == 0 || first.Exists(f => f.Name == b.File)) continue;
+                int n = turn.TryGetValue(b.Of, out int had) ? had : 0;
+                turn[b.Of] = n + 1;
+                b.File = first[n % first.Count].Name;
+                if (b.Sink == 0f) b.Sink = first[n % first.Count].Sink;
             }
         }
 
@@ -467,6 +547,7 @@ namespace NpcVillages
             {
                 case "food": s.Food = l.Whole(1, 1); break;
                 case "bring": Put(s.Asks, new Goods(l.Id(1), l.Whole(2, 1))); break;
+                case "level": s.Level = ReadLevel(l, 1, 1); break;
                 case "want": Put(s.Wants, new Goods(l.Id(1), l.Whole(2, 1))); break;
                 case "clear": Put(s.Foes, new Goods(l.Id(1), l.Whole(2, 1))); break;
                 case "share": Put(s.Share, new Goods(l.Id(1), l.Whole(2, 1))); break;
@@ -497,7 +578,7 @@ namespace NpcVillages
 
         private BuildDef ReadBuild(Line l)
         {
-            var b = new BuildDef { File = l.At(1), Id = l.Has("as") ? l.Id(l.Find("as") + 1) : l.Id(1), Turn = l.After("turn", 0f), Sink = l.After("sink", 0f), Worn = l.Has("worn"), Ground = l.Has("ground") ? ReadGround(l, l.Find("ground") + 1) : "" };
+            var b = new BuildDef { File = l.At(1), Id = l.Has("as") ? l.Id(l.Find("as") + 1) : l.Id(1), Turn = l.After("turn", 0f), Sink = l.After("sink", 0f), Worn = l.Has("worn"), Size = Math.Max(0f, Math.Min(60f, l.After("size", 0f))), Ground = l.Has("ground") ? ReadGround(l, l.Find("ground") + 1) : "" };
             l.Spot(out b.X, out b.Z);
             if (AllBuilds.Any(x => x.Id.Equals(b.Id, StringComparison.OrdinalIgnoreCase))) throw new FormatException($"there's a {b.Id} already (name this one with: as other_name)");
             return b;
@@ -524,8 +605,8 @@ namespace NpcVillages
         public IEnumerable<BuildDef> AllBuilds => AllStages.SelectMany(s => s.Builds).Concat(Requests.SelectMany(r => r.Choices).SelectMany(c => c.Builds)).Concat(Errands.SelectMany(e => e.Builds));
         public IEnumerable<PersonDef> AllPeople => AllStages.SelectMany(s => s.People).Concat(Requests.SelectMany(r => r.Choices).SelectMany(c => c.People)).Concat(Errands.Where(e => e.Who != null).Select(e => e.Who));
 
-        /// <summary>The files of all of them: what everyone in the game has to have.</summary>
-        public IEnumerable<string> AllFiles => AllBuilds.Select(b => b.File).Concat(Buildings.SelectMany(b => b.Files).Select(f => f.Name)).Distinct(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The files of all of them: what everyone in the game has to have. (Also the plain ones, that may still stand somewhere.)</summary>
+        public IEnumerable<string> AllFiles => AllBuilds.Select(b => b.File).Concat(Buildings.SelectMany(b => b.Files).Select(f => f.Name)).Concat(Buildings.Select(b => b.Name)).Distinct(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// How big the building files are (the furthest a piece is from the middle; null: there's no such file), so a village only
@@ -542,10 +623,35 @@ namespace NpcVillages
                     if (f.Reach < 0f || b.Most == 0) continue;
                     List<PlotDef> may = Plots.Where(p => VillageRules.MayStand(b, p)).ToList();
                     if (may.Count > 0 && !may.Exists(p => VillageRules.Fits(f, p)))
-                        wrong.Add($"{f.Name}.blueprint is {(f.Reach * 2f).ToString("0.#", CultureInfo.InvariantCulture)} m across, and the biggest plot for a {b.Name} is {may.Max(p => p.Size).ToString("0.#", CultureInfo.InvariantCulture)}: it's left out");
+                        wrong.Add($"{f.Name}.blueprint is {M(f.Reach * 2f)} m across, and the biggest plot for a {b.Name} is {M(may.Max(p => p.Size))}: it's left out");
                 }
             }
+            foreach (BuildDef b in AllBuilds.Where(b => b.Of.Length > 0))
+            {
+                if (b.Size <= 0f) b.Size = RoomFor(b, reach);
+                foreach (FileDef f in Building(b.Of).Files.Where(f => f.Level > 1 && f.Reach >= 0f && f.Reach * 2f > b.Size + 0.25f))
+                    wrong.Add($"{f.Name}.blueprint is {M(f.Reach * 2f)} m across, and there's room for {M(b.Size)} where the {b.Id} stands: that one can't become a {f.Name}");
+            }
             return wrong;
+        }
+
+        private static string M(float v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+        /// <summary>How many metres across a building of a "build" line can become where it stands. Two that can both grow share what's between them.</summary>
+        private float RoomFor(BuildDef me, Func<string, float?> reach)
+        {
+            float now = reach(me.File) ?? 0f;
+            if (now >= 12f) return Radius * 2f; // a wall round the village
+            float room = Radius - new P3(me.X, 0f, me.Z).Flat;
+            foreach (PlotDef p in Plots.Where(p => !p.Around)) room = Math.Min(room, new P3(p.X - me.X, 0f, p.Z - me.Z).Flat - p.Size / 2f);
+            foreach (BuildDef b in AllBuilds.Where(b => b != me))
+            {
+                float r = reach(b.File) ?? 0f, far = new P3(b.X - me.X, 0f, b.Z - me.Z).Flat;
+                if (r >= 12f) continue;
+                room = Math.Min(room, far - r - 0.5f);
+                if (b.Of.Length > 0 && Building(b.Of).Files.Exists(f => f.Level > 1)) room = Math.Min(room, far / 2f - 0.25f);
+            }
+            return Math.Max(now, room) * 2f;
         }
 
         /// <summary>The stage a request or errand starts to come in: by its name or its number (1 is the village as it's found). -1: no such stage.</summary>
@@ -559,12 +665,20 @@ namespace NpcVillages
         /// <summary>What names something that isn't there is left out, so nothing later has to look.</summary>
         private void Check()
         {
-            foreach (BuildDef b in AllBuilds) if (Building(b.File) != null) b.Of = b.File;
+            foreach (BuildDef b in AllBuilds)
+            {
+                BuildingDef kind = Building(b.File) ?? Buildings.Find(k => LevelIn(k.Name, b.File) > 0);
+                if (kind == null) continue;
+                b.Of = kind.Name;
+                b.Level = Math.Max(1, LevelIn(kind.Name, b.File));
+            }
             foreach (BuildingDef b in Buildings)
             {
-                if (b.Files.Count == 0) b.Files.Add(new FileDef { Name = b.Name });
+                if (b.Files.Count == 0) b.Files.Add(new FileDef { Name = b.Name, Plain = true });
+                foreach (LevelDef l in b.Levels)
+                    foreach (Goods g in l.Gives.Where(g => !Needs.Exists(n => n.Name == g.Prefab)).ToList()) { Problems.Add($"building {b.Name}, level {l.Level}: there's no need {g.Prefab} (gives)"); l.Gives.Remove(g); }
                 foreach (Goods g in b.Gives.Where(g => !Needs.Exists(n => n.Name == g.Prefab)).ToList()) { Problems.Add($"building {b.Name}: there's no need {g.Prefab} (gives)"); b.Gives.Remove(g); }
-                if (b.Gives.Count == 0) Problems.Add($"building {b.Name} gives nothing, so a village never picks it");
+                if (b.Gives.Count == 0 && b.Most > 0) Problems.Add($"building {b.Name} gives nothing, so a village never picks it");
                 if (b.From.Length > 0 && StageOf(b.From) < 0 && !Paths.Exists(p => p.Key == b.From)) { Problems.Add($"building {b.Name}: there's no stage or path {b.From}"); b.Most = 0; }
                 if (b.Most > 0 && Plots.Count > 0 && !Plots.Exists(p => VillageRules.MayStand(b, p))) Problems.Add($"building {b.Name}: no plot is for it");
             }
@@ -652,7 +766,7 @@ namespace NpcVillages
                 if (s.Food > 0) s.Food = Of(s.Food);
                 All(s.Asks);
             }
-            foreach (BuildingDef b in Buildings) All(b.Asks);
+            foreach (BuildingDef b in Buildings) { All(b.Asks); foreach (LevelDef l in b.Levels) All(l.Asks); }
             foreach (ChoiceDef c in Requests.SelectMany(r => r.Choices)) All(c.Needs);
             All(Feast);
         }
