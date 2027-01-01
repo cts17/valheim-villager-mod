@@ -75,7 +75,7 @@ namespace NpcVillages
         /// <summary>For npcv_now: what's next comes at once.</summary>
         internal string Hurry(string what)
         {
-            if (!TakeOver()) return "Can't take that village over.";
+            if (!TakeOver()) return NotYet;
             const double soon = 1e-3;
             string say;
             switch (what)
@@ -306,6 +306,7 @@ namespace NpcVillages
         {
             float days = ModConfig.ErrandDays.Value;
             ErrandDef e = VillageRules.ErrandOf(d, m_state);
+            if (Time.time >= m_staleAt) { m_staleAt = Time.time + 30f; SendStaleFoesAway(); }
             if (e == null || m_state.ErrandIs == ErrandState.None || m_state.ErrandIs == ErrandState.Offered) return;
             if (!m_state.ErrandSet) { if (m_settled) SetErrandOut(d, e); return; }
             Vector3 spot = ErrandSpot;
@@ -429,6 +430,19 @@ namespace NpcVillages
         private List<ZDO> ErrandFoes() => World.Around(Centre, 250f).Where(z => z.GetString(K_Foe, "") == Id && z.GetInt(K_FoeStage, -1) == ErrandFoeMark).ToList();
         private void SendErrandFoesAway() { foreach (ZDO z in ErrandFoes()) World.Destroy(z); }
 
+        private float m_staleAt;
+
+        /// <summary>Creatures of errands that are over: some may have been out of reach when theirs ended.</summary>
+        private void SendStaleFoesAway()
+        {
+            int now = VillageRules.ErrandUnderWay(m_state) ? ErrandFoeMark : -1;
+            foreach (ZDO z in World.Around(Centre, 250f))
+            {
+                int mark = z.GetInt(K_FoeStage, -1);
+                if (mark >= VillageRules.ErrandMark && mark != now && z.GetString(K_Foe, "") == Id) World.Destroy(z);
+            }
+        }
+
         /// <summary>What lies or stands out there for this errand, and nothing else: what's missing is made, what's too much goes.</summary>
         private void KeepThings(ErrandDef e)
         {
@@ -466,6 +480,7 @@ namespace NpcVillages
         {
             Thank(d, by, 1);
             foreach (ZDO z in Things()) World.Destroy(z);
+            SendErrandFoesAway();
             m_guardsGone = m_bearerGone = -1f;
             Messages.News(Centre, e.After.Length > 0 ? e.After : d.Text("errand_done", "{village} thanks you. There's something set aside for you"));
             m_peopleAt = 0f;
@@ -476,6 +491,7 @@ namespace NpcVillages
             m_noWho = 0;
             VillageRules.EndErrand(m_state, now, day, days);
             Save();
+            SendErrandFoesAway();
             Messages.News(Centre, d.Text("errand_failed", "They didn't make it. {village} doesn't blame you"));
         }
 

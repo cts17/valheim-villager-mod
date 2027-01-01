@@ -153,7 +153,7 @@ namespace NpcVillages
         {
             l.Add(new Line { Text = $"A carter goes between here and a supply crate at your home. For each trip you leave {List(route.RoutePay)} in the crate, and the cart brings {List(route.RouteGet)}." });
             l.Add(new Line { Text = $"A trip takes {Days(m.Def.RouteDays)}, and half a day more for each kilometre. It goes on while you're away, five trips at most between two visits home.", Quiet = true });
-            l.Add(new Line { Text = SupplyCrate.Agreed(p) ? "You have an agreement and still have to build its crate. This one would take its place." : "The next supply crate you build is its other end.", Button = "Agreed", Do = () => { SupplyCrate.Agree(m, route, p); Turn(""); } });
+            l.Add(new Line { Text = SupplyCrate.Agreed(p) ? "You have an agreement and still have to build its crate. This one would take its place." : "The next supply crate you build is its other end. One route with this village for each of you.", Button = "Agreed", Do = () => { SupplyCrate.Ask(m, route, p); Turn(""); } });
         }
 
         private static void Paths(List<Line> l, VillageMarker m, string page)
@@ -269,7 +269,7 @@ namespace NpcVillages
             if (!s.HasSite)
             {
                 List<Lack> stuck = VillageRules.Stuck(d, s);
-                if (stuck.Count > 0) l.Add(new Line { Text = $"They're short of {string.Join(", ", stuck.Select(Short))}, but there's no plot left to build on for it", Quiet = true });
+                if (stuck.Count > 0) l.Add(new Line { Text = $"They're short of {string.Join(", ", stuck.Select(Short))}, but {(VillageRules.HeldUp(d, s) ? "something a player built stands where it would go. They wait until it's gone" : "there's no plot left to build on for it")}", Quiet = true });
                 return;
             }
             string what = VillageMarker.A(s.Site.Kind);

@@ -40,6 +40,7 @@ namespace NpcVillages
 
         private static void Show(GameObject go, bool on) { if (go != null && go.activeSelf != on) go.SetActive(on); }
 
+        public float GetHoverOffset() => 0f; // required by Hoverable in current Valheim
         public string GetHoverName() => !Errand(out _, out ErrandDef e) ? "Something someone lost" : e.Kind == ErrandKind.Stolen || e.Kind == ErrandKind.Search ? e.Thing : e.Place;
 
         public string GetHoverText()

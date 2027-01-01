@@ -51,17 +51,17 @@ namespace NpcVillages
             return from >= 0 ? s.Stage + 1 >= from : s.Path == b.From;
         }
 
-        public static bool Free(VillageState s, PlotDef p) => s.Site.Plot != p.Name && !s.Taken.Contains(p.Name) && !s.Added.Exists(a => a.Plot == p.Name);
+        public static bool Free(VillageState s, PlotDef p, bool evenTaken = false) => s.Site.Plot != p.Name && (evenTaken || !s.Taken.Contains(p.Name)) && !s.Added.Exists(a => a.Plot == p.Name);
 
         /// <summary>
         /// Where one more of these would go, and with which of its files. Plots kept for it go first, then the smallest it fits on
         /// (so a hut doesn't take the hall's place), then the one nearest the middle. False when there's none.
         /// </summary>
-        public static bool Place(VillageDef d, VillageState s, BuildingDef b, out Placed at, string plot = "")
+        public static bool Place(VillageDef d, VillageState s, BuildingDef b, out Placed at, string plot = "", bool evenTaken = false)
         {
             at = new Placed();
             int had = Standing(d, s).Count(x => x == b);
-            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
+            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && Free(s, p, evenTaken) && MayStand(b, p)).OrderBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
             {
                 List<FileDef> fit = b.Files.Where(f => Fits(f, p)).ToList();
                 if (fit.Count == 0) continue;
@@ -71,23 +71,29 @@ namespace NpcVillages
             return false;
         }
 
-        /// <summary>What it would build next. False when it lacks nothing it could do something about.</summary>
-        public static bool Choose(VillageDef d, VillageState s, out Placed next, out Lack why)
+        /// <summary>What it would build next. False when it lacks nothing it could do something about. evenTaken: plots a player built on count too.</summary>
+        public static bool Choose(VillageDef d, VillageState s, out Placed next, out Lack why, bool evenTaken = false)
         {
             foreach (Lack l in Lacks(d, s))
             {
                 List<BuildingDef> all = Standing(d, s).ToList();
                 foreach (BuildingDef b in d.Buildings.Where(b => b.GivesOf(l.Need.Name) > 0 && Open(d, s, b) && all.Count(x => x == b) < b.Most)
                     .OrderByDescending(b => Math.Min(b.GivesOf(l.Need.Name), l.Want - l.Have)))
-                    if (Place(d, s, b, out next)) { why = l; return true; }
+                    if (Place(d, s, b, out next, "", evenTaken)) { why = l; return true; }
             }
             next = new Placed();
             why = new Lack();
             return false;
         }
 
-        /// <summary>It lacks nothing more that it could build for, and nothing is on its way.</summary>
-        public static bool Grown(VillageDef d, VillageState s) => !d.Grows || (!s.HasSite && !Choose(d, s, out _, out _));
+        /// <summary>
+        /// It lacks nothing more that it could build for, and nothing is on its way. A plot a player built on only holds it up: it
+        /// waits there, short of what it lacks, instead of going on to its next stage without the building.
+        /// </summary>
+        public static bool Grown(VillageDef d, VillageState s) => !d.Grows || (!s.HasSite && !Choose(d, s, out _, out _, true));
+
+        /// <summary>It would build, if a player hadn't built on every plot that would do.</summary>
+        public static bool HeldUp(VillageDef d, VillageState s) => d.Grows && !s.HasSite && s.Taken.Count > 0 && !Choose(d, s, out _, out _) && Choose(d, s, out _, out _, true);
 
         /// <summary>What it's short of and can't build for: no building, or no plot left for one.</summary>
         public static List<Lack> Stuck(VillageDef d, VillageState s) => s.HasSite || Choose(d, s, out _, out _) ? new List<Lack>() : Lacks(d, s);

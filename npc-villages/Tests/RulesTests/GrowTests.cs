@@ -159,7 +159,7 @@ goodwill -1
                 T.False(s.Added.Exists(a => a.Kind == "fort"), "no path yet"); T.True(VillageRules.Pick(d, s, "war", 1, Day), "picks");
                 VillageRules.Skip(d, s); T.Eq("fort", s.Added.Last().Kind, "the path's own"); T.False(s.PathStands, "not yet"); VillageRules.Skip(d, s); T.True(s.PathStands, "now");
             });
-            Add("a plot someone has built on: another, or it goes on without", () =>
+            Add("a plot someone has built on: another, or it waits", () =>
             {
                 VillageDef d = Def(); VillageState s = New(d); VillageRules.SkipStage(d, s); VillageRules.Skip(d, s);
                 T.Eq("picked", Grow(d, s, 1, b => b.Id == "house.small" ? "a hut" : null), "picks"); T.Eq("house.far", s.Site.Id, "the next one"); T.True(s.Taken.Contains("small"), "remembers");
@@ -167,8 +167,16 @@ goodwill -1
                 T.Eq("picked", Grow(d, s, 3, b => b.Id == "house.big" ? null : "a hut"), "built over in the meantime"); T.Eq("house.big", s.Site.Id, "moves on"); T.Eq(20, s.Stock["Wood"], "what was brought is kept");
                 T.Eq("begun", Grow(d, s, 4), "and is enough");
                 VillageDef e = Def(); VillageState t = New(e); VillageRules.SkipStage(e, t); VillageRules.Skip(e, t);
-                Grow(e, t, 1, _ => "a hut"); T.False(t.HasSite, "nowhere"); T.True(VillageRules.Grown(e, t), "the village goes on");
+                Grow(e, t, 1, _ => "a hut"); T.False(t.HasSite, "nowhere"); T.False(VillageRules.Grown(e, t), "it isn't done"); T.True(VillageRules.HeldUp(e, t), "and says why");
+                t.Taken.Clear(); T.False(VillageRules.HeldUp(e, t), "the hut is gone"); T.Eq("picked", Grow(e, t, 2), "so it builds after all");
                 VillageRules.Grow(e, t, 1, Day, null, out string w, out _); T.Eq("", w, "nothing's picked while it isn't all loaded");
+            });
+            Add("with every plot built over it never reaches its next stage for nothing", () =>
+            {
+                VillageDef d = Def(); VillageState s = New(d);
+                VillageRules.Fill(d, s, 1, Day);
+                for (int i = 1; i < 500; i++) { VillageRules.Tick(d, s, i, Day, 0, 0); if (i % 60 == 0) s.Taken.Clear(); Grow(d, s, i, _ => "a player's wall"); }
+                T.Eq(0, s.Stage, "stage"); T.Eq(0, s.Added.Count, "buildings"); T.True(VillageRules.Lacks(d, Again(s)).Count > 0, "still short");
             });
             Add("fewer in the pack than was counted: put right until they begin", () =>
             {

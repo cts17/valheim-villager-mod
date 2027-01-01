@@ -69,7 +69,7 @@ namespace NpcVillages
         }
 
         /// <summary>For the window: why it isn't building though it's short of something.</summary>
-        private string NoPlot(VillageDef d) => d != null && d.Grows && !m_state.HasSite && m_state.Taken.Count > 0 && VillageRules.Lacks(d, m_state).Count > 0
+        private string NoPlot(VillageDef d) => d != null && d.Grows && VillageRules.HeldUp(d, m_state)
             ? $"They'd like to build, but something a player built stands on the plot \"{Words(m_state.Taken.First())}\"" : "";
 
         private bool BeginSite(VillageDef d)

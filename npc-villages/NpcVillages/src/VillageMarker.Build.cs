@@ -212,6 +212,14 @@ namespace NpcVillages
         /// <summary>One of a village's own pieces.</summary>
         internal static bool Ours(ZNetView v) => v != null && v.IsValid() && v.GetZDO().GetInt(K_Of, 0) != 0;
 
+        /// <summary>The village a piece belongs to. Null for anything else, and for what's left of a village that was taken away.</summary>
+        internal static VillageMarker OwnerOf(ZNetView v)
+        {
+            if (!Ours(v)) return null;
+            int of = v.GetZDO().GetInt(K_Of, 0);
+            return All.Find(m => m && m.Valid && PartRules.Id(m.Id) == of);
+        }
+
         /// <summary>A village's fires and torches burn on their own.</summary>
         internal static void Burn(Fireplace f)
         {

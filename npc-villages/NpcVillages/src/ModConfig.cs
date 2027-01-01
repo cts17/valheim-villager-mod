@@ -18,7 +18,7 @@ namespace NpcVillages
                 c.Bind(group, key, value, new ConfigDescription(text, range, new ConfigurationManagerAttributes { IsAdminOnly = true }));
 
             PerWorld = Of("World", "VillagesPerWorld", 3, "How many of each kind of village a new world gets. 0: none; use npcv_place. Only counts when the world is made.", new AcceptableValueRange<int>(0, 20));
-            NoBuilding = Of("Village", "NoBuildingInside", true, "Players can't build or take down pieces inside a village.");
+            NoBuilding = Of("Village", "NoBuildingInside", true, "Players can't build inside a village. The village's own pieces can never be taken down with the hammer.");
             Breakable = Of("Village", "BuildingsCanBreak", false, "Raids, creatures and players can damage a village's buildings. Off: nothing wears them down either.");
             PeopleDie = Of("Village", "PeopleCanDie", true, "The people of a village can die. Someone new takes their place after ReplaceDays.");
             ReplaceDays = Of("Village", "ReplaceDays", 3f, "Days until someone new takes the place of a villager who died or joined a player.", new AcceptableValueRange<float>(0f, 100f));

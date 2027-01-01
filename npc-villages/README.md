@@ -101,7 +101,7 @@ All of it is written in `meadows.village`, texts and amounts too, and explained 
 - **Errands** (`Errands`): eight, with the creatures to clear before Safe: find someone who's missing, walk someone to the village, bring back what was stolen, search for lost herbs, carry something you can't run with, hold a place while creatures keep coming, or light fires at night that have to burn together. All within about 100 m, so that the village stays loaded. If the one you're after dies, no harm is done and it may come up again.
 - **Goodwill:** answers, errands, feasts and raids you win move it, between -10 and 10. Each point makes prices 3% lower or higher.
 - **Reputation:** with Villagers 1.11.0 and its `SettlementReputation`, a finished delivery, an errand or a request paid for with goods gives your settlement nearest the village 5 reputation. The amount and the season's limit are settings of Villagers.
-- **Supply route** (`SupplyRoutes`), from Safe on: agree on one in the village, then build a supply crate at home (hammer, Misc, 10 wood). Put in what a trip takes; the cart brings the goods to the crate. It goes by the clock and nobody is seen on the road, so it needs no ship, no road and nobody at either end. Two days a trip and half a day more for each kilometre; at most five trips are caught up on when you come home. Taking the crate down gives back what the last trip was paid with.
+- **Supply route** (`SupplyRoutes`), from Safe on: agree on one in the village, then build a supply crate at home (hammer, Misc, 10 wood). Put in what a trip takes; the cart brings the goods to the crate. It goes by the clock and nobody is seen on the road, so it needs no ship, no road and nobody at either end. Two days a trip and half a day more for each kilometre; at most five trips are caught up on when you come home. Each player can have one route with each village. Taking the crate down gives back what the last trip was paid with, then you can agree on a new one.
 - **Villagers on loan** (`Loans`): have a companion wait inside the village. That's all it is: they stay yours, with all they carry, and the village only counts them. Each of them makes building and shares go a tenth quicker, three at most, and they fight in raids. Take them along again whenever you like. They eat from their own pack.
 - **Feasts** (`Feasts`), from Fed on: bring what it takes and everyone comes to the fire. Whoever stays the three minutes sets out rested, and your own villagers who are there are happier for days.
 
@@ -117,7 +117,7 @@ Press F5; you have to be an admin or the host.
 
 | Command | What it does |
 |---|---|
-| `npcv_place test` / `npcv_place meadows` | sets a village down where you stand; add `clear` to take trees, bushes and rocks away first |
+| `npcv_place test` / `npcv_place meadows` | sets a village down where you stand; add `clear` to take trees, bushes and rocks away first. Not within 15 m of anything players built |
 | `npcv_status` | what the nearest village has, needs and is doing |
 | `npcv_fill` | it gets everything it asks for |
 | `npcv_skip` | one step on: the next building stands, or the next stage begins. `npcv_skip stage` goes all the way to the next stage |
@@ -143,7 +143,7 @@ A new world gets 3 Meadows villages, at least 300 m from the start and 600 m fro
 
 - In a game with others, the server's files and settings count for everyone.
 - The settings are in `BepInEx/config/npcvillages.valheim.cfg`. `AmountFactor` 0.1 and `WaitFactor` 0 make testing quick.
-- Players can't build or take down pieces inside a village (`NoBuildingInside`). Digging with a pickaxe isn't stopped.
+- Players can't build inside a village (`NoBuildingInside`). A village's own pieces can never be taken down. Digging with a pickaxe isn't stopped.
 - **Speed:** the game's rain and support checks are left out for a village's buildings (they can't come to harm anyway), unless `BuildingsCanBreak` is on. `PiecesPerFrame` counts for all villages in a game together. A village never has more buildings than plots.
 - A village only does things while someone is near. Its waiting time goes on without you.
 - **Taking the mod out:** the buildings stay as ordinary pieces, but the villages themselves are lost for good as soon as the game loads their place without the mod: what they had, what they needed, and the no-building rule. Keep a copy of the world first. Its people stay where they are as long as Villagers is there. Supply crates are lost with what's in them: empty them first.

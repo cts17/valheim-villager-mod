@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.1
+
+Fixes from a review. Not played yet either. Everyone in a game needs this version, the server too.
+
+- Fixed: it didn't compile against the current game (`Hoverable.GetHoverOffset`).
+- Fixed: a village went on to its next stage without a building when players had built on every plot for it. Now it waits. The village's window says why.
+- Fixed: news of a death or of someone joining, just after another game took the village over, could undo deliveries made moments before. That news now waits three seconds. Admin commands say to try again.
+- Fixed: creatures of an errand that was over stayed around the village.
+- **One supply route for each player with each village.** Take the crate down to agree on a new one.
+- A village's own pieces can't be taken down with the hammer, whatever `NoBuildingInside` says. One that breaks leaves no materials.
+- `npcv_place` refuses a place where it would level the ground under something players built.
+
 ## 2.0.0
 
 NPC Villages is numbered 2.x from here on, to keep it apart from Villagers 1.x. This is the version first handed out as 0.6.0; nothing else changed. Not played yet either.

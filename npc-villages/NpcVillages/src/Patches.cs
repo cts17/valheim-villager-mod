@@ -23,6 +23,34 @@ namespace NpcVillages
         private static bool Prefix(WearNTear __instance) => ModConfig.Breakable.Value || !VillageMarker.Ours(__instance.m_nview);
     }
 
+    /// <summary>A village's pieces can't be taken down with the hammer, also where NoBuildingInside is off: it would put them back, and the wood would be free.</summary>
+    [HarmonyPatch(typeof(Player), "CheckCanRemovePiece")]
+    internal static class TakeDownPatch
+    {
+        private static bool Prefix(Player __instance, Piece __0, ref bool __result)
+        {
+            VillageMarker m = __0 != null ? VillageMarker.OwnerOf(__0.GetComponent<ZNetView>()) : null;
+            if (m == null) return true;
+            __instance.Message(MessageHud.MessageType.Center, $"This belongs to {m.Def?.Name ?? "the village"}");
+            __result = false;
+            return false;
+        }
+    }
+
+    /// <summary>And one that breaks (BuildingsCanBreak) leaves nothing to pick up.</summary>
+    [HarmonyPatch(typeof(Piece), "DropResources")]
+    internal static class NoMaterialsPatch
+    {
+        private static bool Prefix(Piece __instance) => VillageMarker.OwnerOf(__instance.GetComponent<ZNetView>()) == null;
+    }
+
+    /// <summary>The same for pieces that drop something in a way of their own.</summary>
+    [HarmonyPatch(typeof(DropOnDestroyed), "OnDestroyed")]
+    internal static class NoDropsPatch
+    {
+        private static bool Prefix(DropOnDestroyed __instance) => VillageMarker.OwnerOf(__instance.GetComponent<ZNetView>()) == null;
+    }
+
     /// <summary>
     /// The game goes past every building piece time and again to see whether it stands in the rain and what holds it up. A
     /// village's pieces can't come to harm from either, so for them that's left out. Not for one that's half worn: there the same

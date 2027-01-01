@@ -11,7 +11,7 @@ namespace NpcVillages
     /// </summary>
     internal static class Messages
     {
-        private const string AnswerRpc = "NPCV_Answer", EventRpc = "NPCV_Event", NewsRpc = "NPCV_News", FeastRpc = "NPCV_Feast";
+        private const string AnswerRpc = "NPCV_Answer", EventRpc = "NPCV_Event", NewsRpc = "NPCV_News", FeastRpc = "NPCV_Feast", RouteRpc = "NPCV_Route", RouteSaidRpc = "NPCV_RouteSaid";
         private static ZRoutedRpc s_on;
 
         public static void Tick()
@@ -22,6 +22,19 @@ namespace NpcVillages
             s_on.Register<string, string, string, int, int>(EventRpc, OnEvent);
             s_on.Register<Vector3, string>(NewsRpc, OnNews);
             s_on.Register<Vector3, float>(FeastRpc, OnFeast);
+            s_on.Register<string, long>(RouteRpc, OnRoute);
+            s_on.Register<string, bool>(RouteSaidRpc, (sender, village, has) => SupplyCrate.Said(village, has));
+        }
+
+        /// <summary>To the server: has this player a supply crate for this village already?</summary>
+        public static void AskRoute(string village, long player)
+        {
+            if (ZRoutedRpc.instance != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), RouteRpc, village, player);
+        }
+
+        private static void OnRoute(long sender, string village, long player)
+        {
+            if (World.IsServer && ZDOMan.instance != null) ZRoutedRpc.instance.InvokeRoutedRPC(sender, RouteSaidRpc, village, SupplyCrate.HasOne(player, village));
         }
 
         /// <summary>Every player inside this village's feast: as rested as after a good evening at home.</summary>

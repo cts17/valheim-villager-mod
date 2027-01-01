@@ -1,4 +1,4 @@
-# Testing NPC Villages 2.0.0
+# Testing NPC Villages 2.0.1
 
 Use a copy of a world, or a new one. Nothing here has run in the game yet. If you want to start with less, 0.1.0 has the same first test and little else. Use one version at a time.
 
@@ -21,7 +21,7 @@ cd NpcVillages
 dotnet build -c Release
 ```
 
-Put `NpcVillages/bin/Release/net462/NpcVillages.dll` in the profile's `BepInEx/plugins`. The log should say "NPC Villages 0.6.0 loaded" and "People come from Villagers 1.11.0". If it names an earlier Villagers, the wrong branch was built: that one gives no reputation and no winter requests.
+Put `NpcVillages/bin/Release/net462/NpcVillages.dll` in the profile's `BepInEx/plugins`. The log should say "NPC Villages 2.0.1 loaded" and "People come from Villagers 1.11.0". If it names an earlier Villagers, the wrong branch was built: that one gives no reputation and no winter requests.
 
 ## 2. The first small test (one camp, one delivery, one longhouse)
 
@@ -138,7 +138,18 @@ Turn on `SettlementReputation` in Villagers first, and have a settlement stone o
 
 Make one and look for a village: the map doesn't show them, so fly round with `debugmode`, or use Upgrade World's or another mod's location finder for `NPCV_meadows`.
 
+## 2.0.1: the fixes
+
+1. **Blocked plots:** set `NoBuildingInside` off. In a `growing` village put a wall on every plot a house could go on, then deliver what it asks. It should stay at its stage, with a line in the window that says something stands in the way. Take the walls down: within a minute it picks a plot.
+2. **One route:** build a supply crate, then agree on a route with the same village again. It should say you have one. Take the crate down and ask again: now it's agreed. Try it on the dedicated server too, with your crate far from the village.
+3. **Errand creatures:** `npcv_now old_graves` and `npcv_now signal_fires`. Finish each with some creatures still alive: they should be gone at once.
+4. **Hammer:** with `NoBuildingInside` off, try to take down a village's wall. It should refuse.
+5. **Placing:** `npcv_place growing` beside your own house should refuse.
+6. **Two players:** one stands in the village, the other walks up, the first leaves. Kill one of its people right after. Goods delivered just before must still be counted.
+
 # What I took for granted about the game
+
+- `Player.CheckCanRemovePiece`, `Piece.DropResources` and `DropOnDestroyed.OnDestroyed` are asked for every piece that's taken down or broken. All three exist in the current game; that they're used this way is not tested.
 
 The code was checked against the game's public code from before 1.0 and against what Villagers 1.6.0 already uses. These parts are neither used by Villagers nor seen in 1.0:
 
@@ -188,7 +199,7 @@ From 0.2.0:
 8. **How often:** raids every 4 days, requests every 3, errands every 2, feasts every 6. The list is twice as long now, but they don't come more often. Is that too much for one village, or too little?
 9. **Changing a path:** can't be done.
 10. **Goodwill:** only moves prices, up to 30% either way.
-11. **Supply route:** a plain trade for goods you leave in the crate, one route for each crate and no limit on crates.
+11. **Supply route:** a plain trade for goods you leave in the crate, one route for each player with each village (from 2.0.1).
 12. **The loan:** just a tenth quicker for each villager, without a wage or a gift for lending them.
 
 From 0.3.0:

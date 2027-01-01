@@ -42,6 +42,13 @@ namespace NpcVillages
     /// </summary>
     public static class RouteRules
     {
+        /// <summary>
+        /// Whether a player has a crate for this village already. crates: of every crate in the world, who built it and what was
+        /// agreed on. One for each player and village; taking the crate down makes room for a new one.
+        /// </summary>
+        public static bool HasOne(IEnumerable<KeyValuePair<long, string>> crates, long player, string village) =>
+            crates.Any(c => c.Key == player && RouteTerms.Read(c.Value)?.Village == village);
+
         public const int MostAtOnce = 5; // away for a year: no more than this waits
 
         /// <summary>
