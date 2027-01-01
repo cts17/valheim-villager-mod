@@ -110,6 +110,7 @@ namespace Villagers
                 Leaving.Tell(this, line + (left ? ". The rest: in a tombstone" : ""), false);
                 Mood.AddAll(HomePos, Mood.Leaving, $"{VName} left", -4f, 2f, this);
                 Bonds.Left(this);
+                Reputation.WorkerLeft(this);
                 ZNetScene.instance.Destroy(gameObject);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: {VName} couldn't leave cleanly: {e}"); }

@@ -292,6 +292,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Settlement stone:** Place it to claim an area with a range you can adjust, then run everything from its window.
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
+- **Reputation:** Turn on `SettlementReputation` to grow in your own way. Each new kind of building earns your settlement a name, in any order you like. Good days, quests, raids held off and feasts add to it, and that name opens the next tier. No tier needs its boss, but without that boss beaten it's incredibly hard to reach. Off unless you choose it.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
 - **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Barracks, Smelter, Brewery, Dock, Religious site or Tannery.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.
@@ -448,4 +449,4 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Other mods' items:** Modded weapons, armor and food work, and traders can sell modded goods.
 - **Built-in support:** Works with Epic Loot, Better Archery, AzuAutoStore, Recycle_N_Reclaim, Useful Paths and several others.
 - **Tuning:** Performance modes, movable windows and editable lists let you adjust the mod.
-- **Admin commands:** Server admins can spawn a wanderer or set a villager's level.
+- **Admin commands:** Server admins can spawn a wanderer, set a villager's level or set a settlement's reputation.

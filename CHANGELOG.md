@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.0
+
+Everyone needs this version, including a dedicated server. It's a test version on top of 1.6.3, with nothing of 1.6.4 to 1.12 in it.
+
+Nothing changes until you turn `SettlementReputation` on. Bosses raise your tiers as before.
+
+- **Build your settlement your own way.** With the setting on, each settlement earns a name for itself. The next tier asks only for that name and enough villagers at work: no set buildings. You still press Raise yourself.
+- **New buildings count most.** The first of each kind gives 15, a second of that kind 5. It counts once it's in use: a House somebody sleeps in, a Storehouse with a chest, any other with somebody who works there.
+- **Only for more than you ever had.** Tearing a building down to build it again gives nothing. Neither does changing its sign, nor moving one worker from building to building.
+- **Every day counts.** A settlement earns up to 1.2 a day when everyone at work there is fed, has a bed, is paid and is happy. Each kind of building in use adds 0.15: a House somebody sleeps in, a Tavern with a cook, a Dock with a fisher. So a fuller village grows faster.
+- **Days away count too.** While the settlement isn't loaded, up to 3 days go by the last one it was.
+- **Deeds add to it.** A quest from the settlement's board gives 2, a raid held off 3, a feast 2. Those three give 40 a season at most, a season being 10 days.
+- **Bosses set the price.** Each tier goes with the boss it always did. Until that boss is beaten, the step to its tier costs 10 times the usual, and each step past that 5 times as much again. Nothing is shut off, but it takes months of good days. Once the boss falls the price is back to the usual, so all you'd saved counts at once.
+- **How it shrinks.** A worker who leaves because they're unhappy costs 10. If a settlement sinks under what its own tier asks for, newcomers stay away until it's back. A tier never goes down.
+- **Where to see it.** The Tier page of the stone shows it, with your buildings in use and what a day like now gives. Rest the mouse on those to see what each gave, which buildings nobody works in, and which kinds are still new. The tier's price is on the same page, with what it drops to once which boss falls. A line at the top left tells you when your reputation changes.
+- **Your world as it is.** A settlement you already have keeps its tier. It starts with what that tier usually asks for, or with what its buildings are worth if that's more. Bosses you've already beaten count from the start. Turn it off and bosses raise tiers again, while what you'd earned is kept.
+- **What bosses still do.** What traders sell, which quests you're offered, how far villagers level quickly: all of that still goes by bosses.
+- **What each tier opens.** The same as before: the Dock with all its trips at Homestead, the training yard at Hamlet. Work camps don't get easier for it: a trip still asks for guards in that biome's armor, the biome's own item, and ore you've found yourself.
+- **Prestige.** A companion's prestige stands in for the villagers a tier asks for, but not for the reputation.
+- **Every amount is a setting.** They all start with `Reputation`. Server admins can type `vlg_reputation` in the console to see how a settlement stands, or `vlg_reputation 60` to set it. How long each tier takes is in `docs/reputation.md`, with what to try.
+
 ## 1.6.3
 
 Everyone needs this version, including a dedicated server.

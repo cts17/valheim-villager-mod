@@ -8,7 +8,7 @@ namespace Villagers
     internal partial class BuildingWindow
     {
         /// <summary>The jobs done in this building. None for a House; the Barracks' guards are listed with their rounds.</summary>
-        private static List<Villager.JobType> JobsAt(RoleSign s)
+        internal static List<Villager.JobType> JobsAt(RoleSign s)
         {
             RoleSign.Role role = s.CurrentRole;
             var jobs = new List<Villager.JobType>();

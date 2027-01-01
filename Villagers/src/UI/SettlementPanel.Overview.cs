@@ -398,6 +398,7 @@ namespace Villagers
                 m.Cap($"For {Tiers.Name(t + 1)}");
                 List<Tiers.Item> items = Tiers.Checklist(m_banner, t + 1);
                 foreach (Tiers.Item i in items) m.Done(i.Text, i.Done);
+                if (Reputation.On) m.Text(Reputation.Cheaper(t + 1), true);
                 bool ready = items.All(i => i.Done);
                 int left = items.Count(i => !i.Done);
                 if (Tiers.ByPrestigeOn)
@@ -431,6 +432,15 @@ namespace Villagers
             {
                 workers.About = next + Tiers.WorkerCap(n);
                 range.About = next + $"{Tiers.RangeCap(n):0} m";
+            }
+            if (Reputation.On)
+            {
+                int low = Reputation.NewcomersWant(m_banner);
+                Fact rep = b.Fact("Reputation", Reputation.Of(m_banner).ToString(), low > 0 ? KitLook.Bad : (Color?)null);
+                rep.About = (low > 0 ? $"No newcomers under {low}\n" : "") + Reputation.Earns();
+                b.Fact("Buildings in use", Reputation.Buildings(m_banner, out string built)).About = built;
+                b.Fact("Each day", Reputation.EachDay(m_banner, out string life)).About = life;
+                b.Fact("Deeds", Reputation.Season(m_banner)).About = Reputation.SeasonAbout();
             }
             if (Needs.On)
             {
