@@ -221,6 +221,7 @@ namespace NpcVillages
         {
             if (!m.Def.Grows) return $"A {m.Def.Kind} village doesn't build one by one: its file has no plots.";
             if (a.Length == 0) return $"Which? There's {string.Join(", ", m.Def.Buildings.Where(b => b.Most > 0).Select(b => b.Name))}.";
+            if (m.Seeking(m.Def)) return "It's still looking for good ground outside. Try again in a few seconds.";
             string wrong = null;
             m.Command((d, s) => (wrong = VillageRules.Begin(d, s, a[0], a.Length > 1 ? a[1] : "", World.Now, 60.0)) == null);
             return wrong ?? $"They start on it: {m.State.Site.File}.blueprint on plot {m.State.Site.Plot}, done in a minute.";

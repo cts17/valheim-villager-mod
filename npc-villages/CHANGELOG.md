@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0
+
+Not played yet, and not yet built against the real game. It holds 2.0.1 and 2.1.0. Everyone in a game needs this version, the server too.
+
+- **Fields and pastures the village lays out itself,** outside the wall: on the flattest open ground near by, never on or close to what players built. They grow with the people and with the farm's level. Fences and crops follow the slope. The boars are only to look at.
+- **Gates in the farm file:** a fence gate in its outer edge is where a field or a pasture begins. A young crop beside it makes it a field.
+- **A new kind of village, `steading`,** laid out for the finished buildings: four houses, tavern, farm, church, dock, smithy and guardhouse, each with two levels and two or more looks. New worlds get this one. `meadows` stays for the villages there are.
+- **Places outside the wall:** the farm, the church, the smithy, the guardhouse and the barn each find their own flat ground, and the dock finds a shore. No shore near: no dock, and nobody asks for it.
+- **How deep a building sits is in its file** (`#Sink:`); `npcv_save` writes it.
+- New: `npcv_land`, and `npcv_land again` to look for new ground. For village files: `outside` and `shore` plots, `fields`, `pasture` and `own`.
+- Changed: big buildings no longer get one wide ring of dirt; the ground is made bare only where they stand.
+
 ## 2.1.0
 
 Not played yet either. It has the fixes of 2.0.1 too. Everyone in a game needs this version, the server too.
