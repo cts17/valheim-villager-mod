@@ -6,7 +6,8 @@ namespace Villagers
     /// <summary>
     /// Settlement tiers: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. A settlement starts as a Camp and is
     /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises).
-    /// With SettlementRenown on, the settlement's own renown takes the place of that list (Renown). Each tier opens jobs and building
+    /// With SettlementRenown on, the settlement's own renown takes the place of that list (Renown). With SettlementTree on,
+    /// it chooses for itself what opens (Tree). Without, each tier opens jobs and building
     /// roles, more villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at
     /// Outpost; patrol routes, the Dock with every trip sent from it, and the first trader at Homestead; the Priest, the Bard, a second trader
     /// and better Bailiff training at Hamlet). A tier never goes down.
@@ -85,6 +86,14 @@ namespace Villagers
         public static bool JobOpen(Villager.JobType j, int tier) => !On || JobTier(j) <= tier;
         public static bool RoleOpen(RoleSign.Role r, int tier) => !On || RoleTier(r) <= tier;
 
+        /// <summary>Whether this settlement has the job open: by its tier, or by its tree with that on. True outside a settlement.</summary>
+        public static bool JobOpen(Villager.JobType j, SettlementBanner b) => !On || (Tree.On ? Tree.HasJob(b, j) : JobOpen(j, Of(b)));
+        public static bool RoleOpen(RoleSign.Role r, SettlementBanner b) => !On || (Tree.On ? Tree.HasRole(b, r) : RoleOpen(r, Of(b)));
+        /// <summary>The same for a feature: its choice on the tree, or the tier it opens at without one.</summary>
+        public static bool Opens(SettlementBanner b, string id, int tier) => !On || (Tree.On ? Tree.Has(b, id) : Of(b) >= tier);
+        public static string JobWhen(Villager.JobType j) => Tree.On ? Tree.OnTheTree : OpensAt(JobTier(j));
+        public static string RoleWhen(RoleSign.Role r) => Tree.On ? Tree.OnTheTree : OpensAt(RoleTier(r));
+
         /// <summary>"Opens at Village", for greyed buttons and refusals.</summary>
         public static string OpensAt(int tier) => "Opens at " + Name(tier);
 
@@ -112,7 +121,9 @@ namespace Villagers
         public static int Of(Villager v) => Of(HomeOf(v));
 
         /// <summary>The tier of the settlement covering this spot (Town outside any).</summary>
-        public static int At(Vector3 pos) => Of(SettlementBanner.FindAtHome(pos) ?? SettlementBanner.FindCovering(pos));
+        public static int At(Vector3 pos) => Of(BannerAt(pos));
+
+        public static SettlementBanner BannerAt(Vector3 pos) => SettlementBanner.FindAtHome(pos) ?? SettlementBanner.FindCovering(pos);
 
         // ---------- limits ----------
 
@@ -194,6 +205,8 @@ namespace Villagers
             return tier < from ? 0 : tier - from + 1;
         }
 
+        public static int TraderCap(SettlementBanner b) => On && Tree.On ? Tree.Traders(b) : TraderCap(Of(b));
+
 
         // ---------- who works here ----------
 
@@ -246,10 +259,10 @@ namespace Villagers
             int cap = WorkerCap(tier);
             int rank = Rank(b, v, w => true, s_ranks);
             if (rank >= cap) return $"{Name(tier)} limit: {cap}";
-            if (!JobOpen(job, tier)) return $"{Villager.JobName(job)} opens at {Name(JobTier(job))}";
+            if (!JobOpen(job, b)) return Tree.On ? $"{Villager.JobName(job)} isn't unlocked on the Tree" : $"{Villager.JobName(job)} opens at {Name(JobTier(job))}";
             if (job == Villager.JobType.Trader)
             {
-                int traders = TraderCap(tier);
+                int traders = TraderCap(b);
                 int at = Rank(b, v, w => w.Holds(Villager.JobType.Trader), s_traderRanks);
                 if (traders <= 0 || at >= traders) return traders <= 0 ? "Traders open at " + Name(JobTier(Villager.JobType.Trader)) : $"{Name(tier)}: {traders} trader{(traders == 1 ? "" : "s")}";
             }
@@ -493,6 +506,7 @@ namespace Villagers
             {
                 z.Set(K_Tier, to);
                 Renown.Raised(b, to);
+                Tree.Raised(b, to);
                 Mood.AddAll(b.transform.position, Mood.Tier, $"the settlement became a {Name(to)}", 8f, 3f);
             }
         }

@@ -419,6 +419,7 @@ namespace Villagers
 
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)
         {
+            if (!Tree.Has(V, Armory.Choice)) return null;
             Dictionary<string, int> stock = KeepLists.ArmoryStock(s); // what the Blacksmith's chests keep
             foreach (RoleSign sign in s.Signs.Where(x => x && RoleSign.IsArmory(x.CurrentRole) && x.TargetsText.Length > 0))
             {

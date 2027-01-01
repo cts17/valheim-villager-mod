@@ -28,15 +28,17 @@ namespace Villagers
             base.Tick(p);
         }
 
-        private static bool HasTrips(RoleSign s) => s != null && s.IsValid && s.CurrentRole == RoleSign.Role.Dock && SettlementBanner.FindCovering(s.transform.position) != null;
+        private static bool HasTrips(RoleSign s) => s != null && s.IsValid && SettlementBanner.FindCovering(s.transform.position) is SettlementBanner b && b
+            && (s.CurrentRole == RoleSign.Role.Dock || (Tree.On && s.CurrentRole == RoleSign.Role.Storehouse && Tree.Has(b, TreeRules.Camps)));
 
-        /// <summary>The Dock trips are sent from here: the nearest of this settlement's, or null.</summary>
-        internal static RoleSign DockOf(SettlementBanner b)
+        /// <summary>The Dock trips are sent from here: the nearest of this settlement's, or null. With the tech tree a Storage site sends carts too, but no ships.</summary>
+        internal static RoleSign DockOf(SettlementBanner b, bool ships = false)
         {
             if (b == null) return null;
             Vector3 from = Me != null ? Me.transform.position : b.transform.position;
-            return DockSigns.In(b.transform.position, b.Range).Where(HasTrips).Where(s => SettlementBanner.FindCovering(s.transform.position) == b)
-                .OrderBy(s => (s.transform.position - from).sqrMagnitude).FirstOrDefault();
+            IEnumerable<RoleSign> from2 = ships || !Tree.On ? DockSigns.In(b.transform.position, b.Range) : RoleSign.All.Where(s => s && s.IsValid && Vector3.Distance(s.transform.position, b.transform.position) <= b.Range + 5f);
+            return from2.Where(HasTrips).Where(s => SettlementBanner.FindCovering(s.transform.position) == b)
+                .OrderBy(s => s.CurrentRole == RoleSign.Role.Dock ? 0 : 1).ThenBy(s => (s.transform.position - from).sqrMagnitude).FirstOrDefault();
         }
 
         /// <summary>At this Dock, on its Camps or Ships tab. pick: the camp, or the place a ship goes. False when it may not be used.</summary>

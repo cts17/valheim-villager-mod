@@ -663,11 +663,12 @@ namespace Villagers
         internal static string NoTraderRoom(SettlementBanner home, Villager except)
         {
             int tier = Tiers.Of(home);
-            if (!Tiers.On || home == null || !Tiers.JobOpen(JobType.Trader, tier)) return "";
+            if (!Tiers.On || home == null || !Tiers.JobOpen(JobType.Trader, home)) return "";
             int traders = 0;
             foreach (Villager w in Tiers.Workers(home)) if (w != except && w.Holds(JobType.Trader)) traders++;
-            int cap = Tiers.TraderCap(tier);
+            int cap = Tiers.TraderCap(home);
             if (traders < cap) return "";
+            if (Tree.On) return $"Room for {cap} trader{(cap == 1 ? "" : "s")}{(cap < 5 ? ". More on the Tree" : "")}";
             return tier < Tiers.Top ? $"{Tiers.Name(tier)}: {cap} trader{(cap == 1 ? "" : "s")}. {Tiers.Name(tier + 1)}: {Tiers.TraderCap(tier + 1)}"
                 : $"{Tiers.Name(tier)}: {cap} traders";
         }
@@ -692,8 +693,9 @@ namespace Villagers
         {
             if (!Tiers.On) return "";
             int need = Tiers.JobTier(j);
-            if (home != null) return Tiers.JobOpen(j, Tiers.Of(home)) ? "" : Tiers.OpensAt(need);
+            if (home != null) return Tiers.JobOpen(j, home) ? "" : Tiers.JobWhen(j);
             int best = YourTiers.Best(Player.m_localPlayer);
+            if (Tree.On) return best == YourTiers.None ? "Needs a settlement" : YourTiers.HasJob(Player.m_localPlayer, j) ? "" : Tree.OnTheTree;
             if (best >= need) return "";
             return best == YourTiers.None && need == Tiers.Camp ? "Needs a settlement"
                 : $"opens once a settlement of yours is {(need == Tiers.Outpost ? "an" : "a")} {Tiers.Name(need)}";

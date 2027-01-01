@@ -32,6 +32,7 @@ namespace Villagers
         /// <summary>Goes to the nearest hive or nest that's worth it. False when there is none.</summary>
         protected bool HandleHives(float dt)
         {
+            if (!Tree.Has(V, "bees")) return false;
             if (!HiveReady(m_hive))
             {
                 m_hive = null;

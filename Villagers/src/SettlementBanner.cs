@@ -167,6 +167,7 @@ namespace Villagers
             if (!m_ghost) m_nview.Register<ZPackage>(RouteMemory.LearnedRpc, (s, pkg) => RouteMemory.RPC_Learned(this, pkg));
             if (!m_ghost) m_nview.Register<int>(Tiers.RaiseRpc, (s, to) => Tiers.RPC_Raise(this, to));
             if (!m_ghost) m_nview.Register<int>(Feasts.Rpc, (s, day) => Feasts.RPC_Laid(this, day));
+            if (!m_ghost) m_nview.Register<string>(Tree.Rpc, (s, what) => Tree.RPC_Choose(this, s, what));
             if (!m_ghost) m_nview.Register<int>(Renown.Rpc, (s, what) => Renown.RPC_Saw(this, what));
             if (!m_ghost) m_nview.Register<int>(Renown.SetRpc, (s, points) => Renown.RPC_Set(this, s, points)); // from the server only
         }

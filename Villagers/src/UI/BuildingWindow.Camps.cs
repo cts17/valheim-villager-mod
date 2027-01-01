@@ -144,12 +144,23 @@ namespace Villagers
 
         private void TripForm(Parts b, Parts f, Expedition.Camp c, List<Villager> people)
         {
-            int tier = Tiers.Of(m_banner);
-            if (tier < Tiers.Homestead) { b.Text(UiKit.Col(KitLook.HexNeeds, "Trips open at " + Tiers.Name(Tiers.Homestead))); return; }
+            if (!Tiers.Opens(m_banner, TreeRules.Camps, Tiers.Homestead)) { b.Text(UiKit.Col(KitLook.HexNeeds, Tree.On ? Tree.Says(TreeRules.Camps) : "Trips open at " + Tiers.Name(Tiers.Homestead))); return; }
 
             // what for
-            bool Has(int k) => Expedition.KindOn(k) && c.Allows(k) && c.Amount(k, 7) > 0;
-            bool crypt = c.Crypt && Expedition.KindOn(Expedition.KindOre) && c.Allows(Expedition.KindOre);
+            bool wilds = Tree.Has(m_banner, "wilds"), shafts = Tree.Has(m_banner, "shafts");
+            bool There(int k) => Expedition.KindOn(k) && c.Allows(k) && c.Amount(k, 7) > 0;
+            bool Has(int k) => There(k) && Tree.Lets(m_banner, k) && (!Tree.On || (wilds ? c.Amount(k, 7) : c.Free(k, 7)) - (k == Expedition.KindOre && !shafts ? c.Shaft : 0f) >= 1f);
+            bool crypt = c.Crypt && Expedition.KindOn(Expedition.KindOre) && c.Allows(Expedition.KindOre) && wilds && Tree.Lets(m_banner, Expedition.KindOre);
+            if (Tree.On)
+            {
+                // what this camp has for a settlement that unlocked more
+                var closed = new List<string>();
+                if (!Tree.Lets(m_banner, Expedition.KindOre) && (There(Expedition.KindOre) || c.Crypt)) closed.Add("mines");
+                if (!Tree.Lets(m_banner, Expedition.KindFish) && There(Expedition.KindFish)) closed.Add("boats");
+                if (!wilds && (c.Crypt || Enumerable.Range(0, Expedition.KindCount).Any(k => There(k) && c.Free(k, 7) < c.Amount(k, 7)))) closed.Add("wilds");
+                if (!shafts && c.Shaft > 0f) closed.Add("shafts");
+                if (closed.Count > 0) b.Text("More on the Tree: " + string.Join(", ", closed.Select(x => TreeRules.Find(x).Name)), true);
+            }
             if (m_tripKind < 0)
             {
                 m_tripKind = Enumerable.Range(0, Expedition.KindCount).Where(Has).OrderByDescending(k => Ready(people, s_tripJobs[k]).Count > 0).ThenBy(k => k).DefaultIfEmpty(-1).First();
@@ -188,7 +199,7 @@ namespace Villagers
             // who, and for how long
             List<Villager> able = Ready(people, s_tripJobs[m_tripKind]), guardsHere = Ready(people, Villager.JobType.Guard);
             int most = Mathf.Min(able.Count, m_tripCrypt || !with.Sea ? 1 : Expedition.Seats(with.Vehicle));
-            int needs = m_tripCrypt ? 2 : Enumerable.Range(1, 7).Reverse().FirstOrDefault(x => c.Held(m_tripKind, x, 7) > 0);
+            int needs = m_tripCrypt ? 2 : !wilds ? 0 : Enumerable.Range(1, 7).Reverse().FirstOrDefault(x => c.Held(m_tripKind, x, 7) > 0);
             bool must = m_tripCrypt || (needs > 0 && c.Free(m_tripKind, 7) <= 0);
             if (needs > 0) guardsHere = guardsHere.OrderByDescending(g => Expedition.InArmor(g, CampRules.Of(needs).ArmorTier)).ToList();
             if (m_tripGuards < 0) m_tripGuards = needs > 0 ? Expedition.GuardsNeeded : 0;
@@ -256,6 +267,7 @@ namespace Villagers
         private int LeftHere(Parts b, Expedition.Camp c, int kind, float aDay, int going)
         {
             int all = c.Amount(kind, 7);
+            bool shafts = Tree.Has(m_banner, "shafts");
             if (kind != Expedition.KindOre && kind != Expedition.KindWood)
             {
                 b.Fact("Ready now", all.ToString());
@@ -270,7 +282,7 @@ namespace Villagers
                 return 0;
             }
             if (c.CryptDone) b.Fact("Crypt", "Empty");
-            if (c.Shaft <= 0f) return 0;
+            if (c.Shaft <= 0f || !shafts) return 0;
             ShaftLine(b, c);
             if (open < 1f && going > 1 && aDay / going >= c.Shaft) b.Text("Only the shaft is left. One miner is enough", true);
             return SeamRules.Props(open, aDay, m_tripDays, true);

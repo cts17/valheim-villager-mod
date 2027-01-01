@@ -51,7 +51,7 @@ namespace Villagers
 
         public static bool Due(SettlementBanner b)
         {
-            if (!On || b == null || b.NView == null || !b.NView.IsValid()) return false;
+            if (!On || b == null || b.NView == null || !b.NView.IsValid() || !Tree.Has(b, "feasts")) return false;
             ZDO z = b.NView.GetZDO();
             if (z.GetBool(K_Boss, false)) return true;
             int last = z.GetInt(K_Day, -1000);

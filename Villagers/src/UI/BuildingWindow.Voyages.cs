@@ -20,9 +20,9 @@ namespace Villagers
             CargoRun.Boats.Where(x => x.What == what && Geo.FlatDist(x.Home, Center) < 3f && (name.Length == 0 || x.To == name)).OrderBy(x => x.Left).FirstOrDefault();
 
         /// <summary>False, with the reason said, when no ship can leave from here now.</summary>
-        private bool CanSail(Parts b)
+        private bool CanSail(Parts b, string choice)
         {
-            if (Tiers.Of(m_banner) < Tiers.Homestead) { b.Text(UiKit.Col(KitLook.HexNeeds, "Ships sail from " + Tiers.Name(Tiers.Homestead))); return false; }
+            if (!Tiers.Opens(m_banner, choice, Tiers.Homestead)) { b.Text(UiKit.Col(KitLook.HexNeeds, Tree.On ? Tree.Says(choice) : "Ships sail from " + Tiers.Name(Tiers.Homestead))); return false; }
             if (Time.time - m_cargoSent < 4f) { b.Text("She's casting off...", true); return false; }
             return true;
         }
@@ -59,7 +59,7 @@ namespace Villagers
                 BoatOut(b, x);
                 if (x.Phase != 2) CallHome(f, x.Names, x.Id, x.Phase == 0 ? "They turn round now, without a catch" : "They stop fishing now and bring their catch so far");
             }
-            if (g == null || !CanSail(b)) return;
+            if (g == null || !CanSail(b, "boats")) return;
             Expedition.Ride with = PickShip(b);
             if (with == null) return;
             List<Villager> able = Ready(people, Villager.JobType.Fisher);
@@ -164,7 +164,7 @@ namespace Villagers
             b.More("The price is agreed as she leaves. It falls when you sell a lot of one thing here, then recovers over the days");
             b.More("Goods you Keep, on the Stock tab, stay home");
             BoatOut(b, BoatTo(CargoRun.Trade, post.Name));
-            if (!CanSail(b)) return;
+            if (!CanSail(b, "voyages")) return;
             Expedition.Ride with = PickShip(b);
             if (with == null) return;
             Villager who = PickSailor(b, people, Villager.JobType.Trader);

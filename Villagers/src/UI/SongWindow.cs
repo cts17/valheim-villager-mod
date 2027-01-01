@@ -24,7 +24,7 @@ namespace Villagers
             {
                 b.Head(VillagerIcons.Job(Villager.JobType.Bard), "No Bard", "");
                 b.Text("Make someone a Bard");
-                b.More($"Bards open at {Tiers.Name(Tiers.JobTier(Villager.JobType.Bard))}");
+                b.More(Tree.On ? Tree.Says("bard") : $"Bards open at {Tiers.Name(Tiers.JobTier(Villager.JobType.Bard))}");
                 return;
             }
             page.Find = "Find a song";
@@ -78,7 +78,7 @@ namespace Villagers
             if (p == null) return false;
             if (bard == null || !bard.IsValid)
             {
-                p.Message(MessageHud.MessageType.Center, $"No Bard. Bards open at {Tiers.Name(Tiers.JobTier(Villager.JobType.Bard))}");
+                p.Message(MessageHud.MessageType.Center, Tree.On ? "No Bard here" : $"No Bard. Bards open at {Tiers.Name(Tiers.JobTier(Villager.JobType.Bard))}");
                 return false;
             }
             return Open("VLG_Songs", "song list", false, w => { w.m_bard = bard; w.m_from = from; w.m_reach = reach; }) != null;

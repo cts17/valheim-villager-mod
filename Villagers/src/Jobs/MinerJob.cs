@@ -95,7 +95,7 @@ namespace Villagers
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On || V.MainJob != Type) return false; // helping out isn't going off for days
-            if (Tiers.Of(V) < Tiers.Homestead) return false; // sent from the Dock, which opens then
+            if (Tiers.Of(V) < Tiers.Homestead && !Tree.On || !Tree.Lets(Tiers.HomeOf(V), Expedition.KindOre)) return false; // sent from the Dock, which opens then
             // crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (Expedition.InCrew(V) && Expedition.FollowCrew(V, PickInPack()))

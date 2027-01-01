@@ -342,7 +342,7 @@ namespace Villagers
                     && Vector3.Distance(z.GetVec3(Villager.K_Home, Vector3.zero), home) < 3f && !coming.Contains(z)).ToList();
                 if (left.Count < NightWatch.Enough || left.Any(Watch)) continue;
                 ZDO stone = ZdoScan.All(SettlementBanner.PrefabName).FirstOrDefault(s => s != null && s.IsValid() && Vector3.Distance(s.GetPosition(), home) < 3f);
-                if (stone == null || !Tiers.JobOpen(Villager.JobType.Guard, stone.GetInt(Tiers.K_Tier, Tiers.Camp))) continue;
+                if (stone == null || !(Tree.On ? Tree.HasJob(stone, Villager.JobType.Guard) : Tiers.JobOpen(Villager.JobType.Guard, stone.GetInt(Tiers.K_Tier, Tiers.Camp)))) continue;
                 return "no night watch at home now";
             }
             return "";

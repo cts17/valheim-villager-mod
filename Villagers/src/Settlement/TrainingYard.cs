@@ -33,7 +33,7 @@ namespace Villagers
             public RoleSign Sign;     // the Barracks, null for none
             public Piece Dummy;
             public int Guards;        // on duty at home
-            public int Tier;
+            public bool Open;
             public Villager Master, Pupil;
             public bool Nobody;       // nobody there is of a lower level than the guard who'd teach
             internal float NextAt, LookAt;
@@ -76,12 +76,12 @@ namespace Villagers
         private static void Refresh(Place p, float radius)
         {
             p.Master = p.Pupil = null;
-            p.Tier = Tiers.Of(SettlementBanner.FindAtHome(p.Home));
+            p.Open = Tiers.Opens(SettlementBanner.FindAtHome(p.Home), "yard", Tiers.Hamlet);
             List<Villager> guards = OnWatch(p.Home).Where(g => !TripOrders.Has(g)).ToList(); // one who's told to go on a trip won't be here
             p.Guards = guards.Count;
             if (Time.time >= p.LookAt) { p.LookAt = Time.time + 10f; FindYard(p, radius); }
             p.Nobody = false;
-            if (!p.Sign || !p.Dummy || p.Tier < Tiers.Hamlet) return;
+            if (!p.Sign || !p.Dummy || !p.Open) return;
             int i = TrainingRules.Master(guards.Select(g => new TrainingRules.Guard
             {
                 Id = Bonds.Id(g), Level = Leveling.Level(g), Day = g.Part == ShiftRules.Part.Day, Teaching = g.Zdo.GetLong(K_Pupil, 0L) != 0L
@@ -141,7 +141,7 @@ namespace Villagers
         /// <summary>What keeps the yard from being used, "" for nothing.</summary>
         public static string Lacks(Place p)
         {
-            if (p.Tier < Tiers.Hamlet) return Tiers.OpensAt(Tiers.Hamlet);
+            if (!p.Open) return Tree.On ? Tree.OnTheTree : Tiers.OpensAt(Tiers.Hamlet);
             if (!p.Dummy) return "No dummy";
             if (p.Master != null) return "";
             return p.Guards < 2 ? "Needs 2 guards" : p.Nobody ? "Nobody to teach" : "By day";

@@ -24,7 +24,7 @@ namespace Villagers
         /// <summary>Compost for a field where what's left is less than what's planted. True while busy.</summary>
         private bool SpreadCompost(float dt)
         {
-            if (!CompostBin.On || CompostShared.Length == 0) return false;
+            if (!CompostBin.On || !Tree.Has(V, "compost") || CompostShared.Length == 0) return false;
             if (!m_spread || !m_spread.IsValid || !m_spread.FieldUsesCompost || !Free(m_spread))
             {
                 m_spread = null;
@@ -101,7 +101,7 @@ namespace Villagers
         /// <summary>One trip to the bin: with something to rot, or for the compost that's done. True while busy.</summary>
         private bool TendBin(float dt)
         {
-            if (!CompostBin.On || CompostShared.Length == 0) return false;
+            if (!CompostBin.On || !Tree.Has(V, "compost") || CompostShared.Length == 0) return false;
             if (!m_bin || !m_bin.IsValid || !Free(m_bin) || m_bin.Trouble.Length > 0)
             {
                 m_bin = null;

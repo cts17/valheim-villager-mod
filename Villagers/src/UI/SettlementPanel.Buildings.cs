@@ -26,7 +26,7 @@ namespace Villagers
         private string Lacks(RoleSign s)
         {
             RoleSign.Role r = s.CurrentRole;
-            if (!Tiers.RoleOpen(r, Tiers.Of(m_banner))) return Tiers.OpensAt(Tiers.RoleTier(r));
+            if (!Tiers.RoleOpen(r, m_banner)) return Tiers.RoleWhen(r);
             if (r == RoleSign.Role.Tavern && s.TableCount == 0) return "No dining table";
             if (r == RoleSign.Role.House && s.BedCount == 0) return "No beds";
             if (r == RoleSign.Role.Storehouse && s.ChestCount == 0) return "No chests";

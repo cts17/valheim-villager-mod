@@ -106,7 +106,7 @@ namespace Villagers
             if (to.Home >= 0) b.Fact("Ship coming home", $"Here in {TripPlanRules.Time(to.Home)}");
             if (to.Waiting > 0) b.Text(UiKit.Col(KitLook.HexNeeds, $"{to.Waiting} goods lie at the stone there, not in the chests yet"));
             if (!CargoRun.On) { b.Text(UiKit.Col(KitLook.HexBad, "Cargo ships are off on this server")); return; }
-            if (Tiers.Of(m_banner) < Tiers.Homestead) { b.Text(UiKit.Col(KitLook.HexNeeds, "Ships sail from " + Tiers.Name(Tiers.Homestead))); return; }
+            if (!Tiers.Opens(m_banner, "goods", Tiers.Homestead)) { b.Text(UiKit.Col(KitLook.HexNeeds, Tree.On ? Tree.Says("goods") : "Ships sail from " + Tiers.Name(Tiers.Homestead))); return; }
             if (!to.HasDock) { b.Text(UiKit.Col(KitLook.HexNeeds, $"{name} has no Dock. Hang a sign there set to Dock")); return; }
             if (Time.time - m_cargoSent < 4f) { b.Text("She's casting off...", true); return; }
 

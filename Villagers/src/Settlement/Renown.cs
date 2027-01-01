@@ -45,21 +45,23 @@ namespace Villagers
         private const float Every = 5f, Wait = 15f; // seconds; the wait is for the world to be here after joining
         private static float s_at, s_from;
         private static readonly Dictionary<SettlementBanner, int> s_shown = new Dictionary<SettlementBanner, int>();
+        private static readonly Dictionary<SettlementBanner, int> s_points = new Dictionary<SettlementBanner, int>(); // for the tree
 
         private const float LifeEvery = 30f, LoadLeast = 15f, LoadWait = 60f; // the far side of a big settlement may never load from where a player stands
         private class Watch { public float Since, LifeAt; }
         private static readonly Dictionary<SettlementBanner, Watch> s_watch = new Dictionary<SettlementBanner, Watch>();
 
-        public static bool On => VillagerConfig.SettlementRenown != null && VillagerConfig.SettlementRenown.Value && Tiers.On;
+        /// <summary>The tech tree rests on renown, so that has it on too.</summary>
+        public static bool On => Tiers.On && (VillagerConfig.SettlementRenown != null && VillagerConfig.SettlementRenown.Value || Tree.On);
 
-        internal static void ResetWorld() { s_at = s_from = 0f; s_shown.Clear(); s_watch.Clear(); }
+        internal static void ResetWorld() { s_at = s_from = 0f; s_shown.Clear(); s_points.Clear(); s_watch.Clear(); }
 
         // ---------- the settings ----------
 
         private static string s_marksText;
         private static int[] s_marks;
 
-        private static int[] Marks()
+        internal static int[] Marks()
         {
             string t = VillagerConfig.RenownMarks.Value;
             if (s_marks == null || t != s_marksText) { s_marksText = t; s_marks = RenownRules.Marks(t); }
@@ -112,10 +114,18 @@ namespace Villagers
         {
             k = RenownRules.Kept.None;
             if (b == null || b.NView == null || !b.NView.IsValid()) return false;
-            k = Load(b.NView.GetZDO());
-            k = RenownRules.Settle(k, Tiers.Stored(b), Marks(), k.Points < 0 ? BossWorth() : k.Bossed); // a boss that fell since is added by the stone's game (Look)
+            k = Now(b.NView.GetZDO());
             return true;
         }
+
+        private static RenownRules.Kept Now(ZDO z)
+        {
+            RenownRules.Kept k = Load(z);
+            return RenownRules.Settle(k, Mathf.Clamp(z.GetInt(Tiers.K_Tier, Tiers.Camp), Tiers.Camp, Tiers.Top), Marks(), k.Points < 0 ? BossWorth() : k.Bossed); // a boss that fell since is added by the stone's game (Look)
+        }
+
+        /// <summary>The most a settlement ever had, from its stone.</summary>
+        internal static int BestOf(ZDO stone) => Now(stone).Best;
 
         public static int Of(SettlementBanner b) => Now(b, out RenownRules.Kept k) ? k.Points : 0;
 
@@ -244,7 +254,7 @@ namespace Villagers
                 var role = (RoleSign.Role)r;
                 if (role == RoleSign.Role.House || !RoleSign.Offered(role)) continue;
                 bool there = use.TryGetValue(role, out int n);
-                if (!there && !Tiers.RoleOpen(role, tier)) continue;
+                if (!there && !Tiers.RoleOpen(role, b)) continue;
                 open++;
                 (n > 0 ? have : there ? idle : none).Add(RoleSign.RoleName(role));
             }
@@ -259,10 +269,9 @@ namespace Villagers
         public static string Jobs(SettlementBanner b, out string about)
         {
             RenownRules.Life life = LifeOf(b, out _, out List<Villager.JobType> jobs);
-            int tier = Tiers.Of(b);
             var none = new List<Villager.JobType>();
             for (int j = 0; j < Villager.JobCount; j++)
-                if (Villager.Offered(j) && !jobs.Contains((Villager.JobType)j) && Tiers.JobOpen((Villager.JobType)j, tier)) none.Add((Villager.JobType)j);
+                if (Villager.Offered(j) && !jobs.Contains((Villager.JobType)j) && Tiers.JobOpen((Villager.JobType)j, b)) none.Add((Villager.JobType)j);
             string Names(List<Villager.JobType> of) => string.Join(", ", of.Select(Villager.JobName).ToArray());
             var l = new List<string>();
             if (jobs.Count > 0) l.Add($"+{PerJob} each: {Names(jobs)}");
@@ -398,14 +407,14 @@ namespace Villagers
         {
             if (Time.time < s_at) return;
             s_at = Time.time + Every;
-            if (!On || EnvMan.instance == null || ZoneSystem.instance == null || ZNet.instance == null) { s_from = 0f; s_shown.Clear(); s_watch.Clear(); return; }
+            if (!On || EnvMan.instance == null || ZoneSystem.instance == null || ZNet.instance == null) { s_from = 0f; s_shown.Clear(); s_points.Clear(); s_watch.Clear(); return; }
             if (s_from <= 0f) s_from = Time.time + Wait;
             foreach (SettlementBanner gone in s_watch.Keys.Where(x => !x).ToList()) s_watch.Remove(gone);
             if (Time.time >= s_from)
                 foreach (SettlementBanner b in SettlementBanner.All)
                 {
                     if (!Mine(b)) { s_watch.Remove(b); continue; }
-                    try { Look(b); }
+                    try { Look(b); Tree.Keep(b); }
                     catch (Exception e) { VLog.Once("renown", "Couldn't look after a settlement's renown: " + e.Message); }
                 }
             Show();
@@ -444,11 +453,16 @@ namespace Villagers
             {
                 if (!b || !Now(b, out RenownRules.Kept k)) continue;
                 if (!s_shown.TryGetValue(b, out int was)) { s_shown[b] = was = k.Points; }
-                if (was == k.Points || Vector3.Distance(p.transform.position, b.transform.position) > b.Range + 30f) continue; // told once you're there
+                int had = 0, points = Tree.On ? Tree.Had(b) : 0;
+                if (Tree.On && !s_points.TryGetValue(b, out had)) s_points[b] = had = points;
+                if ((was == k.Points && points <= had) || Vector3.Distance(p.transform.position, b.transform.position) > b.Range + 30f) continue; // told once you're there
+                if (Tree.On) s_points[b] = points;
+                string more = points > had ? $"{points - had} point{(points - had == 1 ? "" : "s")} for the Tree" : "";
+                if (was == k.Points) { p.Message(MessageHud.MessageType.TopLeft, $"{b.NameOr("Settlement")}: {more}"); continue; }
                 s_shown[b] = k.Points;
                 int want = NewcomersWant(b);
                 p.Message(MessageHud.MessageType.TopLeft, $"{b.NameOr("Settlement")}: renown {k.Points} ({(k.Points > was ? "+" : "")}{k.Points - was})"
-                    + (k.Points < was && want > 0 ? $". No newcomers under {want}" : ""));
+                    + (k.Points < was && want > 0 ? $". No newcomers under {want}" : "") + (more.Length > 0 ? ". " + more : ""));
                 if (k.Points > was) Hugin.Tip(Hugin.Renown);
             }
         }
@@ -458,7 +472,7 @@ namespace Villagers
         /// <summary>How it stands, for the console.</summary>
         internal static string Report(SettlementBanner b)
         {
-            if (!On) return "Renown is off (SettlementRenown, with SettlementTiers on).";
+            if (!On) return "Renown is off (SettlementRenown or SettlementTree, with SettlementTiers on).";
             if (!Now(b, out RenownRules.Kept k)) return "Not in a settlement.";
             int tier = Tiers.Stored(b), left = RenownRules.DaysLeft(Today, Days), want = NewcomersWant(b);
             return $"{b.NameOr("Settlement")}, {Tiers.Name(tier)}: renown {k.Points}, the most so far {k.Best}."
@@ -468,7 +482,8 @@ namespace Villagers
                 + $" Buildings {Buildings(b, out string what)} ({what.Replace("\n", "; ")})."
                 + $" Jobs {Jobs(b, out string who)} ({who.Replace("\n", "; ")})."
                 + $" Deeds {Season(b)}, day {Today}, {left} days left."
-                + (want > 0 ? $" No newcomers under {want}." : "");
+                + (want > 0 ? $" No newcomers under {want}." : "")
+                + (Tree.On ? $" {Tree.Left(b)} points for the Tree." : "");
         }
 
         internal static void Register() => ZRoutedRpc.instance.Register<ZDOID, int>(AskRpc, RPC_Ask);

@@ -283,7 +283,7 @@ namespace Villagers
             List<Quest> list = Load(p, out long day);
             long today = Today;
             bool asked = Asked(p, list, today); // quests the settlement's workers ask for
-            if (day >= 0 && day >= today) { if (asked) Save(p, list, day); return list; }
+            if ((day >= 0 && day >= today) || !Tree.Has(Banner, "quests")) { if (asked) Save(p, list, day); return list; }
             long days = day < 0 ? 1 : today - day;
             int add = (int)Math.Min((long)Max, days * PerDay);
             for (int k = 0; k < add; k++)

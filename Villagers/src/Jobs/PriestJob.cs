@@ -165,7 +165,7 @@ namespace Villagers
             if (site == null || !ShieldOn) return -1;
             if (Time.time < site.ShieldUntil) return site.Shield;
             string trophy = site.Dedicated;
-            site.Shield = StandOf(site, trophy) != null ? System.Array.IndexOf(BiomeInfo.BossTrophies, trophy) : -1;
+            site.Shield = Hallowed(site) && StandOf(site, trophy) != null ? System.Array.IndexOf(BiomeInfo.BossTrophies, trophy) : -1;
             site.ShieldUntil = Time.time + 5f;
             return site.Shield;
         }
@@ -255,7 +255,10 @@ namespace Villagers
 
         /// <summary>The site's grade as the Priest last found it (Plain with SiteGrades off, or no site).</summary>
         public static FaithRules.Grade GradeOf(RoleSign site) =>
-            site == null || !VillagerConfig.SiteGrades.Value ? FaithRules.Grade.Plain : site.SiteGrade;
+            site == null || !VillagerConfig.SiteGrades.Value || !Hallowed(site) ? FaithRules.Grade.Plain : site.SiteGrade;
+
+        /// <summary>Finer sites and dedicated trophies count here (the tech tree's Hallowed ground).</summary>
+        internal static bool Hallowed(RoleSign site) => !Tree.On || Tree.Has(SettlementBanner.FindCovering(site.transform.position), "hallowed");
 
         /// <summary>From the leading Priest at work, once the fires are seen to: a better grade counts at once, a worse one the next morning.</summary>
         internal static void LookOver(RoleSign site)

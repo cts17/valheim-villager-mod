@@ -96,7 +96,7 @@ namespace Villagers
         {
             if (!Expedition.On || !Expedition.KindOn(TripKind) || V.MainJob != Type) return false; // helping out isn't going off for days
             if (Expedition.State(V) == Expedition.Back) return TripCarryIn(dt, stored);
-            if (Tiers.Of(V) < Tiers.Homestead) return false; // sent from the Dock, which opens then
+            if (Tiers.Of(V) < Tiers.Homestead && !Tree.On || !Tree.Lets(Tiers.HomeOf(V), TripKind)) return false; // sent from the Dock, which opens then
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (Expedition.InCrew(V) && Expedition.FollowCrew(V, Mathf.Max(0, TripToolTier())))
             {

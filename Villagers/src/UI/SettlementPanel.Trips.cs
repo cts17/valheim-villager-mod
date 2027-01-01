@@ -27,15 +27,20 @@ namespace Villagers
         /// <summary>The way to where trips are run from.</summary>
         private void ToDock(Parts b, Parts f, string tab, string pick)
         {
-            RoleSign dock = BuildingWindow.DockOf(m_banner);
+            RoleSign dock = BuildingWindow.DockOf(m_banner, tab == BuildingWindow.Ships);
             if (dock == null) { NoDock(b); return; }
-            f.Big("Open Dock\nSend trips, or call them off, there", () => Away(() => { if (!BuildingWindow.OpenTrips(dock, tab, pick)) Say("Warded"); }));
+            f.Big($"Open {RoleSign.RoleName(dock.CurrentRole)}\nSend trips, or call them off, there", () => Away(() => { if (!BuildingWindow.OpenTrips(dock, tab, pick)) Say("Warded"); }));
         }
 
         private void NoDock(Parts b)
         {
+            if (Tree.On && !(Tiers.RoleOpen(RoleSign.Role.Dock, m_banner) && Tree.Has(m_banner, TreeRules.Camps)))
+            {
+                b.Text(UiKit.Col(KitLook.HexNeeds, "Carts need Work camps, ships need a Dock. Both are on the Tree"));
+                return;
+            }
             int opens = Tiers.RoleTier(RoleSign.Role.Dock);
-            b.Text(UiKit.Col(KitLook.HexNeeds, Tiers.Of(m_banner) < opens ? $"Trips are sent from a Dock. That {char.ToLowerInvariant(Tiers.OpensAt(opens)[0]) + Tiers.OpensAt(opens).Substring(1)}" : "No Dock near you here. Hang a building sign, then set it to Dock"));
+            b.Text(UiKit.Col(KitLook.HexNeeds, !Tree.On && Tiers.Of(m_banner) < opens ? $"Trips are sent from a Dock. That {char.ToLowerInvariant(Tiers.OpensAt(opens)[0]) + Tiers.OpensAt(opens).Substring(1)}" : "No Dock near you here. Hang a building sign, then set it to Dock"));
             b.More("A Dock without water will do for carts");
         }
 
@@ -131,7 +136,7 @@ namespace Villagers
         private List<Idea> Ideas(List<Villager> people)
         {
             var l = new List<Idea>();
-            if (!Expedition.On || Me == null || Tiers.Of(m_banner) < Tiers.Homestead) return l;
+            if (!Expedition.On || Me == null || !Tiers.Opens(m_banner, TreeRules.Camps, Tiers.Homestead)) return l;
             List<Expedition.Camp> camps = BuildingWindow.MyCamps().Where(c => c.Open && BuildingWindow.Out(c).Count == 0 && BuildingWindow.Leaving(c).Count == 0).OrderBy(c => Geo.FlatDist(c.Pos, Center)).ToList();
             if (camps.Count == 0) return l;
             Settlement place = Place;
@@ -204,7 +209,7 @@ namespace Villagers
                     if (dock == null) { NoDock(b); return; }
                     float aDay = i.Crypt ? Expedition.CryptADay(i.Camp.Growth) : BuildingWindow.Ready(people, BuildingWindow.s_tripJobs[i.Kind]).Take(1).Sum(v => Expedition.Load(i.Camp, v, false, i.Kind));
                     int days = aDay > 0f ? TripPlanRules.Days(Mathf.CeilToInt(i.Short / aDay)) : 1;
-                    f.Big("Plan trip\nAt the Dock. Nobody leaves until you send them", () => Away(() => { if (!BuildingWindow.OpenPlan(dock, BuildingWindow.CampId(i.Camp), i.Kind, i.Crypt, days)) Say("Warded"); }));
+                    f.Big($"Plan trip\nAt the {RoleSign.RoleName(dock.CurrentRole)}. Nobody leaves until you send them", () => Away(() => { if (!BuildingWindow.OpenPlan(dock, BuildingWindow.CampId(i.Camp), i.Kind, i.Crypt, days)) Say("Warded"); }));
                 }
             };
         }

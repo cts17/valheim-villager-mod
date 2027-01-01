@@ -21,7 +21,7 @@ namespace Villagers
         public static bool Open(Villager v)
         {
             if (v == null || !v.IsValid || Me == null || !v.IsMine(Me) || !v.Holds(Villager.JobType.Guard)) return false;
-            if (Tiers.Of(v) < Tiers.Homestead) { Me.Message(MessageHud.MessageType.Center, "Routes open at " + Tiers.Name(Tiers.Homestead)); return false; }
+            if (!Tiers.Opens(Tiers.HomeOf(v), "patrols", Tiers.Homestead)) { Me.Message(MessageHud.MessageType.Center, Patrol.Closed); return false; }
             return Open("VLG_Route", "patrol route", true, w =>
             {
                 w.m_v = v;

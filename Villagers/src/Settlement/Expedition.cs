@@ -277,7 +277,8 @@ namespace Villagers
         private static string Short(Villager v, Camp c, CampNeed need, int kind, bool crypt)
         {
             List<Villager> guards = FreeGuards(v);
-            return CampRules.Missing(need, Tiers.Of(v) >= Tiers.Homestead, GuardsNeeded, guards.Count, guards.Count(g => InArmor(g, need.ArmorTier)),
+            if (!Tree.Has(v, "wilds")) return $"the {need.Place} work camp is waiting for Escorts to the wilds, on the Tree";
+            return CampRules.Missing(need, Tree.On || Tiers.Of(v) >= Tiers.Homestead, GuardsNeeded, guards.Count, guards.Count(g => InArmor(g, need.ArmorTier)),
                 kind != KindOre || need.Item.Length == 0 || HasItem(v, c, need.Item), !need.Drakkar || FindRide(v, c, crypt, true) != null, KeepsWatch(v.Center, guards));
         }
 
@@ -306,7 +307,7 @@ namespace Villagers
             foreach (int biome in aboard.Select(w => w.Zdo.GetInt(K_WantTrek, 0)).Where(b => b > 0).Distinct().OrderByDescending(b => b))
             {
                 CampNeed need = CampRules.Of(biome);
-                if (need == null || Tiers.Of(captain) < Tiers.Homestead || !Fits(ride, biome)) continue;
+                if (need == null || !Tiers.Opens(Tiers.HomeOf(captain), "wilds", Tiers.Homestead) || !Fits(ride, biome)) continue;
                 bool item = need.Item.Length == 0 || aboard.Any(w => w.HasInPack(need.Item));
                 if (!item && aboard.All(w => KindOfJob(w.MainJob) == KindOre || w.Zdo.GetInt(K_WantTrek, 0) != biome)) continue; // only miners meant to
                 if (all.Count(g => InArmor(g, need.ArmorTier)) < GuardsNeeded) continue;
@@ -878,7 +879,7 @@ namespace Villagers
             int kind = KindOfJob(v.MainJob);
             if (kind == KindOre && !crypt && VillagerConfig.CampSupplies.Value)
             {
-                int wood = SeamRules.Props(camp.On(kind, tier, mark) - camp.Shaft, crew.Sum(w => Load(camp, w, ride.Sea, kind)), o.Days, camp.Shaft > 0f);
+                int wood = SeamRules.Props(camp.On(kind, tier, mark) - camp.Shaft, crew.Sum(w => Load(camp, w, ride.Sea, kind)), o.Days, camp.Shaft > 0f && Tree.Has(v, "shafts"));
                 stamp.Props = TripSupplies.Props(Settlement.For(v.Center, v.Radius), wood);
             }
             z.Set(K_Kind, kind);
@@ -1782,6 +1783,8 @@ namespace Villagers
             var load = new Dictionary<string, int>();
             bool escort = v.GetBool(K_Escort, false), crypt = v.GetBool(K_CryptTrip, false);
             Dictionary<string, BaitNeed> bait = BaitOf(v);
+            Vector3 from = v.GetVec3(Villager.K_Home, v.GetPosition());
+            bool shafts = Tree.HasFar(from, "shafts");
             bool wounded = stamp != null && stamp.Trouble == Trouble.Wounded && stamp.Hurt != 0L && stamp.Hurt == v.GetLong(TombReclaim.K_Uid, 0L), hurt = wounded;
             if (escort) { } // a guard brings nothing back
             else if (crypt && camp != null) // a crypt run: scrap iron, as long as there's some down there
@@ -1793,7 +1796,7 @@ namespace Villagers
                 if (CryptsEmpty(campPos))
                 {
                     DigForIron(camp);
-                    Net.Tell(camp.GetLong(ZDOVars.s_creator, 0L), VillagerConfig.CampShaft.Value > 0 ? "The crypt by your work camp is empty. Miners there dig a shaft for iron from now on" : "The crypt by your work camp is empty", false);
+                    Net.Tell(camp.GetLong(ZDOVars.s_creator, 0L), VillagerConfig.CampShaft.Value > 0 && shafts ? "The crypt by your work camp is empty. Miners there dig a shaft for iron from now on" : "The crypt by your work camp is empty", false);
                 }
             }
             else if (camp != null)
@@ -1821,14 +1824,14 @@ namespace Villagers
                 // metal first, whichever deposit it's in, and then the stone that fills up the rest
                 if (stamp != null)
                     foreach (Vein vein in veins)
-                        if (vein.Kind == kind && vein.Renews && vein.Tier <= tier && CampRules.Covers(mark, kind == KindOre, NeedOf(vein))) WhileThere(vein, stamp);
+                        if (vein.Kind == kind && (shafts || !vein.Seam) && vein.Renews && vein.Tier <= tier && CampRules.Covers(mark, kind == KindOre, NeedOf(vein))) WhileThere(vein, stamp);
                 var worked = new HashSet<Vein>();
                 var took = new Dictionary<Vein, float>(); // ore: how much, for the rock itself (CampRocks)
                 for (int pass = 0; pass < 2 && want > 0f; pass++)
                     foreach (Vein vein in veins)
                     {
                         if (want <= 0f) break;
-                        if (vein.Kind != kind || vein.Done) continue;
+                        if (vein.Kind != kind || vein.Done || (vein.Seam && !shafts)) continue;
                         if (stamp == null) vein.Refill(now);
                         if (vein.Tier > tier) continue;
                         if (Gone(vein)) { vein.Done = true; continue; }
@@ -1879,7 +1882,7 @@ namespace Villagers
 
             if (!escort && camp != null)
             {
-                Grow(camp, crypt ? KindOre : v.GetInt(K_Kind, KindOre), days);
+                if (Tree.HasFar(from, "lodges")) Grow(camp, crypt ? KindOre : v.GetInt(K_Kind, KindOre), days);
                 if (stamp != null && stamp.Trouble == Trouble.Lost)
                     foreach (string k in load.Keys.ToList()) load[k] = Mathf.CeilToInt(load[k] * (1f - TripPlanRules.LostShare));
             }

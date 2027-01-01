@@ -445,12 +445,18 @@ namespace Villagers
             }
             if (Needs.On)
             {
-                string now = string.Join(", ", Needs.All.Where(x => Needs.TierOf(x) <= t).Select(Needs.NameOf).ToArray());
-                string[] more = top ? new string[0] : Needs.All.Where(x => Needs.TierOf(x) == n).Select(Needs.NameOf).ToArray();
+                string now = string.Join(", ", (Tree.On ? Needs.Expected(m_banner) : Needs.All.Where(x => Needs.TierOf(x) <= t)).Select(Needs.NameOf).ToArray());
+                string[] more = top ? new string[0] : Needs.All.Where(x => Needs.TierOf(x) == n && !Needs.ByTree(x)).Select(Needs.NameOf).ToArray();
                 Fact needs = b.Fact("Needs", now.Length > 0 ? now : "None");
                 if (more.Length > 0) needs.About = $"New Need{(more.Length == 1 ? "" : "s")}: {string.Join(", ", more)}";
             }
             if (top) return;
+            if (Tree.On)
+            {
+                b.Cap($"As a {Tiers.Name(n)}");
+                b.Fact("Tree", $"+{TreeRules.OnArrival(n)} points").About = "To spend on the Tree tab";
+                return;
+            }
             var jobs = new List<string>();
             for (int j = 0; j < Villager.JobCount; j++) if (Villager.Offered(j) && Tiers.JobTier((Villager.JobType)j) == n) jobs.Add(Villager.JobName((Villager.JobType)j));
             var roles = new List<string>();

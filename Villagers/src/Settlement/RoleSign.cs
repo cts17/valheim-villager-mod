@@ -883,8 +883,7 @@ namespace Villagers
         {
             if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "Warded"); return false; }
             if (r == CurrentRole) return true;
-            int tier = Tiers.At(transform.position);
-            if (!Tiers.RoleOpen(r, tier)) { p?.Message(MessageHud.MessageType.Center, $"{RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}"); return false; }
+            if (!Tiers.RoleOpen(r, Tiers.BannerAt(transform.position))) { p?.Message(MessageHud.MessageType.Center, $"{RoleName(r)}: {(Tree.On ? "unlock it on the Tree" : Tiers.RoleWhen(r))}"); return false; }
             Write(K_Role, (int)r);
             if (TargetsText.Length > 0) Write(K_Targets, "");
             if (MeadsText.Length > 0) Write(K_Meads, "");

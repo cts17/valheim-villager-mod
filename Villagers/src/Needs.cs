@@ -62,11 +62,17 @@ namespace Villagers
         public static string NameOf(Need n) => Word[(int)n];
         public static int TierOf(Need n) => From[(int)n];
 
-        public static List<Need> Expected(Villager v)
+        /// <summary>With the tech tree, nobody misses what their settlement can't give them yet: the choice each of these waits for.</summary>
+        private static string ChoiceOf(Need n) => n == Need.Drink ? "brewer" : n == Need.Protection ? "barracks" : n == Need.Music ? "bard" : n == Need.Religion ? "site" : "";
+        public static bool ByTree(Need n) => Tree.On && ChoiceOf(n).Length > 0;
+
+        public static List<Need> Expected(Villager v) => Expected(Tiers.HomeOf(v));
+
+        public static List<Need> Expected(SettlementBanner b)
         {
-            int tier = Tiers.Of(v);
+            int tier = Tiers.Of(b);
             var l = new List<Need>();
-            foreach (Need n in All) if (From[(int)n] <= tier) l.Add(n);
+            foreach (Need n in All) if (ByTree(n) ? Tree.Has(b, ChoiceOf(n)) : From[(int)n] <= tier) l.Add(n);
             return l;
         }
 
@@ -157,7 +163,7 @@ namespace Villagers
             Add("cooked meals", v.m_food != null ? v.m_food.MealMood : 0f);
             Add("their nature", Traits.HappyBonus(v));
             if (Traits.IsNightBard(v)) Add("Night owl", NightBard);
-            else if (v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade && Routine.Enabled && Tiers.JobOpen((Villager.JobType)v.Shifts.Evening, Tiers.Of(v)))
+            else if (v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade && Routine.Enabled && Tiers.JobOpen((Villager.JobType)v.Shifts.Evening, Tiers.HomeOf(v)))
             {
                 // an evening's work is an evening without a pastime: those who like the job don't mind
                 if (v.WillEvening(v.Shifts.Evening, out _) == ShiftRules.Will.Keen) Add("Liked evening job", VillagerConfig.PastimeCheer.Value);

@@ -71,7 +71,7 @@ namespace Villagers
             if (s.HoldsMeads) lists.Add(RoleSign.Role.Apothecary);
             m_banner = SettlementBanner.FindCovering(s.transform.position);
             var tabs = new List<string> { Main };
-            if (m_trips && HasTrips(s)) tabs.InsertRange(0, new[] { Camps, Ships });
+            if (m_trips && HasTrips(s)) tabs.InsertRange(0, role == RoleSign.Role.Dock ? new[] { Camps, Ships } : new[] { Camps });
             tabs.AddRange(lists.Select(ListName));
             if (role == RoleSign.Role.Tavern) tabs.Add(Songs);
             if (role == RoleSign.Role.Farm) tabs.AddRange(FarmTabs);
@@ -109,15 +109,16 @@ namespace Villagers
             RoleSign s = m_sign;
             RoleSign.Role role = s.CurrentRole;
             bool tavern = role == RoleSign.Role.Tavern, shrine = role == RoleSign.Role.ReligiousSite, store = role == RoleSign.Role.Storehouse, pickup = Pickup.HasPickup(s);
+            bool hallowed = shrine && Faith.Hallowed(s);
             List<Villager> guards = role == RoleSign.Role.Barracks ? Guards(stone) : new List<Villager>();
             var ids = new List<string> { "kind", "name", "size", "outline", "people" };
             if (tavern) { ids.Add("meals"); ids.Add("table"); }
             if (pickup) ids.Add("pickup");
             if (store) ids.Add("store");
-            if (shrine) { ids.Add("style"); ids.Add("gather"); if (VillagerConfig.SiteGrades.Value) ids.Add("grade"); if (Faith.ShieldOn) ids.Add("trophy"); }
+            if (shrine) { ids.Add("style"); ids.Add("gather"); if (VillagerConfig.SiteGrades.Value && hallowed) ids.Add("grade"); if (Faith.ShieldOn && hallowed) ids.Add("trophy"); }
             ids.AddRange(guards.Select(g => "g" + g.Zdo.m_uid));
             if (role == RoleSign.Role.Barracks && guards.Count == 0) ids.Add("noguard");
-            bool wall = role == RoleSign.Role.Barracks && Trophies.On;
+            bool wall = role == RoleSign.Role.Barracks && Trophies.On && Tree.Has(stone, "trophies");
             List<string> trophies = wall ? Trophies.In(s) : new List<string>();
             if (wall) ids.Add("trophies");
             TrainingYard.Place yard = role == RoleSign.Role.Barracks && stone != null && TrainingYard.On ? TrainingYard.At(stone.transform.position, stone.Range) : null;
@@ -146,8 +147,8 @@ namespace Villagers
             {
                 Line(page, "style", VillagerIcons.Building(role), "Style", s.Style == Faith.Style.Church ? "Church" : "Nordic shrine", null, $"Gathers every {Nth(VillagerConfig.GatherEvery.Value)} morning. Raises happiness".Replace("  ", " "));
                 Line(page, "gather", VillagerIcons.Find("piece:fire_pit|Torch"), Faith.Titles(s.Style).Gathering, When(), null, "Raises happiness\nThe fallen rise free at dusk");
-                if (VillagerConfig.SiteGrades.Value) Line(page, "grade", VillagerIcons.Find("TrophyEikthyr|piece:guard_stone"), "Grade", Faith.GradeOf(s).ToString(), null, "A finer site cheers more\nBlessings last longer");
-                if (Faith.ShieldOn)
+                if (VillagerConfig.SiteGrades.Value && hallowed) Line(page, "grade", VillagerIcons.Find("TrophyEikthyr|piece:guard_stone"), "Grade", Faith.GradeOf(s).ToString(), null, "A finer site cheers more\nBlessings last longer");
+                if (Faith.ShieldOn && hallowed)
                 {
                     int biome = Faith.ShieldOf(s);
                     string on = s.Dedicated;
@@ -316,15 +317,16 @@ namespace Villagers
         {
             RoleSign s = m_sign;
             b.Head(VillagerIcons.Building(s.CurrentRole), "Kind", RoleSign.RoleName(s.CurrentRole));
-            int tier = Tiers.At(s.transform.position);
+            SettlementBanner stone = Tiers.BannerAt(s.transform.position);
             for (int i = 0; i < RoleSign.RoleTotal; i++)
             {
                 var r = (RoleSign.Role)i;
                 if (!RoleSign.Offered(r)) continue;
-                bool open = Tiers.RoleOpen(r, tier), on = s.CurrentRole == r;
-                Row w = b.Row(VillagerIcons.Building(r), RoleSign.RoleName(r), open ? "" : "At " + Tiers.Name(Tiers.RoleTier(r)), "", on, () =>
+                bool open = Tiers.RoleOpen(r, stone), on = s.CurrentRole == r;
+                Row w = b.Row(VillagerIcons.Building(r), RoleSign.RoleName(r), open ? "" : Tree.On ? Tree.OnTheTree : "At " + Tiers.Name(Tiers.RoleTier(r)), "", on, () =>
                 {
-                    if (!open) Say($"{RoleSign.RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}");
+                    if (!open && Tree.On) { Say($"{RoleSign.RoleName(r)}: unlock it on the Tree"); Away(() => SettlementPanel.OpenTree(stone, Tree.Of(r)?.Id)); }
+                    else if (!open) Say($"{RoleSign.RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}");
                     else if (!on) s.SetRole(Me, r);
                 });
                 w.Across = 2;
@@ -380,7 +382,7 @@ namespace Villagers
                 if (z == null) r.SubColor = r.RightColor = KitLook.Needs;
                 r.Grey = z == null;
             }
-            f.Big("Route", () => { if (Tiers.Of(v) < Tiers.Homestead) Say("Routes open at " + Tiers.Name(Tiers.Homestead)); else Away(() => RouteWindow.Open(v)); });
+            f.Big("Route", () => { if (!Tiers.Opens(Tiers.HomeOf(v), "patrols", Tiers.Homestead)) Say(Patrol.Closed); else Away(() => RouteWindow.Open(v)); });
             if (lights.Count > 0) f.Small("Auto\nLet them choose", () => v.RequestPatrol(""));
             f.Small($"Open\nOpen {v.VName}'s window", () => Away(() => SettlementPanel.OpenVillager(v)));
         }

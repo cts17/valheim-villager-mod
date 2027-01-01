@@ -97,7 +97,7 @@ namespace Villagers
             people = PeopleOf(home);
             if (people.Count == 0) { why = "nobody lives here yet"; return false; }
             // strangers come to an Outpost or bigger, and only while it has work for one more.
-            if (Tiers.Of(SettlementBanner.FindAtHome(home)) < Tiers.Outpost) { why = $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
+            if (!Tiers.Opens(SettlementBanner.FindAtHome(home), "newcomers", Tiers.Outpost)) { why = Tree.On ? Tree.Says("newcomers") : $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
             int want = Renown.NewcomersWant(SettlementBanner.FindAtHome(home));
             if (want > 0) { why = $"its renown is under {want}"; return false; }
             if (!Room(home, people.Count, out why)) return false;
@@ -227,8 +227,7 @@ namespace Villagers
             }
             if (!found) return false;
 
-            int tier = Tiers.Of(stone); // a job the settlement has opened
-            Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, tier)).ToArray();
+            Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, stone)).ToArray(); // a job the settlement has opened
             if (open.Length == 0) open = new[] { Villager.JobType.Woodcutter };
             Villager.JobType job = open.OrderBy(j => people.Count(v => v.Holds(j))).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
             GameObject go = Object.Instantiate(prefab, at, Quaternion.LookRotation(home - at));

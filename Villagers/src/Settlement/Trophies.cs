@@ -82,8 +82,9 @@ namespace Villagers
             Settlement home = Settlement.For(v.Center, v.Radius);
             if (home == null) return;
             var all = new List<string>();
-            foreach (RoleSign s in home.Signs)
-                if (s && s.IsValid && s.CurrentRole == RoleSign.Role.Barracks) all.AddRange(Hanging(s));
+            if (Tree.Has(v, "trophies"))
+                foreach (RoleSign s in home.Signs)
+                    if (s && s.IsValid && s.CurrentRole == RoleSign.Role.Barracks) all.AddRange(Hanging(s));
             string now = TrophyRules.Save(all);
             if (now == v.Zdo.GetString(K_Wall, "")) return;
             if (!Net.AreaLoaded(v.Center, v.Radius)) return; // the Barracks may only be loading in: next time

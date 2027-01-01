@@ -214,12 +214,15 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a Guard");
                 return;
             }
-            if (Tiers.Of(v) < Tiers.Homestead) { p.Message(MessageHud.MessageType.Center, "Routes open at " + Tiers.Name(Tiers.Homestead)); return; }
+            if (!Tiers.Opens(Tiers.HomeOf(v), "patrols", Tiers.Homestead)) { p.Message(MessageHud.MessageType.Center, Closed); return; }
             s_editing = v;
             s_new.Clear();
             p.Message(MessageHud.MessageType.Center,
                 $"E on lights in order, then on {v.VName}. Esc cancels");
         }
+
+        /// <summary>Why routes can't be set here yet.</summary>
+        internal static string Closed => Tree.On ? Tree.Says("patrols") : "Routes open at " + Tiers.Name(Tiers.Homestead);
 
         internal static int MaxPoints => Mathf.Clamp(VillagerConfig.MaxPatrolPoints.Value, 1, 30);
 

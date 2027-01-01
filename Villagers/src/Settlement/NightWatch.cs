@@ -21,7 +21,7 @@ namespace Villagers
         {
             if (!Routine.Enabled || Penalty <= 0f) return false;
             SettlementBanner b = SettlementBanner.FindAtHome(center);
-            if (b == null || !Tiers.JobOpen(Villager.JobType.Guard, Tiers.Of(b))) return false;
+            if (b == null || !Tiers.JobOpen(Villager.JobType.Guard, b)) return false;
             int people = 0;
             foreach (Villager v in Tiers.Workers(b))
             {

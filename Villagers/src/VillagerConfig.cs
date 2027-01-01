@@ -81,6 +81,7 @@ namespace Villagers
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards, CryptHolds; public static ConfigEntry<bool> CampWorldRate, CampCarts;
+        public static ConfigEntry<bool> SettlementTree;
         public static ConfigEntry<bool> SettlementRenown; public static ConfigEntry<string> RenownMarks, RenownWorkerCaps; public static ConfigEntry<int> RenownBoss, RenownBuildings, RenownHouses, RenownJob, RenownQuest, RenownRaid, RenownFeast, RenownDeedsMax, RenownDeedsDays, RenownAwayDays, RenownLeaver; public static ConfigEntry<float> RenownDay;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
@@ -1129,6 +1130,9 @@ namespace Villagers
             SettlementRenown = Admin(cfg, c39, "SettlementRenown", false,
                 "Each settlement earns renown, which raises its tiers. A tier then asks only for renown, with enough villagers at work (3, 5, 7, 9, 11, then 13). Bosses give the most, also those beaten before the settlement was founded. Buildings in use, the first worker in each job, good days, quests, raids held off and feasts give the rest. " +
                 "A settlement you already have keeps its tier. It starts with what its bosses, buildings and jobs are worth, or what its tier needs if that's more. What traders sell, which quests are offered, how far villagers level quickly: all of that still goes by bosses. Off: tiers are raised as before, while what a settlement had earned is kept. Needs SettlementTiers.");
+            SettlementTree = Admin(cfg, c39, "SettlementTree", false,
+                "Each settlement chooses what it can do, on the Tree tab of its window. It earns points with each tier, along with a few as its renown grows, then spends them on buildings, jobs and features. Counts as SettlementRenown being on too. " +
+                "A settlement you already have keeps every job and building its tier had opened; its own points start with its next tier. Off: everything opens by tier, while what a settlement chose is kept. Needs SettlementTiers.");
             RenownMarks = Admin(cfg, c39, "RenownMarks", "100,200,300,400,500,600", "The renown needed to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town.");
             RenownWorkerCaps = Admin(cfg, c39, "RenownWorkerCaps", "3,6,9,12,16,20,25", "While SettlementRenown is on, villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town, in place of TierWorkerCaps and LateBossWorkers.");
             RenownBoss = Admin(cfg, c39, "RenownBoss", 60, "Renown for each boss in TierBosses beaten in this world, before or after the settlement was founded.");

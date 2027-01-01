@@ -19,6 +19,7 @@ namespace Villagers
     {
         public const string RecycleKey = "vlg_recycle";
         public const string BetterPrefix = "better:";
+        internal const string Choice = "armoury"; // on the tech tree
 
         public static bool ToRecycle(ItemDrop.ItemData it) => it != null && it.m_customData != null && it.m_customData.ContainsKey(RecycleKey);
 
@@ -96,7 +97,7 @@ namespace Villagers
         /// <summary>A request for a stronger piece the armory keeps ("better:Chest:14", 14 being the armor worn now), or null.</summary>
         public static string BetterWanted(Villager v, List<ItemDrop.ItemData> items)
         {
-            if (!VillagerConfig.ArmorySwaps.Value || v == null || !v.HasHome) return null;
+            if (!VillagerConfig.ArmorySwaps.Value || v == null || !v.HasHome || !Tree.Has(v, Choice)) return null;
             Settlement s = Settlement.For(v.Center, v.Radius);
             Dictionary<string, int> list = List(s);
             if (list.Count == 0) return null;
@@ -139,7 +140,7 @@ namespace Villagers
         /// </summary>
         public static void LeaveSpares(Villager v, Container chest)
         {
-            if (!VillagerConfig.ArmorySwaps.Value || v == null || !v.IsRunHere || !v.PackReady || chest == null) return;
+            if (!VillagerConfig.ArmorySwaps.Value || v == null || !v.IsRunHere || !v.PackReady || chest == null || !Tree.Has(v, Choice)) return;
             List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
             var spare = new List<ItemDrop.ItemData>();
             foreach (ItemDrop.ItemData.ItemType slot in s_slots)

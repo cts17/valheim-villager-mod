@@ -43,6 +43,7 @@ namespace Villagers
         {
             if (m_list != list) { m_list = list; m_entries = null; }
             Settlement place = TableMeals.PlaceOf(m_sign);
+            if (RoleSign.IsArmory(list) && !Tree.Has(m_banner, Armory.Choice)) page.Mid.Text(UiKit.Col(KitLook.HexNeeds, Tree.Says(Armory.Choice)));
             Dictionary<string, int> kept = Kept(), all = place.Stock(), stock = RoleSign.IsArmory(list) ? KeepLists.ArmoryStock(place) : all;
             if (m_entries == null || Time.unscaledTime >= m_entriesAt) { m_entriesAt = Time.unscaledTime + 5f; m_entries = Entries(place, kept, all); }
             Dictionary<string, int> have = Market || Store ? all : CraftUtil.Available(place, Me.GetInventory());

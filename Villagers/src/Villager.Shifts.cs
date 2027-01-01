@@ -110,15 +110,16 @@ namespace Villagers
             int job = s.At(m_part);
             if (m_part == ShiftRules.Part.Evening)
             {
-                int tier = Tiers.Of(this);
-                if (job >= 0 && (m_eveningsOff || !Tiers.JobOpen((JobType)job, tier))) job = ShiftRules.None;
+                SettlementBanner home = Tiers.HomeOf(this);
+                int tier = Tiers.Of(home);
+                if (job >= 0 && (m_eveningsOff || !Tiers.JobOpen((JobType)job, home))) job = ShiftRules.None;
                 if (job < 0 && tier < Tiers.Outpost) job = s.Day; // a Camp has no evenings; they work on until bed
             }
             if (!Routine.Enabled)
             {
                 m_duty = job >= 0 ? job : (int)m_jobC; // no bed and no evenings off
                 m_phase = Routine.Phase.Work;
-                if (s.Help >= 0 && m_duty == s.Day && Tiers.JobOpen((JobType)s.Help, Tiers.Of(this))) m_helpC = s.Help;
+                if (s.Help >= 0 && m_duty == s.Day && Tiers.JobOpen((JobType)s.Help, Tiers.HomeOf(this))) m_helpC = s.Help;
                 return;
             }
             if (NightSleep.On && s.Night == ShiftRules.None) { m_duty = ShiftRules.None; m_phase = Routine.Phase.Sleep; return; } // the night is flying by
@@ -129,7 +130,7 @@ namespace Villagers
             // in the evening they only help with what can be done then
             bool late = m_part == ShiftRules.Part.Evening && s.Evening >= 0;
             if (m_phase == Routine.Phase.Work && s.Help >= 0 && m_duty == s.Day && (!late || ShiftRules.InEvening(s.Help))
-                && Tiers.JobOpen((JobType)s.Help, Tiers.Of(this))) m_helpC = s.Help;
+                && Tiers.JobOpen((JobType)s.Help, Tiers.HomeOf(this))) m_helpC = s.Help;
         }
 
         /// <summary>At work, having their evening, or in bed.</summary>
