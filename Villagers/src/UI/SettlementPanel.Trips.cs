@@ -36,7 +36,7 @@ namespace Villagers
         {
             if (Tree.On && !(Tiers.RoleOpen(RoleSign.Role.Dock, m_banner) && Tree.Has(m_banner, TreeRules.Camps)))
             {
-                b.Text(UiKit.Col(KitLook.HexNeeds, "Carts need Work camps, ships need a Dock. Both are on the Tree"));
+                b.Text(UiKit.Col(KitLook.HexNeeds, Tree.Has(m_banner, TreeRules.Camps) ? "Carts leave from a Storage site, ships from a Dock. Hang its sign" : "Carts need Work camps, ships need a Dock. Both are on the Tree"));
                 return;
             }
             int opens = Tiers.RoleTier(RoleSign.Role.Dock);

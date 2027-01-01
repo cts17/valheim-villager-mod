@@ -266,7 +266,7 @@ namespace Villagers
         {
             if (!On || !Mine(b) || string.IsNullOrEmpty(what) || what.Length < 2) return;
             Player p = Player.GetAllPlayers().Find(x => x && x.m_nview != null && x.m_nview.IsValid() && x.m_nview.GetZDO().GetOwner() == sender);
-            if (p == null || !Tiers.CanRaise(p, b)) return;
+            if (p != null && !Tiers.CanRaise(p, b)) return; // one whose player isn't loaded here was asked on their own game
             ZDO z = b.NView.GetZDO();
             TreeRules.Kept k = Now(z);
             string id = what.Substring(1);
