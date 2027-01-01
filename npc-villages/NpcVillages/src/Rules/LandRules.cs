@@ -105,6 +105,8 @@ namespace NpcVillages
         public readonly List<Gate> Gates = new List<Gate>();
         public readonly List<P3> Low = new List<P3>();   // what stands on or near the ground, its gates apart
         public readonly List<FieldSpot> Beds = new List<FieldSpot>(); // crops in it grow where they stand
+        public readonly List<Area> Pens = new List<Area>();   // fenced yards of its own behind a gate, with nothing in them: for animals
+        public readonly List<P3> Dry = new List<P3>(), Wet = new List<P3>(); // of a dock: what stands on land, and what on piles in the water
         private readonly Dictionary<string, List<Area>> m_options = new Dictionary<string, List<Area>>();
 
         private static readonly Dictionary<Blueprint, FarmPlan> s_all = new Dictionary<Blueprint, FarmPlan>();
@@ -142,7 +144,70 @@ namespace NpcVillages
                 Gates.Add(new Gate { At = new P3(g.Pos.X, 0f, g.Pos.Z), Turn = turn, Crop = by?.Prefab ?? "" });
             }
             Low.RemoveAll(p => gates.Exists(g => (g.Pos - p).Flat < 0.01f && Math.Abs(g.Pos.Y - p.Y) < 0.01f));
+            foreach (BlueprintPart g in gates) foreach (float way in new[] { 0f, 180f }) Pen(plan, g, g.Rot.YawDegrees + way, crops);
+            Shore(plan);
             Beds.AddRange(crops.Take(VillageRules.MostPlants).Select(c => new FieldSpot { Pos = c.Pos, Crop = c.Prefab }));
+        }
+
+        /// <summary>A yard behind a gate: closed all round, big enough, no floor in it and nothing growing. The biggest rectangle in it is where animals graze.</summary>
+        private void Pen(Blueprint plan, BlueprintPart gate, float way, List<BlueprintPart> crops)
+        {
+            const float cell = 0.5f;
+            var walls = new List<KeyValuePair<P3, P3>>();
+            foreach (BlueprintPart p in plan.Parts)
+            {
+                float y = p.Pos.Y - plan.Sink;
+                if (y < -0.4f || y > 1.3f || p.Prefab.IndexOf("floor", StringComparison.OrdinalIgnoreCase) >= 0 || crops.Contains(p)) continue;
+                float half = p.Prefab.IndexOf("pole", StringComparison.OrdinalIgnoreCase) >= 0 ? 0.1f : p.Prefab.IndexOf("1x1", StringComparison.Ordinal) >= 0 ? 0.5f : 1f;
+                P3 e = LandRules.Turned(half, 0f, p.Rot.YawDegrees);
+                walls.Add(new KeyValuePair<P3, P3>(p.Pos - e, p.Pos + e));
+            }
+            float most = plan.Reach + 1f;
+            int n = (int)Math.Ceiling(most / cell) * 2 + 1;
+            P3 At(int i, int j) => new P3((i - n / 2) * cell, 0f, (j - n / 2) * cell);
+            var known = new Dictionary<int, bool>();
+            bool Free(int i, int j)
+            {
+                int k = j * n + i;
+                if (!known.TryGetValue(k, out bool free)) known[k] = free = !walls.Exists(w => LandRules.Dist(At(i, j), w.Key.X, w.Key.Z, w.Value.X, w.Value.Z) < 0.36f);
+                return free;
+            }
+            P3 from = gate.Pos + LandRules.Turned(0f, 1f, way);
+            int a = (int)Math.Round(from.X / cell) + n / 2, b = (int)Math.Round(from.Z / cell) + n / 2;
+            if (a < 1 || b < 1 || a >= n - 1 || b >= n - 1 || !Free(a, b)) return;
+            var yard = new HashSet<int> { b * n + a };
+            var next = new Queue<int>(yard);
+            while (next.Count > 0)
+            {
+                int k = next.Dequeue(), i = k % n, j = k / n;
+                if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) return; // open
+                foreach (int m in new[] { k - 1, k + 1, k - n, k + n }) if (!yard.Contains(m) && Free(m % n, m / n)) { yard.Add(m); next.Enqueue(m); }
+            }
+            bool In(P3 p) => yard.Contains(((int)Math.Round(p.Z / cell) + n / 2) * n + (int)Math.Round(p.X / cell) + n / 2);
+            if (yard.Count * cell * cell < 15f || crops.Exists(c => In(c.Pos)) || plan.Parts.Exists(p => p.Prefab.IndexOf("floor", StringComparison.OrdinalIgnoreCase) >= 0 && p.Pos.Y - plan.Sink < 1f && In(p.Pos))) return;
+            // the biggest rectangle: how far up each column is free, row by row
+            var up = new int[n];
+            float best = 0f;
+            Area found = null;
+            for (int j = 0; j < n; j++)
+            {
+                for (int i = 0; i < n; i++) up[i] = yard.Contains(j * n + i) ? up[i] + 1 : 0;
+                for (int i = 0; i < n; i++)
+                    for (int w = 1, h = up[i]; i + w <= n && (h = Math.Min(h, up[i + w - 1])) > 0; w++)
+                        if (w * h > best) { best = w * h; P3 lo = At(i, j - h + 1), hi = At(i + w - 1, j); found = new Area { Pasture = true, X = (lo.X + hi.X) / 2f, Z = (lo.Z + hi.Z) / 2f, W = hi.X - lo.X + cell, L = hi.Z - lo.Z + cell }; }
+            }
+            if (found != null && found.W >= 3.5f && found.L >= 4f && !Pens.Exists(p => p.Touches(found, -0.5f))) Pens.Add(found);
+        }
+
+        /// <summary>Of a building on piles: the piles go down well below its floor, and what's behind the first of them stands on land. Its front is to the water.</summary>
+        private void Shore(Blueprint plan)
+        {
+            List<P3> piles = plan.Parts.Where(p => p.Pos.Y < plan.Sink - 1.5f).Select(p => p.Pos).ToList();
+            if (piles.Count == 0) return;
+            float edge = piles.Min(p => p.Z) - 0.5f;
+            List<P3> Thin(IEnumerable<P3> all) => all.GroupBy(p => (int)Math.Floor(p.X / 2f) * 1000 + (int)Math.Floor(p.Z / 2f)).Select(g => g.First()).ToList();
+            Dry.AddRange(Thin(plan.Parts.Where(p => p.Pos.Z < edge && Math.Abs(p.Pos.Y - plan.Sink) < 0.7f).Select(p => p.Pos)));
+            Wet.AddRange(Thin(piles.Where(p => p.Z > edge + 3.5f)));
         }
 
         /// <summary>The rectangles there's room for at a gate without anything of the building in them, in the building's measure: as near this size as can be first.</summary>
@@ -233,6 +298,22 @@ namespace NpcVillages
             return herd;
         }
 
+        /// <summary>The yards of a farm's own file, in the village's measure, with how many animals each. Their numbers are below zero.</summary>
+        public static List<KeyValuePair<Area, int>> Pens(VillageDef d, VillageState s, Func<BuildDef, FarmPlan> plan)
+        {
+            var list = new List<KeyValuePair<Area, int>>();
+            foreach (BuildDef b in Farms(d, s).Where(b => s.Built.Contains(b.Id)))
+                foreach (Area o in plan(b)?.Pens ?? new List<Area>())
+                {
+                    Area a = Put(b, o);
+                    a.No = -1 - list.Count;
+                    a.Of = b.Id;
+                    a.Crop = b.File;
+                    if (list.Count < 6) list.Add(new KeyValuePair<Area, int>(a, Math.Max(1, Math.Min(3, (int)(a.Size / 16f)))));
+                }
+            return list;
+        }
+
         // ---- the ground ----
 
         /// <summary>
@@ -282,7 +363,7 @@ namespace NpcVillages
             public bool Step() => Steps.MoveNext();
         }
 
-        private static bool Level(LandMap m, VillageDef d, float x, float z, float r, out float y, out float score)
+        private static bool Level(LandMap m, VillageDef d, float x, float z, float r, bool loose, out float y, out float score)
         {
             y = score = 0f;
             var all = new List<float>();
@@ -296,12 +377,12 @@ namespace NpcVillages
                     all.Add(h);
                 }
             all.Sort();
-            if (all[all.Count - 1] - all[0] > 3.2f) return false;
+            if (all[all.Count - 1] - all[0] > (loose ? 7f : 3.2f)) return false;
             y = all[all.Count / 2];
             var at = new P3(x, 0f, z);
             if (m.Blocks.Any(b => (b.At - at).Flat < b.R + r)) return false;
             int trees = m.Trees.Count(t => (t - at).Flat < r + 1f);
-            if (trees > r * r * 3.1f / 14f) return false;
+            if (trees > r * r * 3.1f / (loose ? 5f : 14f)) return false;
             score = (all[all.Count - 1] - all[0]) * 2f + trees * 0.2f;
             return true;
         }
@@ -317,16 +398,23 @@ namespace NpcVillages
             return l;
         }
 
+        /// <summary>What's outside already, or has its place there: how far round each stays clear.</summary>
+        private static List<KeyValuePair<P3, float>> Kept(VillageDef d, VillageState s, string but = "") =>
+            s.Out.Where(o => o.Key != but).Select(o => new KeyValuePair<P3, float>(new P3(o.Value.X, 0f, o.Value.Z), (d.Plot(o.Key)?.Size ?? 10f) / 2f + 1f)).ToList();
+
         private static IEnumerable<bool> FarmSteps(Look l, VillageDef d, VillageState s, LandMap m, FarmPlan plan, float r)
         {
+            List<KeyValuePair<P3, float>> kept = Kept(d, s);
+            foreach (bool loose in new[] { false, true }) // rough ground before none at all: it's levelled under the building
+            {
+                if (l.Found) yield break;
             const int ways = 24;
-            var none = new KeyValuePair<P3, float>[0];
             for (int way = 0; way < ways; way++)
             {
                 for (float far = d.Radius + 3f + r; far + r < m.Far; far += 3f)
                 {
                     P3 at = Turned(0f, far, way * 360f / ways);
-                    if ((Math.Abs(at.X) < 4f + r && at.Z > 0f) || s.Land.Exists(a => a.Off(at) < r + 1f) || !Level(m, d, at.X, at.Z, r, out float y, out float ground)) continue;
+                    if ((Math.Abs(at.X) < 4f + r && at.Z > 0f) || s.Land.Exists(a => a.Off(at) < r + 1f) || kept.Exists(k => (k.Key - at).Flat < k.Value + r) || !Level(m, d, at.X, at.Z, r, loose, out float y, out float ground)) continue;
                     float home = way * 360f / ways + 180f; // its front to the village
                     for (int t = 0; t < (plan.Gates.Count > 0 ? 12 : 1); t++)
                     {
@@ -339,7 +427,7 @@ namespace NpcVillages
                             foreach (Area o in plan.At(g, 150f))
                             {
                                 Area a = Put(b, o);
-                                if (!Good(d, m, a, had, none, out float how)) continue;
+                                if (!Good(d, m, a, had, kept, out float how)) continue;
                                 best = how - a.Size * 0.05f;
                                 had.Add(a);
                                 break;
@@ -351,6 +439,65 @@ namespace NpcVillages
                         l.Score = score;
                         l.Found = true;
                         l.Spot = new OutSpot { X = (float)Math.Round(at.X, 1), Z = (float)Math.Round(at.Z, 1), Turn = turn, Y = (float)Math.Round(y, 2) };
+                    }
+                }
+                yield return true;
+            }
+            }
+        }
+
+        /// <summary>
+        /// Where a dock can stand: its hut on dry land a little over the water, its piles in the water, deep enough for a boat at the
+        /// far end and not too deep for the piles. The nearest to the village.
+        /// </summary>
+        public static Look Dock(VillageDef d, VillageState s, LandMap m, FarmPlan plan, float reach, float deep)
+        {
+            var l = new Look();
+            l.Steps = DockSteps(l, d, s, m, plan, Math.Max(3f, reach), deep).GetEnumerator();
+            return l;
+        }
+
+        private static IEnumerable<bool> DockSteps(Look l, VillageDef d, VillageState s, LandMap m, FarmPlan plan, float r, float deep)
+        {
+            if (plan.Dry.Count == 0 || plan.Wet.Count == 0) yield break;
+            List<KeyValuePair<P3, float>> kept = Kept(d, s);
+            float end = plan.Wet.Max(p => p.Z) - 4f;
+            for (float z = -m.Far + r; z <= m.Far - r; z += 2f)
+            {
+                for (float x = -m.Far + r; x <= m.Far - r; x += 2f)
+                {
+                    var at = new P3(x, 0f, z);
+                    float far = at.Flat, h0 = m.Height(x, z);
+                    // its middle is about on the water's edge
+                    if (far < d.Radius + 3f || far + r > m.Far || far * 0.1f >= l.Score || float.IsNaN(h0) || Math.Abs(h0 - m.Water) > 3f) continue;
+                    if (m.Blocks.Any(b => (b.At - at).Flat < b.R + r) || s.Land.Exists(a => a.Off(at) < r + 1f) || kept.Exists(k => (k.Key - at).Flat < k.Value + r)) continue;
+                    for (int t = 0; t < 24; t++)
+                    {
+                        float turn = t * 15f, sum = 0f;
+                        int n = 0;
+                        bool ok = true;
+                        foreach (P3 p in plan.Dry)
+                        {
+                            P3 q = Turned(p.X, p.Z, turn) + at;
+                            float h = m.Height(q.X, q.Z);
+                            if (float.IsNaN(h) || h < m.Water + 0.1f || h > m.Water + 3.2f || q.Flat < d.Radius + 1f) { ok = false; break; }
+                            sum += h; n++;
+                        }
+                        if (!ok) continue;
+                        float y = Math.Max(m.Water + 0.9f, Math.Min(m.Water + 2f, sum / n)), off = 0f;
+                        foreach (P3 p in plan.Wet)
+                        {
+                            P3 q = Turned(p.X, p.Z, turn) + at;
+                            float h = m.Height(q.X, q.Z);
+                            if (float.IsNaN(h) || h > m.Water - (p.Z >= end ? 1.1f : 0.2f) || h < y - deep - 0.5f) { ok = false; break; }
+                        }
+                        if (!ok) continue;
+                        foreach (P3 p in plan.Dry) { P3 q = Turned(p.X, p.Z, turn) + at; off = Math.Max(off, Math.Abs(m.Height(q.X, q.Z) - y)); }
+                        float score = far * 0.1f + off * 2f;
+                        if (off > 1.8f || score >= l.Score) continue;
+                        l.Score = score;
+                        l.Found = true;
+                        l.Spot = new OutSpot { X = x, Z = z, Turn = turn, Y = (float)Math.Round(y, 2) };
                     }
                 }
                 yield return true;
@@ -412,7 +559,10 @@ namespace NpcVillages
         {
             List<BuildDef> farms = Farms(d, s);
             // what stands outside keeps its own ground clear, for its better levels too
-            List<KeyValuePair<P3, float>> Keep(BuildDef but) => VillageRules.AllBuilds(d, s).Where(b => b.Out && b.Id != but?.Id).Select(b => new KeyValuePair<P3, float>(new P3(b.X, 0f, b.Z), Room(d, b) + 1f)).ToList();
+            List<KeyValuePair<P3, float>> Keep(BuildDef but)
+            {
+                return Kept(d, s, but == null ? "" : s.Added.Find(a => a.Id == but.Id).Plot ?? "");
+            }
             foreach (KeyValuePair<Area, int> w in Wanted(d, s, plan).ToList())
             {
                 Area want = w.Key;
@@ -424,7 +574,9 @@ namespace NpcVillages
                 }
                 else
                 {
-                    List<KeyValuePair<P3, float>> keep = Keep(null);
+                    // (the farm itself keeps only what its levels take, so its land can lie right beside it)
+                    List<KeyValuePair<P3, float>> keep = Keep(b.Out ? b : null);
+                    if (b.Out) keep.Add(new KeyValuePair<P3, float>(new P3(b.X, 0f, b.Z), Room(d, b) + 1f));
                     var from = new P3(b.X, 0f, b.Z);
                     foreach (float part in new[] { 1f, 0.7f, 0.45f })
                     {
@@ -524,7 +676,7 @@ namespace NpcVillages
         /// <summary>One piece, in the area's own measure; Tilt: it lies along the slope of the ground.</summary>
         public struct Part { public string Prefab; public float X, Y, Z, Turn; public bool Tilt; }
 
-        private const float Rail = 2.2f;
+        private const float Rail = 2f;
 
         /// <summary>
         /// The fence round it. Where the building stands on the line its wall does; where its gate is there's a gap for it. Without
@@ -564,7 +716,7 @@ namespace NpcVillages
                 if (i != side) { Run(-half, half); continue; }
                 Run(-half, way - Rail / 2f);
                 Run(way + Rail / 2f, half);
-                if (!theirs && a.Pasture) { P3 at = Turned(way, -off, turn); list.Add(new Part { Prefab = "wood_fence_gate", X = at.X, Z = at.Z, Turn = turn }); }
+                if (!theirs && a.Pasture) { P3 at = Turned(way, -off, turn); list.Add(new Part { Prefab = "wood_fence_gate", X = at.X, Y = 1f, Z = at.Z, Turn = turn }); }
             }
             if (a.Pasture && a.W > 5f)
             {
@@ -575,7 +727,7 @@ namespace NpcVillages
             return list;
         }
 
-        private static float Dist(P3 p, float x0, float z0, float x1, float z1)
+        internal static float Dist(P3 p, float x0, float z0, float x1, float z1)
         {
             float dx = x1 - x0, dz = z1 - z0, t = Math.Max(0f, Math.Min(1f, ((p.X - x0) * dx + (p.Z - z0) * dz) / (dx * dx + dz * dz)));
             return new P3(p.X - x0 - t * dx, 0f, p.Z - z0 - t * dz).Flat;

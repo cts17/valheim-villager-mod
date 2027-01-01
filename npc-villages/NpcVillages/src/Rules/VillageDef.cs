@@ -38,6 +38,7 @@ namespace NpcVillages
     {
         public string Name = "";
         public float Sink, Reach;
+        public bool SinkSaid; // in the village's file; else the building's own file says it
         public int Level = 1;
         public bool Plain; // the file with the building's own name, as long as there's no other for level 1
     }
@@ -59,6 +60,7 @@ namespace NpcVillages
     {
         public string Name = "", From = "", Ground = "";
         public readonly List<FileDef> Files = new List<FileDef>(); // more than one: they take turns
+        public FileDef Spare; // the plain one, for plots that none of the real ones fit on
         public readonly List<Goods> Gives = new List<Goods>(); // which need, and how much of it (Prefab: the need)
         public readonly List<Goods> Asks = new List<Goods>();
         public float Days = 0.5f;
@@ -89,6 +91,7 @@ namespace NpcVillages
         public float X, Z, Turn, Size = 10f;
         public bool Around; // it lies round everything else: for a wall
         public bool Outside; // beyond the wall: each village finds the spot itself (LandRules)
+        public bool Shore; // and that on the water's edge, its front to the water
         public readonly List<string> For = new List<string>(); // only these buildings. Empty: any that fits
     }
 
@@ -379,7 +382,7 @@ namespace NpcVillages
             {
                 case "file":
                     if (b.Files.Exists(f => f.Name.Equals(l.Id(1), StringComparison.OrdinalIgnoreCase))) throw new FormatException($"{l.At(1)} is there already");
-                    b.Files.Add(new FileDef { Name = l.Id(1), Sink = l.After("sink", 0f), Level = l.Has("level") ? ReadLevel(l, l.Find("level") + 1, 1) : Math.Max(1, LevelIn(b.Name, l.Id(1))) });
+                    b.Files.Add(new FileDef { Name = l.Id(1), Sink = l.After("sink", 0f), SinkSaid = l.Has("sink"), Level = l.Has("level") ? ReadLevel(l, l.Find("level") + 1, 1) : Math.Max(1, LevelIn(b.Name, l.Id(1))) });
                     break;
                 case "level":
                     int level = ReadLevel(l, 1, 2);
@@ -437,7 +440,7 @@ namespace NpcVillages
             {
                 foreach (string f in all)
                     if (LevelIn(b.Name, f) is int n && n > 0 && Building(f) == null && !b.Files.Exists(x => x.Name.Equals(f, StringComparison.OrdinalIgnoreCase))) b.Files.Add(new FileDef { Name = f, Level = n });
-                if (b.Files.Exists(f => f.Level == 1 && !f.Plain)) b.Files.RemoveAll(f => f.Plain);
+                if (b.Files.Exists(f => f.Level == 1 && !f.Plain)) { b.Spare = b.Files.Find(f => f.Plain); b.Files.RemoveAll(f => f.Plain); }
             }
             // those of the "build" lines too, each look in turn
             var turn = new Dictionary<string, int>();
@@ -455,7 +458,7 @@ namespace NpcVillages
         /// <summary>One "plot" line, as npcv_plot writes it too.</summary>
         private static PlotDef ReadPlot(Line l)
         {
-            var p = new PlotDef { Name = l.Id(1), Turn = l.After("turn", 0f), Size = Math.Max(1f, Math.Min(60f, l.After("size", 10f))), Around = l.Has("around"), Outside = l.Has("outside") };
+            var p = new PlotDef { Name = l.Id(1), Turn = l.After("turn", 0f), Size = Math.Max(1f, Math.Min(60f, l.After("size", 10f))), Around = l.Has("around"), Shore = l.Has("shore"), Outside = l.Has("outside") || l.Has("shore") };
             if (!p.Outside) l.Spot(out p.X, out p.Z);
             p.For.AddRange(l.Ids("for"));
             return p;
@@ -633,8 +636,14 @@ namespace NpcVillages
         /// How big the building files are (the furthest a piece is from the middle; null: there's no such file), so a village only
         /// picks what fits. Gives what's wrong with that, in words.
         /// </summary>
-        public List<string> Measure(Func<string, float?> reach)
+        public List<string> Measure(Func<string, float?> reach, Func<string, float> sink = null)
         {
+            if (sink != null)
+            {
+                foreach (FileDef f in Buildings.SelectMany(b => b.Files).Where(f => !f.SinkSaid)) f.Sink = sink(f.Name);
+                foreach (BuildDef b in AllBuilds.Where(b => b.Sink == 0f)) b.Sink = sink(b.File);
+            }
+            foreach (BuildingDef b in Buildings.Where(b => b.Spare != null)) b.Spare.Reach = reach(b.Spare.Name) ?? -1f;
             var wrong = new List<string>();
             foreach (BuildingDef b in Buildings)
             {

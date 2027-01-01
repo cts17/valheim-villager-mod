@@ -28,6 +28,6 @@ woodwall;Building;3;1;-1;0;0.7071068;0;0.7071068;null;1;1;1
 woodwall;Building;3;1;1;0;0.7071068;0;0.7071068;null;1;1;1
 wood_wall_roof_45;Building;3;2;1;0;0.7071068;0;0.7071068;null;1;1;1
 wood_wall_roof_45;Building;3;2;-1;0;0.7071068;0;-0.7071068;null;1;1;1
-wood_fence_gate;Building;-4.2;0;0;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence_gate;Building;-4.2;1;0;0;0.7071068;0;0.7071068;null;1;1;1
 sapling_carrot;Building;-3.6;0;1.2;0;0;0;1;null;1;1;1
-wood_fence_gate;Building;4.2;0;0;0;0.7071068;0;0.7071068;null;1;1;1
+wood_fence_gate;Building;4.2;1;0;0;0.7071068;0;0.7071068;null;1;1;1

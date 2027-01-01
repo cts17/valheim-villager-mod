@@ -31,10 +31,19 @@ namespace NpcVillages
         public static int Wants(VillageDef d, VillageState s, NeedDef need)
         {
             int stage = 0;
+            if (!Reachable(d, s, need)) return 0;
             foreach (StageDef st in Stood(d, s).Concat(Next(d, s) is StageDef n ? new[] { n } : new StageDef[0]))
                 foreach (Goods w in st.Wants) if (w.Prefab == need.Name) stage = w.Count;
             int people = need.Each <= 0f ? 0 : (int)Math.Ceiling(Heads(d, s) * (double)need.Each - 1e-4);
             return Math.Max(stage, people);
+        }
+
+        /// <summary>A village without water near doesn't feel the want of a landing: what only comes on a shore counts once there's one.</summary>
+        private static bool Reachable(VillageDef d, VillageState s, NeedDef need)
+        {
+            List<BuildingDef> give = d.Buildings.Where(b => b.Most > 0 && b.GivesOf(need.Name) > 0).ToList();
+            if (give.Count == 0) return true;
+            return d.Plots.Any(p => (!p.Shore || s.Out.ContainsKey(p.Name)) && give.Exists(b => MayStand(b, p))) || !d.Plots.Any(p => p.Shore && give.Exists(b => MayStand(b, p)));
         }
 
         /// <summary>What it's short of, the worst first; the same way short: in the order of the file.</summary>
@@ -65,8 +74,15 @@ namespace NpcVillages
         {
             at = new Placed();
             int had = Standing(d, s).Count(x => x == b);
-            List<FileDef> there = b.Files.Where(f => f.Reach >= 0f).ToList();
+            return Place(d, s, b, b.Files.Where(f => f.Reach >= 0f).ToList(), had, out at, plot) || (b.Spare != null && b.Spare.Reach >= 0f && Place(d, s, b, new List<FileDef> { b.Spare }, had, out at, plot));
+        }
+
+        private static bool Place(VillageDef d, VillageState s, BuildingDef b, List<FileDef> there, int had, out Placed at, string plot)
+        {
+            at = new Placed();
             if (there.Count == 0) return false;
+            // a building there's only one of: which look it has goes by the village
+            if (b.Most == 1) had = (int)((uint)PartRules.Id(s.Id + b.Name) % 1000);
             int low = there.Min(f => f.Level);
             float most = there.GroupBy(f => f.Level).Max(g => g.Min(f => f.Reach)) * 2f;
             foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && (!p.Outside || s.Out.ContainsKey(p.Name)) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.Outside ? 0 : 1).ThenBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size + 0.25f >= most ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
@@ -355,7 +371,7 @@ namespace NpcVillages
     {
         private static string N(float v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
-        public static string Line(PlotDef p) => (p.Outside ? $"plot {p.Name} outside size {N(p.Size)}" : $"plot {p.Name} at {N(p.X)} {N(p.Z)} turn {N(p.Turn)} size {N(p.Size)}") + (p.Around ? " around" : "") + (p.For.Count > 0 ? " for " + string.Join(" ", p.For) : "");
+        public static string Line(PlotDef p) => (p.Outside ? $"plot {p.Name} {(p.Shore ? "shore" : "outside")} size {N(p.Size)}" : $"plot {p.Name} at {N(p.X)} {N(p.Z)} turn {N(p.Turn)} size {N(p.Size)}") + (p.Around ? " around" : "") + (p.For.Count > 0 ? " for " + string.Join(" ", p.For) : "");
 
         /// <summary>How many metres across a plot here can be without lying over another, over a building that's always there, or out of the village.</summary>
         public static float Room(VillageDef d, float x, float z, string but, Func<string, float?> reach)

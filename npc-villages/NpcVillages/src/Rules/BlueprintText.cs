@@ -25,6 +25,8 @@ namespace NpcVillages
         public const int Most = 3000;
 
         public string Name = "";
+        /// <summary>How deep it goes into the ground, where the file says so ("#Sink:0.45", as npcv_save writes it).</summary>
+        public float Sink;
         public readonly List<BlueprintPart> Parts = new List<BlueprintPart>();
         /// <summary>Lines that couldn't be read, for the log.</summary>
         public readonly List<string> Problems = new List<string>();
@@ -51,6 +53,7 @@ namespace NpcVillages
                 if (line[0] == '#')
                 {
                     if (line.StartsWith("#Name:", StringComparison.OrdinalIgnoreCase)) b.Name = line.Substring(6).Trim();
+                    else if (line.StartsWith("#Sink:", StringComparison.OrdinalIgnoreCase)) { if (F(line.Substring(6), out float sink)) b.Sink = sink; }
                     else if (line.Equals("#Pieces", StringComparison.OrdinalIgnoreCase)) pieces = true;
                     else if (line.Equals("#SnapPoints", StringComparison.OrdinalIgnoreCase) || line.Equals("#Terrain", StringComparison.OrdinalIgnoreCase)) pieces = false;
                     continue;
@@ -110,11 +113,11 @@ namespace NpcVillages
         private static double R(float v) => Math.Round(v * 100.0);
 
         /// <summary>The same format again (npcv_save).</summary>
-        public static string Write(string name, string creator, IEnumerable<BlueprintPart> parts)
+        public static string Write(string name, string creator, IEnumerable<BlueprintPart> parts, float sink = 0f)
         {
             string N(float v) => v.ToString("0.#####", CultureInfo.InvariantCulture);
             var sb = new StringBuilder();
-            sb.Append("#Name:").Append(Clean(name)).Append("\n#Creator:").Append(Clean(creator)).Append("\n#Description:\"\"\n#Category:Blueprints\n#Pieces\n");
+            sb.Append("#Name:").Append(Clean(name)).Append("\n#Creator:").Append(Clean(creator)).Append("\n#Description:\"\"\n#Category:Blueprints").Append(Math.Abs(sink) > 0.02f ? "\n#Sink:" + N(sink) : "").Append("\n#Pieces\n");
             foreach (BlueprintPart p in parts)
                 sb.Append(p.Prefab).Append(";Building;").Append(N(p.Pos.X)).Append(';').Append(N(p.Pos.Y)).Append(';').Append(N(p.Pos.Z)).Append(';')
                     .Append(N(p.Rot.X)).Append(';').Append(N(p.Rot.Y)).Append(';').Append(N(p.Rot.Z)).Append(';').Append(N(p.Rot.W)).Append(";null;")

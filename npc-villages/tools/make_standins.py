@@ -46,7 +46,7 @@ write("house", house(6, [("bed", -2, 0.1, -1, 0)]))
 # three levels of one building, for growing.village only
 for n, size in ((1, 4), (2, 6), (3, 8)): write(f"cabin_{n}", house(size, [("bed", -size / 2 + 1, 0.1, -1, 0)]))
 # a field begins at the gate with a crop beside it, a pasture at the other
-write("farm", house(6) + [("wood_fence_gate", -4.2, 0, 0, 90), ("sapling_carrot", -3.6, 0, 1.2, 0), ("wood_fence_gate", 4.2, 0, 0, 90)])
+write("farm", house(6) + [("wood_fence_gate", -4.2, 1, 0, 90), ("sapling_carrot", -3.6, 0, 1.2, 0), ("wood_fence_gate", 4.2, 1, 0, 90)])
 write("fire", [("fire_pit", 0, 0, 0, 0)])
 write("field", [q for i in range(4) for q in (
     ("wood_fence", -3.3 + 2.2 * i, 0, -4.4, 0), ("wood_fence", -4.4, 0, -3.3 + 2.2 * i, 90), ("wood_fence", 4.4, 0, -3.3 + 2.2 * i, 90))]
