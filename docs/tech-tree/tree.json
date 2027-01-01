@@ -1,0 +1,175 @@
+{
+ "about": "The settlement tech tree: every choice, as designed. Rules and meanings are in README.md beside this file. Checked by a program: every need is a real id of the same tier or earlier, and 20,000 random orders never got stuck.",
+ "tiers": [
+  {
+   "name": "Camp",
+   "from": 78,
+   "to": 300,
+   "pointsOnArrival": 4,
+   "pointsAtItsEnd": 6
+  },
+  {
+   "name": "Outpost",
+   "from": 300,
+   "to": 520,
+   "pointsOnArrival": 11,
+   "pointsAtItsEnd": 16
+  },
+  {
+   "name": "Homestead",
+   "from": 520,
+   "to": 705,
+   "pointsOnArrival": 21,
+   "pointsAtItsEnd": 26
+  },
+  {
+   "name": "Hamlet",
+   "from": 705,
+   "to": 855,
+   "pointsOnArrival": 31,
+   "pointsAtItsEnd": 36
+  },
+  {
+   "name": "Settlement",
+   "from": 855,
+   "to": 965,
+   "pointsOnArrival": 41,
+   "pointsAtItsEnd": 46
+  },
+  {
+   "name": "Village",
+   "from": 965,
+   "to": 1105,
+   "pointsOnArrival": 51,
+   "pointsAtItsEnd": 56
+  },
+  {
+   "name": "Town",
+   "from": 1105,
+   "to": 1180,
+   "pointsOnArrival": 61,
+   "pointsAtItsEnd": 61
+  }
+ ],
+ "prices": {
+  "building": 3,
+  "job": 2,
+  "feature": 1,
+  "exceptions": {
+   "house": 0,
+   "camps": 2
+  }
+ },
+ "web": {
+  "how": "x, y: middle of the circle in web units, y 0 is the centre line and down is plus. d runs from the House (0) to the right edge (1180), v from the top edge (-1) to the bottom (1). h(d) = 470 * (1 - exp(-(d + 25) / 150)); x = d - v*v*h(d)*0.2; y = v*h(d). See README for links, strands and sizes.",
+  "half": 470,
+  "stretchX": 1.14,
+  "radius": {
+   "building": 56,
+   "two": 41,
+   "feature": 15
+  }
+ },
+ "choices": [
+  { "id": "house", "name": "House", "kind": "building", "tier": 0, "price": 0, "text": "Beds and chests of their own for your people.", "needsAll": [], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": [], "roles": ["House"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": 0, "d": 0, "x": 0, "y": 0, "labelSide": "below" },
+  { "id": "gatherer", "name": "Gatherer", "kind": "job", "tier": 0, "price": 2, "text": "Somebody picks berries and mushrooms, and brings in flint and loose stone.", "needsAll": [], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": ["Gatherer"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": -0.8463, "d": 158.2, "x": 110.7, "y": -280.5, "labelSide": "above" },
+  { "id": "hunter", "name": "Hunter", "kind": "job", "tier": 0, "price": 2, "text": "Somebody brings home meat and hides.", "needsAll": [], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": ["Hunter"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": 0.152, "d": 148.6, "x": 147.1, "y": 49, "labelSide": "above" },
+  { "id": "woodcutter", "name": "Woodcutter", "kind": "job", "tier": 0, "price": 2, "text": "Somebody fells trees and carries in the wood.", "needsAll": [], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": ["Woodcutter"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": 0.6195, "d": 152.6, "x": 127.6, "y": 202.1, "labelSide": "above" },
+  { "id": "cook", "name": "Cook", "kind": "job", "tier": 0, "price": 2, "text": "Somebody cooks what you've put on the list.", "needsAll": [], "needsOneOf": ["gatherer", "hunter"], "build": "yes", "opensTodayAt": 0, "jobs": ["Cook"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": -0.608, "d": 120, "x": 98.5, "y": -177.1, "labelSide": "above" },
+  { "id": "storehouse", "name": "Storehouse", "kind": "building", "tier": 0, "price": 3, "text": "One place where everyone stores what they bring in, with a list of what you want on hand.", "needsAll": ["woodcutter"], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": [], "roles": ["Storehouse"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": 0.8118, "d": 230, "x": 179.4, "y": 311.8, "labelSide": "right" },
+  { "id": "quests", "name": "Quest board", "kind": "feature", "tier": 0, "price": 1, "text": "Daily hunts and trophies to bring in, paid in coins.", "needsAll": ["hunter"], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": [], "roles": [], "icon": "TrophyDeer|TrophyBoar", "linkFrom": "hunter", "v": 0.3145, "d": 94, "x": 88.9, "y": 81, "labelSide": "left" },
+  { "id": "forestry", "name": "Forestry", "kind": "feature", "tier": 0, "price": 1, "text": "Mark a forest, and what's felled there gets planted again.", "needsAll": ["woodcutter"], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": [], "roles": [], "icon": "PineCone|FirCone|BeechSeeds", "linkFrom": "woodcutter", "v": 0.5014, "d": 267.7, "x": 247.4, "y": 202.2, "labelSide": "below" },
+  { "id": "farm", "name": "Farm", "kind": "building", "tier": 1, "price": 3, "text": "A Farmer plants fenced fields, harvests them and plants them again.", "needsAll": ["gatherer"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": ["Farmer"], "roles": ["Farm"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": -0.7468, "d": 359, "x": 310.6, "y": -323.9, "labelSide": "above" },
+  { "id": "tavern", "name": "Tavern", "kind": "building", "tier": 1, "price": 3, "text": "Your Cook works from a menu and sets the tables. In the evening everyone meets there.", "needsAll": ["cook"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": [], "roles": ["Tavern"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": -0.5561, "d": 450, "x": 422.2, "y": -250.4, "labelSide": "left" },
+  { "id": "fisher", "name": "Fisher", "kind": "job", "tier": 1, "price": 2, "text": "Somebody fishes from the shore with a rod and bait.", "needsAll": [], "needsOneOf": ["gatherer", "hunter"], "build": "yes", "opensTodayAt": 1, "jobs": ["Fisher"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": -0.0896, "d": 342, "x": 341.3, "y": -38.5, "labelSide": "above" },
+  { "id": "tannery", "name": "Tannery", "kind": "building", "tier": 1, "price": 3, "text": "A Tanner makes and mends leather clothes, bows and arrows.", "needsAll": ["hunter"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": ["Tanner"], "roles": ["Tannery"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": 0.1136, "d": 450, "x": 448.8, "y": 51.1, "labelSide": "below" },
+  { "id": "miner", "name": "Miner", "kind": "job", "tier": 1, "price": 2, "text": "Somebody digs the stone and ore near your home.", "needsAll": ["woodcutter"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": ["Miner"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": 0.6117, "d": 467, "x": 433.2, "y": 276.7, "labelSide": "left" },
+  { "id": "herder", "name": "Herder", "kind": "job", "tier": 1, "price": 2, "text": "Tamed animals get fed and bred, and the extra ones become meat and hides.", "needsAll": [], "needsOneOf": ["farm", "hunter"], "build": "yes", "opensTodayAt": 1, "jobs": ["Keeper"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": -0.3651, "d": 345.2, "x": 333.7, "y": -157.1, "labelSide": "right" },
+  { "id": "dock", "name": "Dock", "kind": "building", "tier": 1, "price": 3, "text": "A place for your ships. Somebody who lives there sails one to you, and home again.", "needsAll": ["fisher"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": ["Dock"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": -0.1907, "d": 450, "x": 446.7, "y": -85.9, "labelSide": "below" },
+  { "id": "smithy", "name": "Blacksmith", "kind": "building", "tier": 1, "price": 3, "text": "A Blacksmith smelts your ore, makes tools and weapons, and mends what breaks.", "needsAll": ["miner"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": ["Blacksmith", "Stoker"], "roles": ["Blacksmith", "Smelter"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": 0.4306, "d": 373.6, "x": 357.4, "y": 188.2, "labelSide": "below" },
+  { "id": "newcomers", "name": "Newcomers", "kind": "feature", "tier": 1, "price": 1, "text": "Strangers hear of your settlement and ask to stay, for a third of the usual price.", "needsAll": ["tavern"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": [], "roles": [], "icon": "HelmetCelebration|ArmorRagsChest", "linkFrom": "tavern", "v": -0.3745, "d": 470.8, "x": 458.1, "y": -169.6, "labelSide": "right" },
+  { "id": "builders", "name": "Builders", "kind": "feature", "tier": 1, "price": 1, "text": "Pick a blueprint, and your people carry the material and put the building up.", "needsAll": [], "needsOneOf": ["miner", "forestry"], "build": "if blueprints are in your version", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "Hammer", "linkFrom": "miner", "v": 0.6734, "d": 397.3, "x": 357.2, "y": 297.5, "labelSide": "below" },
+  { "id": "brewery", "name": "Brewery", "kind": "building", "tier": 2, "price": 3, "text": "A Brewer makes beer and meads, so your people get their daily drink.", "needsAll": ["farm"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": ["Brewer"], "roles": ["Brewery"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": -0.7844, "d": 635, "x": 577.9, "y": -364.1, "labelSide": "right" },
+  { "id": "market", "name": "Market", "kind": "building", "tier": 2, "price": 3, "text": "Your own Trader sells the goods of one biome and buys what you have too much of.", "needsAll": [], "needsOneOf": ["dock", "tannery", "smithy"], "build": "yes", "opensTodayAt": 2, "jobs": ["Trader"], "roles": ["Market"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": 0.0424, "d": 619.1, "x": 618.9, "y": 19.7, "labelSide": "above" },
+  { "id": "barracks", "name": "Barracks", "kind": "building", "tier": 2, "price": 3, "text": "Guards patrol by day, keep watch at night and come when a worker calls.", "needsAll": [], "needsOneOf": ["hunter", "smithy"], "build": "yes", "opensTodayAt": 2, "jobs": ["Guard"], "roles": ["Barracks"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": 0.4072, "d": 632.1, "x": 616.7, "y": 189, "labelSide": "left" },
+  { "id": "steward", "name": "Steward", "kind": "job", "tier": 2, "price": 2, "text": "Heals people, pays wages, mends walls and lets villagers post quests of their own.", "needsAll": [], "needsOneOf": ["tavern", "market"], "build": "yes", "opensTodayAt": 2, "jobs": ["Steward", "Healer"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": -0.2891, "d": 652, "x": 644.2, "y": -134.4, "labelSide": "above" },
+  { "id": "bees", "name": "Beekeeping", "kind": "feature", "tier": 2, "price": 1, "text": "Your hives get emptied on time, so there's always honey for the Brewery.", "needsAll": ["gatherer"], "needsOneOf": [], "build": "yes", "opensTodayAt": 0, "jobs": [], "roles": [], "icon": "Honey", "linkFrom": "gatherer", "v": -0.93, "d": 536, "x": 456.6, "y": -426.7, "labelSide": "below" },
+  { "id": "compost", "name": "Compost", "kind": "feature", "tier": 2, "price": 1, "text": "Spare crops rot in a bin, and a composted field often gives extra.", "needsAll": ["farm"], "needsOneOf": [], "build": "yes", "opensTodayAt": 1, "jobs": [], "roles": [], "icon": "piece:VLG_CompostBin|Turnip|Carrot", "linkFrom": "farm", "v": -0.7193, "d": 536, "x": 488.5, "y": -330, "labelSide": "below" },
+  { "id": "camps", "name": "Work camps", "kind": "feature", "tier": 2, "price": 2, "text": "Build a camp far away and send a crew there for what you lack, by cart or by ship.", "needsAll": ["storehouse"], "needsOneOf": ["miner", "dock"], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "piece:bed|piece:fire_pit|DeerHide", "linkFrom": "storehouse", "v": 0.7555, "d": 649, "x": 595.9, "y": 351.1, "labelSide": "left" },
+  { "id": "mines", "name": "Mining camps", "kind": "feature", "tier": 2, "price": 1, "text": "Miners go along to a camp by a far vein and bring back its ore.", "needsAll": ["miner", "camps"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "IronScrap|CopperOre", "linkFrom": "miner", "v": 0.6105, "d": 673.9, "x": 639.2, "y": 284.2, "labelSide": "right" },
+  { "id": "boats", "name": "Fishing expeditions", "kind": "feature", "tier": 2, "price": 1, "text": "Your fishers take a boat to deep water, or go along to a far camp.", "needsAll": ["dock"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "FishingBait|Fish1", "linkFrom": "dock", "v": -0.2429, "d": 540, "x": 534.6, "y": -111.5, "labelSide": "above" },
+  { "id": "goods", "name": "Goods by ship", "kind": "feature", "tier": 2, "price": 1, "text": "Ships carry goods between two settlements of yours, ore too.", "needsAll": ["dock"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "piece:piece_chest|Coins", "linkFrom": "dock", "v": -0.1418, "d": 536, "x": 534.2, "y": -65.1, "labelSide": "right" },
+  { "id": "armoury", "name": "Armoury", "kind": "feature", "tier": 2, "price": 1, "text": "Your crafters keep a stock of gear, upgrade it and take the old apart.", "needsAll": [], "needsOneOf": ["smithy", "tannery"], "build": "yes", "opensTodayAt": 1, "jobs": [], "roles": [], "icon": "SwordBronze|AxeBronze", "linkFrom": "smithy", "v": 0.5547, "d": 563.7, "x": 535.3, "y": 255.6, "labelSide": "above" },
+  { "id": "patrols", "name": "Patrol routes", "kind": "feature", "tier": 2, "price": 1, "text": "You choose each Guard's round, from light to light.", "needsAll": ["barracks"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "Torch", "linkFrom": "barracks", "v": 0.2302, "d": 595.9, "x": 591, "y": 106.5, "labelSide": "right" },
+  { "id": "trophies", "name": "Trophy wall", "kind": "feature", "tier": 2, "price": 1, "text": "Hang a creature's trophy in the Barracks, and your Guards hit that kind harder.", "needsAll": ["barracks"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "TrophySkeleton|TrophyBoar", "linkFrom": "barracks", "v": 0.254, "d": 677, "x": 671, "y": 118.3, "labelSide": "right" },
+  { "id": "wilds", "name": "Escorts to the wilds", "kind": "feature", "tier": 2, "price": 1, "text": "Guards go along, so crews can work in the Swamp and beyond, crypts too.", "needsAll": ["barracks", "camps"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "CryptKey|TrophyDraugr", "linkFrom": "barracks", "v": 0.2846, "d": 565.2, "x": 557.7, "y": 131.1, "labelSide": "left" },
+  { "id": "bard", "name": "Bard", "kind": "job", "tier": 3, "price": 2, "text": "Music every evening, and by day they carry supplies and news to people at work.", "needsAll": ["brewery"], "needsOneOf": [], "build": "yes", "opensTodayAt": 3, "jobs": ["Bard"], "roles": [], "icon": "VillagerIcons.Job", "linkFrom": null, "v": -0.7701, "d": 797.4, "x": 741.9, "y": -360.4, "labelSide": "above" },
+  { "id": "site", "name": "Religious site", "kind": "building", "tier": 3, "price": 3, "text": "A Priest blesses you, comforts the grieving and brings the dead back for free.", "needsAll": [], "needsOneOf": ["bard", "steward"], "build": "yes", "opensTodayAt": 3, "jobs": ["Priest"], "roles": ["ReligiousSite"], "icon": "VillagerIcons.Building", "linkFrom": null, "v": -0.408, "d": 784.6, "x": 769, "y": -190.9, "labelSide": "left" },
+  { "id": "feasts", "name": "Feasts", "kind": "feature", "tier": 3, "price": 1, "text": "Your Cook lays a feast every week and after each boss. It cheers people up for three days.", "needsAll": ["tavern"], "needsOneOf": ["herder", "brewery"], "build": "yes", "opensTodayAt": 0, "jobs": [], "roles": [], "icon": "FeastMeadows|CookedMeat", "linkFrom": "tavern", "v": -0.567, "d": 721, "x": 691, "y": -264.6, "labelSide": "left" },
+  { "id": "trader2", "name": "Second trader", "kind": "feature", "tier": 3, "price": 1, "text": "Another Trader, with the goods of another biome.", "needsAll": ["market"], "needsOneOf": [], "build": "yes", "opensTodayAt": 3, "jobs": [], "roles": [], "icon": "Coins", "linkFrom": "market", "v": 0.0521, "d": 763.5, "x": 763.2, "y": 24.4, "labelSide": "left" },
+  { "id": "yard", "name": "Training yard", "kind": "feature", "tier": 3, "price": 1, "text": "Your best Guard teaches the others to fight, one at a time.", "needsAll": ["barracks"], "needsOneOf": [], "build": "yes", "opensTodayAt": 3, "jobs": [], "roles": [], "icon": "Club|SwordBronze", "linkFrom": "barracks", "v": 0.4089, "d": 790.1, "x": 774.5, "y": 191.3, "labelSide": "left" },
+  { "id": "lodges", "name": "Lodges", "kind": "feature", "tier": 3, "price": 1, "text": "A camp you use often grows into a lodge: bigger loads and less trouble.", "needsAll": ["camps"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "piece:wood_door|FineWood", "linkFrom": "camps", "v": 0.7188, "d": 721, "x": 672.8, "y": 335.5, "labelSide": "right" },
+  { "id": "hallowed", "name": "Hallowed ground", "kind": "feature", "tier": 4, "price": 1, "text": "Finer sites cheer people more. Dedicate a boss trophy and its biome hurts you all less.", "needsAll": ["site"], "needsOneOf": [], "build": "yes", "opensTodayAt": 3, "jobs": [], "roles": [], "icon": "TrophyEikthyr", "linkFrom": "site", "v": -0.4107, "d": 871.2, "x": 855.4, "y": -192.5, "labelSide": "right" },
+  { "id": "taming", "name": "Taming", "kind": "feature", "tier": 4, "price": 1, "text": "Your Herder lures a wild boar, wolf or lox into the pen and tames it for you.", "needsAll": ["herder"], "needsOneOf": [], "build": "later", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "", "linkFrom": "herder", "v": -0.5875, "d": 871, "x": 838.6, "y": -275.4, "labelSide": "right" },
+  { "id": "voyages", "name": "Trade voyages", "kind": "feature", "tier": 4, "price": 1, "text": "Your ship sells a cargo to Haldor, Hildir or the Bog Witch and brings back the coins.", "needsAll": ["market", "dock"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "piece:Karve|Coins", "linkFrom": "dock", "v": -0.1793, "d": 871, "x": 868, "y": -84.1, "labelSide": "below" },
+  { "id": "trader3", "name": "Third trader", "kind": "feature", "tier": 4, "price": 1, "text": "Three biomes for sale in your own Market.", "needsAll": ["trader2"], "needsOneOf": [], "build": "yes", "opensTodayAt": 4, "jobs": [], "roles": [], "icon": "Amber|Coins", "linkFrom": "trader2", "v": 0.0541, "d": 937, "x": 936.7, "y": 25.4, "labelSide": "left" },
+  { "id": "horn", "name": "War horn", "kind": "feature", "tier": 4, "price": 1, "text": "Sound it, and 6 to 12 of your people drop their work, arm themselves and march with you.", "needsAll": [], "needsOneOf": ["patrols", "yard"], "build": "later", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "", "linkFrom": "yard", "v": 0.4108, "d": 873.3, "x": 857.5, "y": 192.6, "labelSide": "right" },
+  { "id": "routes", "name": "Supply routes", "kind": "feature", "tier": 4, "price": 1, "text": "Set a trip once and it repeats by itself for as long as you like.", "needsAll": [], "needsOneOf": ["goods", "camps"], "build": "later", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "", "linkFrom": "camps", "v": 0.7747, "d": 899.7, "x": 843.4, "y": 363.3, "labelSide": "below" },
+  { "id": "shafts", "name": "Deep shafts", "kind": "feature", "tier": 4, "price": 1, "text": "When a camp runs out of rock, its miners dig a shaft that keeps giving ore.", "needsAll": ["mines"], "needsOneOf": [], "build": "yes", "opensTodayAt": 2, "jobs": [], "roles": [], "icon": "PickaxeIron|PickaxeAntler", "linkFrom": "mines", "v": 0.6179, "d": 871, "x": 835.2, "y": 289.7, "labelSide": "above" },
+  { "id": "hall", "name": "Great hall", "kind": "building", "tier": 5, "price": 3, "text": "One big hall where everyone gathers for a new tier, a raid held off or a visiting jarl.", "needsAll": [], "needsOneOf": ["tavern", "site"], "build": "later", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "", "linkFrom": null, "v": -0.6785, "d": 1024, "x": 980.8, "y": -318.6, "labelSide": "left" },
+  { "id": "bailiff", "name": "Bailiff", "kind": "job", "tier": 5, "price": 2, "text": "Keeps the laws you pass, on questions like raids, curfew or idle hands.", "needsAll": ["barracks"], "needsOneOf": ["steward", "site"], "build": "later", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "", "linkFrom": null, "v": -0.2242, "d": 1018.1, "x": 1013.4, "y": -105.3, "labelSide": "left" },
+  { "id": "trader4", "name": "Fourth trader", "kind": "feature", "tier": 5, "price": 1, "text": "Four biomes for sale.", "needsAll": ["trader3"], "needsOneOf": [], "build": "yes", "opensTodayAt": 5, "jobs": [], "roles": [], "icon": "AmberPearl|Coins", "linkFrom": "trader3", "v": 0.1003, "d": 995.8, "x": 994.9, "y": 47.1, "labelSide": "below" },
+  { "id": "masters", "name": "Apprentices", "kind": "feature", "tier": 5, "price": 1, "text": "A beginner works beside your best, and learns the trade much faster.", "needsAll": [], "needsOneOf": ["armoury", "yard"], "build": "later", "opensTodayAt": null, "jobs": [], "roles": [], "icon": "", "linkFrom": "armoury", "v": 0.5473, "d": 981, "x": 952.9, "y": 256.9, "labelSide": "right" },
+  { "id": "trader5", "name": "Fifth trader", "kind": "feature", "tier": 6, "price": 1, "text": "Five biomes for sale, the most a Market holds.", "needsAll": ["trader4"], "needsOneOf": [], "build": "yes", "opensTodayAt": 6, "jobs": [], "roles": [], "icon": "Ruby|Coins", "linkFrom": "trader4", "v": 0.1281, "d": 1129.2, "x": 1127.7, "y": 60.2, "labelSide": "right" }
+ ],
+ "examples": [
+  {
+   "name": "A first-timer",
+   "perTier": [
+    ["gatherer", "woodcutter", "cook"],
+    ["storehouse", "tavern", "farm", "newcomers"],
+    ["miner", "smithy", "hunter", "barracks"],
+    ["camps", "brewery", "bard", "market"],
+    ["site", "steward", "trader2", "feasts", "fisher", "mines"],
+    ["dock", "tannery", "armoury", "yard", "forestry", "trader3"],
+    ["voyages", "goods", "trader4", "trader5", "patrols"]
+   ]
+  },
+  {
+   "name": "An NPC village",
+   "perTier": [
+    ["gatherer"],
+    ["farm", "fisher", "dock", "cook", "woodcutter", "herder"],
+    ["tavern", "miner", "smithy", "compost", "boats"],
+    ["brewery", "bard", "site", "newcomers", "feasts"],
+    ["storehouse", "barracks", "market", "goods"],
+    ["steward", "camps", "mines", "armoury", "trader2", "trader3", "voyages", "patrols"],
+    ["lodges", "hallowed", "shafts", "trader4", "trader5"]
+   ]
+  },
+  {
+   "name": "A war settlement",
+   "perTier": [
+    ["hunter", "woodcutter", "cook"],
+    ["tannery", "miner", "smithy", "quests", "builders"],
+    ["barracks", "patrols", "armoury", "storehouse", "camps"],
+    ["yard", "wilds", "mines", "lodges", "tavern", "trophies", "herder"],
+    ["horn", "shafts", "gatherer", "farm", "brewery"],
+    ["bard", "steward", "bailiff", "masters", "fisher", "feasts"],
+    ["site", "hallowed", "taming"]
+   ]
+  },
+  {
+   "name": "A trading settlement",
+   "perTier": [
+    ["gatherer", "woodcutter", "cook"],
+    ["fisher", "dock", "storehouse", "miner"],
+    ["market", "camps", "goods", "boats", "tavern"],
+    ["trader2", "steward", "mines", "newcomers", "farm", "hunter"],
+    ["trader3", "voyages", "routes", "tannery", "barracks", "bees"],
+    ["trader4", "hall", "brewery", "bard", "feasts"],
+    ["trader5", "compost", "patrols", "armoury", "lodges"]
+   ]
+  }
+ ]
+}
