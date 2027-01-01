@@ -125,9 +125,10 @@ namespace NpcVillages
         /// <summary>For the window: why it isn't building though it's short of something.</summary>
         private string NoPlot(VillageDef d)
         {
-            if (d == null || !d.Grows || m_state.HasSite) return "";
+            if (d == null || !d.Grows) return "";
             string better = m_state.Taken.FirstOrDefault(t => t.StartsWith("^")), plot = m_state.Taken.FirstOrDefault(t => !t.StartsWith("^"));
-            if (VillageRules.Lacks(d, m_state).Count > 0) return plot != null ? $"They'd like to build, but something a player built stands on the plot \"{Words(plot)}\"" : "";
+            if (VillageRules.HeldUp(d, m_state)) return $"They'd like to build, but something a player built stands on the plot \"{Words(plot)}\"";
+            if (m_state.HasSite || VillageRules.Lacks(d, m_state).Count > 0) return "";
             return better != null ? $"They'd like to make the {Words(better.Substring(1))} better, but something a player built stands too close to it" : "";
         }
 
@@ -148,7 +149,7 @@ namespace NpcVillages
             {
                 No = m_state.SiteNo, Files = VillageFiles.Version, Def = b, Plan = plan, Stands = stands, Old = old, OldAll = old.Count > 0 ? VillageFiles.Building(VillageRules.AllBuilds(d, m_state).Find(x => x.Id == b.Id).File)?.Parts.Count ?? 0 : 0, Bare = stands.Count == 0,
                 Order = SiteRules.Order(plan, Inside).Where(i => Prefab(plan.Parts[i].Prefab, b.File) != null).ToList(),
-                Props = SiteRules.Props(plan, b.Around),
+                Props = SiteRules.Props(plan, b.Around, FarmPlan.Of(plan, IsCrop).Edge),
                 PropsStand = new HashSet<int>(props.Where(z => z.GetInt(K_Version, 0) == m_state.SiteNo).Select(z => z.GetInt(K_Part, 0) - 1)),
             };
             return true;
@@ -172,8 +173,7 @@ namespace NpcVillages
             {
                 w.Bare = false;
                 ClearSpot(w.Def, w.Plan);
-                if (w.Def.Out) Ground.Under(PlotSpot(w.Def, new P3()), w.Def.Y, w.Plan.Reach + 1f);
-                Ground.Paint(PlotSpot(w.Def, new P3()), w.Plan.Reach, w.Def.Ground);
+                Dress(w.Def, w.Plan);
             }
             for (int due = coming ? 0 : SiteRules.Due(w.Order.Count, m_state.Raising ? RaiseRules.Up(part) : part); w.Upto < due; w.Upto++)
                 if (!w.Stands.Contains(w.Order[w.Upto])) w.Ready.Enqueue(w.Order[w.Upto]);
@@ -260,7 +260,7 @@ namespace NpcVillages
                 int i = site.Last.Count > 0 ? site.Last[Random.Range(0, site.Last.Count)] : site.Order.Count > 0 ? site.Order[0] : -1;
                 if (i < 0) { Rest(w, r); return; }
                 P3 piece = site.Plan.Parts[i].Pos;
-                Vector3 at = PlotSpot(site.Def, SiteRules.Stand(site.Plan, piece, site.Def.Around));
+                Vector3 at = PlotSpot(site.Def, SiteRules.Stand(site.Plan, piece, site.Def.Around, FarmPlan.Of(site.Plan, IsCrop).Edge));
                 at.y = site.Def.Out ? site.Def.Y : m_state.GroundY;
                 Turn(r, at, PlotSpot(site.Def, piece), Time.time + Random.Range(14f, 24f));
             }

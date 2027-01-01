@@ -13,7 +13,7 @@ tier 0                      # whose levels and gear its people have: 0 Meadows, 
 radius 28                   # nobody else builds within this; 30 at most
 days 1                      # from the last delivery until the next stage goes up
 post at 3 -3
-inworld yes                 # new worlds get some of these
+inworld no                  # new worlds get steading.village instead; this one is for villages from before 2.2.0, and its buildings are bare boxes
 
 feast CookedDeerMeat 5      # what a feast takes, all at once; without these lines there are none
 feast Honey 5
@@ -237,6 +237,7 @@ bring Stone 20
 #      A fence gate in the outer edge of farm_1.blueprint is where land begins, with its fence joined to the building there: a field
 #      if a young crop stands within 3 m of the gate (and that's what grows in it), else a pasture. Without gates it lies close by.
 building farm
+own                         # only farm.blueprint, a stand-in
 gives food 8
 bring Wood 40
 days 0.4
@@ -290,6 +291,7 @@ bring FineWood 40
 bring BronzeNails 15
 
 building house              # as many as it takes: when more people come to live there than there are beds
+own                         # only house.blueprint: the houses of steading.village are too big for these plots. Without this line every house_1 counts
 gives beds 3
 bring Wood 40
 bring Stone 10

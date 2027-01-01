@@ -125,7 +125,7 @@ namespace NpcVillages
                 d.Scale(amounts);
                 d.Days *= wait;
                 foreach (BuildingDef b in d.Buildings) b.Days *= wait;
-                foreach (string p in d.Measure(name => Building(name)?.Reach)) Plugin.Log.LogWarning($"{t.Key}: {p}");
+                foreach (string p in Measured(d)) Plugin.Log.LogWarning($"{t.Key}: {p}");
                 Kinds[kind] = d;
             }
             Version++;
@@ -150,7 +150,7 @@ namespace NpcVillages
         }
 
         /// <summary>What's wrong with the sizes of a kind's building files, in words.</summary>
-        public static List<string> Measured(VillageDef d) => d.Measure(name => Building(name)?.Reach);
+        public static List<string> Measured(VillageDef d) => d.Measure(name => Building(name)?.Reach, name => Building(name)?.Sink ?? 0f);
 
         // ---- to those who join ----
 

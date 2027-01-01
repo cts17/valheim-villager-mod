@@ -60,6 +60,7 @@ namespace NpcVillages
     {
         public string Name = "", From = "", Ground = "";
         public readonly List<FileDef> Files = new List<FileDef>(); // more than one: they take turns
+        public bool Own; // only the files its heading names, and the plain one: none are found by their names
         public FileDef Spare; // the plain one, for plots that none of the real ones fit on
         public readonly List<Goods> Gives = new List<Goods>(); // which need, and how much of it (Prefab: the need)
         public readonly List<Goods> Asks = new List<Goods>();
@@ -397,6 +398,7 @@ namespace NpcVillages
                     if (b.Levels.Count > 0) b.Levels[b.Levels.Count - 1].Days = days; else b.Days = days;
                     break;
                 case "most": b.Most = l.Whole(1, 0); break;
+                case "own": b.Own = true; break;
                 case "fields": LandAt(b).Fields = Math.Max(0f, Math.Min(100f, l.Num(1))); break;
                 case "pasture": { LandDef a = LandAt(b); a.Animals = Math.Min(LandRules.MostAnimals, l.Whole(1, 0)); if (l.Count > 2) a.Animal = l.Id(2); break; }
                 case "from": b.From = l.Rest(1); break;
@@ -436,7 +438,7 @@ namespace NpcVillages
         public void Find(IEnumerable<string> files)
         {
             List<string> all = files.Where(f => f.All(c => (c < 128 && char.IsLetterOrDigit(c)) || c == '_' || c == '-')).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
-            foreach (BuildingDef b in Buildings)
+            foreach (BuildingDef b in Buildings.Where(b => !b.Own))
             {
                 foreach (string f in all)
                     if (LevelIn(b.Name, f) is int n && n > 0 && Building(f) == null && !b.Files.Exists(x => x.Name.Equals(f, StringComparison.OrdinalIgnoreCase))) b.Files.Add(new FileDef { Name = f, Level = n });

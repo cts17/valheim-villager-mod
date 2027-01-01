@@ -106,6 +106,7 @@ namespace NpcVillages
         public readonly List<P3> Low = new List<P3>();   // what stands on or near the ground, its gates apart
         public readonly List<FieldSpot> Beds = new List<FieldSpot>(); // crops in it grow where they stand
         public readonly List<Area> Pens = new List<Area>();   // fenced yards of its own behind a gate, with nothing in them: for animals
+        public float Edge = float.MaxValue; // where its piles begin, towards its front
         public readonly List<P3> Dry = new List<P3>(), Wet = new List<P3>(); // of a dock: what stands on land, and what on piles in the water
         private readonly Dictionary<string, List<Area>> m_options = new Dictionary<string, List<Area>>();
 
@@ -204,7 +205,7 @@ namespace NpcVillages
         {
             List<P3> piles = plan.Parts.Where(p => p.Pos.Y < plan.Sink - 1.5f).Select(p => p.Pos).ToList();
             if (piles.Count == 0) return;
-            float edge = piles.Min(p => p.Z) - 0.5f;
+            float edge = Edge = piles.Min(p => p.Z) - 0.5f;
             List<P3> Thin(IEnumerable<P3> all) => all.GroupBy(p => (int)Math.Floor(p.X / 2f) * 1000 + (int)Math.Floor(p.Z / 2f)).Select(g => g.First()).ToList();
             Dry.AddRange(Thin(plan.Parts.Where(p => p.Pos.Z < edge && Math.Abs(p.Pos.Y - plan.Sink) < 0.7f).Select(p => p.Pos)));
             Wet.AddRange(Thin(piles.Where(p => p.Z > edge + 3.5f)));

@@ -313,6 +313,8 @@ seconds 100
             {
                 var t = new RouteTerms { Village = "ab12", Name = "Old | Camp", Seconds = RouteTerms.TripSeconds(2000, 2, Day), Pay = { new Goods("CookedMeat", 5) }, Get = { new Goods("Wood", 20), new Goods("Honey", 2) } };
                 RouteTerms r = RouteTerms.Read(t.Save()); T.Eq("Old   Camp", r.Name, "name"); T.Eq(3 * Day, r.Seconds, "two days and one for the road"); T.Eq("Wood 20,Honey 2", Say(r.Get), "get"); T.Eq("CookedMeat 5", Say(r.Pay), "pay");
+                var crates = new[] { new KeyValuePair<long, string>(7, t.Save()), new KeyValuePair<long, string>(8, ""), new KeyValuePair<long, string>(9, "nonsense") };
+                T.True(RouteRules.HasOne(crates, 7, "ab12"), "one already"); T.False(RouteRules.HasOne(crates, 7, "cd34"), "another village"); T.False(RouteRules.HasOne(crates, 8, "ab12"), "a crate without a route"); T.False(RouteRules.HasOne(crates, 9, "ab12"), "someone else");
                 foreach (string bad in new[] { "", null, "1|a|b|x|Wood:1|Wood:1", "1|a|b|5|Wood|Wood:1", "2|a|b|5|Wood:1|Wood:1", "1|a|b|5||Wood:1" }) T.True(RouteTerms.Read(bad) == null, "not readable: " + bad);
             });
             Add("the small test village has none of it", () =>

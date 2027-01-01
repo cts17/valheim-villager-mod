@@ -126,7 +126,7 @@ namespace NpcVillages
             if (s_prefab == null || ModConfig.PerWorld.Value <= 0) return;
             foreach (VillageDef d in VillageFiles.Kinds.Values)
             {
-                if (!d.InWorld) continue;
+                if (!d.InWorld && d.Kind != "meadows") continue; // (worlds from before 2.2.0 have places for those that nobody has seen yet: they're still known, but no new ones come)
                 if (!Enum.TryParse(d.Biome, true, out Heightmap.Biome biome) || biome == Heightmap.Biome.None) { Plugin.Log.LogWarning($"{d.Kind}.village: there's no biome called {d.Biome}: not placed in new worlds"); continue; }
                 GameObject place = ZoneManager.Instance.CreateLocationContainer("NPCV_" + d.Kind);
                 GameObject marker = UnityEngine.Object.Instantiate(s_prefab, place.transform, false);
@@ -136,7 +136,7 @@ namespace NpcVillages
                 ZoneManager.Instance.AddCustomLocation(new CustomLocation(place, false, new LocationConfig
                 {
                     Biome = biome,
-                    Quantity = ModConfig.PerWorld.Value,
+                    Quantity = d.InWorld ? ModConfig.PerWorld.Value : 0,
                     Priotized = true,
                     ExteriorRadius = Mathf.Min(31f, d.Radius + 3f), // a zone is 64 m across: more would run into the next one
                     ClearArea = true,

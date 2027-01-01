@@ -1,7 +1,6 @@
 # The smallest village that builds one by one: npcv_place growing clear
 # A fire and a hut. It wants beds for six, then a farm, then a longhouse. Each takes a little wood and is up in a minute and a half.
-# After that it makes its houses better: cabin_1 becomes cabin_2, and that cabin_3. These three are plain boxes, only for this test;
-# your own house_1, house_2 and house_3 take turns with them once they are in blueprints/.
+# After that it makes its houses better: cabin_1 becomes cabin_2, and that cabin_3. These three are plain boxes, only for this test.
 # Nobody lives here, so it works with any version of Villagers. Everything is explained in meadows.village.
 
 name "Test Hamlet"
@@ -36,6 +35,7 @@ gives beds 2
 most 0
 
 building house
+own                         # only these files, not every house_1 there is
 file cabin_1
 file cabin_2 level 2
 file cabin_3 level 3
@@ -43,7 +43,9 @@ gives beds 3
 bring Wood 10
 days 0.05
 
-building farm               # outside the wall; the village lays out a field and a pasture at its gates
+building farm
+own
+# outside the wall; the village lays out a field and a pasture at its gates
 gives food 1
 bring Wood 10
 days 0.05

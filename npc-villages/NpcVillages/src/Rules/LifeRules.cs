@@ -231,6 +231,9 @@ namespace NpcVillages
 
         public static ErrandDef ErrandOf(VillageDef d, VillageState s) => s.Errand.Length > 0 ? d.Errands.Find(e => e.Id == s.Errand) : null;
 
+        /// <summary>Someone has taken it on and it isn't over: its creatures belong out there.</summary>
+        public static bool ErrandUnderWay(VillageState s) => s.ErrandIs != ErrandState.None && s.ErrandIs != ErrandState.Offered;
+
         public static List<string> ErrandFoeList(ErrandDef e) => e.Foes.SelectMany(f => Enumerable.Repeat(f.Prefab, Math.Min(f.Count, 20))).ToList();
 
         /// <summary>Has the next errand on offer when it's time. people: there are any to be found and brought home.</summary>

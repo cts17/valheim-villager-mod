@@ -137,8 +137,7 @@ namespace NpcVillages
                     return false; // the next one may have room
                 }
                 if (added) ClearSpot(b, plan);
-                if (b.Out) Ground.Under(PlotSpot(b, new P3()), b.Y, plan.Reach + 1f);
-                Ground.Paint(PlotSpot(b, new P3()), plan.Reach, b.Ground);
+                Dress(b, plan);
             }
             m_blocked.Remove(b.Id);
             if (!m_state.Begun.TryGetValue(b.Id, out int hash) || hash != plan.Hash) { m_state.Begun[b.Id] = plan.Hash; Save(); }
@@ -169,9 +168,27 @@ namespace NpcVillages
         internal static readonly FrameBudget Budget = new FrameBudget();
         private static bool MayPlace => Budget.Take(Time.frameCount, ModConfig.PiecesPerFrame.Value);
 
+        private readonly Queue<Action> m_dabs = new Queue<Action>(); // of the brush, one a frame
+
+        /// <summary>
+        /// The ground a building comes on: level where it's outside, and bare so no grass grows through its floors. A big one is
+        /// painted only where something of it stands. What grows in its own beds gets hoed ground. On a shore the sea bed is left alone.
+        /// </summary>
+        private void Dress(BuildDef b, Blueprint plan)
+        {
+            Vector3 mid = PlotSpot(b, new P3());
+            FarmPlan f = FarmPlan.Of(plan, IsCrop);
+            if (b.Out && f.Wet.Count == 0) Ground.Under(mid, b.Y, plan.Reach + 1f);
+            foreach (P3 p in b.Out ? f.Dry : new List<P3>()) { Vector3 v = PlotSpot(b, p); m_dabs.Enqueue(() => Ground.Flat(v, b.Y, 2.2f)); }
+            if (b.Around || b.Ground.Length > 0 || plan.Reach < 6f) { Ground.Paint(mid, plan.Reach, b.Ground); return; }
+            foreach (P3 p in (f.Wet.Count > 0 ? f.Dry : f.Low).GroupBy(p => Mathf.FloorToInt(p.X / 2f) * 1000 + Mathf.FloorToInt(p.Z / 2f)).Select(g => g.First())) { Vector3 v = PlotSpot(b, p); m_dabs.Enqueue(() => Ground.Brush(v, 1.7f, TerrainModifier.PaintType.Dirt)); }
+            foreach (FieldSpot s in f.Beds) { Vector3 v = PlotSpot(b, s.Pos); m_dabs.Enqueue(() => Ground.Brush(v, 1f, TerrainModifier.PaintType.Cultivate)); }
+        }
+
         /// <summary>A few pieces each frame, from the ground up.</summary>
         private void BuildFrame(VillageDef d)
         {
+            if (m_dabs.Count > 0) m_dabs.Dequeue()();
             if (m_job == null) { SiteFrame(); return; }
             Work w = m_job;
             while (w.Left.Count > 0 && MayPlace)
@@ -220,6 +237,14 @@ namespace NpcVillages
 
         /// <summary>One of a village's own pieces.</summary>
         internal static bool Ours(ZNetView v) => v != null && v.IsValid() && v.GetZDO().GetInt(K_Of, 0) != 0;
+
+        /// <summary>The village a piece belongs to. Null for anything else, and for what's left of a village that was taken away.</summary>
+        internal static VillageMarker OwnerOf(ZNetView v)
+        {
+            if (!Ours(v)) return null;
+            int of = v.GetZDO().GetInt(K_Of, 0);
+            return All.Find(m => m && m.Valid && PartRules.Id(m.Id) == of);
+        }
 
         /// <summary>A village's fires and torches burn on their own.</summary>
         internal static void Burn(Fireplace f)

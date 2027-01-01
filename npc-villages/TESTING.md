@@ -13,8 +13,6 @@ cd Villagers
 dotnet build -c Release
 ```
 
-**Merge first.** 2.1.0 was made from 2.0.0 as it is on GitHub. The 2.0.1 on your PC has fixes this one lacks, one of which the game needs to build it at all (`GetHoverOffset`). Merge the two, keep both changes, and call it 2.1.0. If 2.0.1 changed `meadows.village` or `growing.village`, add its version to `OldStarters` in `Rules/BlueprintText.cs`, so that folders with that file are brought up to date too.
-
 This mod, from the folder this file is in (your Villagers `Environment.props` has the right paths; without one, the defaults are used):
 
 ```
@@ -155,7 +153,18 @@ Turn on `SettlementReputation` in Villagers first, and have a settlement stone o
 
 Make one and look for a village: the map doesn't show them, so fly round with `debugmode`, or use Upgrade World's or another mod's location finder for `NPCV_meadows`.
 
+## 2.0.1: the fixes
+
+1. **Blocked plots:** set `NoBuildingInside` off. In a `growing` village put a wall on every plot a house could go on, then deliver what it asks. It should stay at its stage, with a line in the window that says something stands in the way. Take the walls down: within a minute it picks a plot. From Safe on it may ask to make another building better meanwhile: it should say so once, not every minute.
+2. **One route:** build a supply crate, then agree on a route with the same village again. It should say you have one. Take the crate down and ask again: now it's agreed. Try it on the dedicated server too, with your crate far from the village.
+3. **Errand creatures:** `npcv_now old_graves` and `npcv_now signal_fires`. Finish each with some creatures still alive: they should be gone at once.
+4. **Hammer:** with `NoBuildingInside` off, try to take down a village's wall. It should refuse.
+5. **Placing:** `npcv_place growing` beside your own house should refuse.
+6. **Two players:** one stands in the village, the other walks up, the first leaves. Kill one of its people right after. Goods delivered just before must still be counted.
+
 # What I took for granted about the game
+
+- `Player.CheckCanRemovePiece`, `Piece.DropResources` and `DropOnDestroyed.OnDestroyed` are asked for every piece that's taken down or broken. All three exist in the current game; that they're used this way is not tested.
 
 The code was checked against the game's public code from before 1.0 and against what Villagers 1.6.0 already uses. These parts are neither used by Villagers nor seen in 1.0:
 
@@ -205,7 +214,7 @@ From 0.2.0:
 8. **How often:** raids every 4 days, requests every 3, errands every 2, feasts every 6. The list is twice as long now, but they don't come more often. Is that too much for one village, or too little?
 9. **Changing a path:** can't be done.
 10. **Goodwill:** only moves prices, up to 30% either way.
-11. **Supply route:** a plain trade for goods you leave in the crate, one route for each crate and no limit on crates.
+11. **Supply route:** a plain trade for goods you leave in the crate, one route for each player with each village (from 2.0.1).
 12. **The loan:** just a tenth quicker for each villager, without a wage or a gift for lending them.
 
 From 0.3.0:

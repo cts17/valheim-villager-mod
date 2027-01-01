@@ -78,11 +78,12 @@ namespace NpcVillages
         private IEnumerable<PlotDef> Unplaced(VillageDef d) => d.Plots.Where(p => p.Outside && !m_state.Out.ContainsKey(p.Name) && !m_state.Added.Exists(a => a.Plot == p.Name));
 
         /// <summary>A place outside is still being looked for: nothing's picked until that's known, but never for long.</summary>
-        private bool Seeking(VillageDef d)
+        internal bool Seeking(VillageDef d)
         {
-            if (!m_settled || !d.Grows) return false;
+            if (!d.Grows || !d.Plots.Exists(p => p.Outside)) return false;
+            if (!m_settled) return true;
             if (!Unplaced(d).Any(p => !m_nowhere.Contains(p.Name))) return false;
-            if (m_farmUntil == 0f) m_farmUntil = Time.time + 60f;
+            if (m_farmUntil == 0f) m_farmUntil = Time.time + 60f + 5f * d.Plots.Count(p => p.Outside);
             return Time.time < m_farmUntil;
         }
 
@@ -147,13 +148,12 @@ namespace NpcVillages
                 if (m_lookFor.Length > 0)
                 {
                     PlotDef p = d.Plot(m_lookFor);
-                    BuildingDef b = p == null ? null : d.Buildings.Find(x => x.Most > 0 && VillageRules.MayStand(x, p));
-                    List<FileDef> fit = b?.Files.Where(f => VillageRules.Fits(f, p)).OrderBy(f => f.Level).ToList() ?? new List<FileDef>();
-                    if (fit.Count == 0) { LookDone(d, null); return; }
-                    // turned for the gates of the first level that has any
-                    FarmPlan plan = fit.Select(f => FarmOf(new BuildDef { File = f.Name })).Where(f => f != null).OrderBy(f => f.Gates.Count > 0 ? 0 : 1).FirstOrDefault();
+                    List<FileDef> fit = p == null ? new List<FileDef>() : d.Buildings.Where(x => x.Most > 0 && VillageRules.MayStand(x, p)).SelectMany(x => VillageRules.Looks(d, m_state, x, p)).ToList();
+                    // turned for the gates of the first level that has any; a dock for its biggest level
+                    Blueprint plan = fit.Select(f => VillageFiles.Building(f.Name)).Where(f => f != null).OrderBy(f => p.Shore ? -f.Reach : FarmPlan.Of(f, IsCrop).Gates.Count > 0 ? 0f : 1f).FirstOrDefault();
                     if (plan == null) { LookDone(d, null); return; }
-                    m_look = LandRules.Farm(d, m_state, m_map, plan, fit.Max(f => f.Reach));
+                    float reach = fit.Max(f => f.Reach);
+                    m_look = p.Shore ? LandRules.Dock(d, m_state, m_map, FarmPlan.Of(plan, IsCrop), reach, fit.Min(f => VillageFiles.Building(f.Name)?.Sink ?? plan.Sink)) : LandRules.Farm(d, m_state, m_map, FarmPlan.Of(plan, IsCrop), reach);
                 }
                 else m_look = LandRules.Next(d, m_state, m_map, FarmOf);
                 return;
@@ -316,7 +316,7 @@ namespace NpcVillages
 
         // ---- the animals, on every game that has the village loaded ----
 
-        private sealed class Grazer { public int Area, No; public GameObject Go; public Animator Anim; public bool Walks; }
+        private sealed class Grazer { public Area In; public string Key; public int No; public GameObject Go; public Animator Anim; public bool Walks; }
         private readonly List<Grazer> m_herd = new List<Grazer>();
         private float m_herdLook;
 
@@ -337,23 +337,26 @@ namespace NpcVillages
             {
                 m_herdLook = Time.time + 2f;
                 Player p = Player.m_localPlayer;
-                if (d == null || State == null || p == null || !m_state.Land.Exists(a => a.Pasture) || Utils.DistanceXZ(p.transform.position, Centre) > 130f) { if (m_herd.Count > 0) ClearHerd(); return; }
-                Dictionary<int, int> herd = LandRules.Herd(d, m_state, out string kind);
-                foreach (Grazer g in m_herd.Where(g => !herd.TryGetValue(g.Area, out int n) || g.No >= n).ToList()) { if (g.Go != null) Destroy(g.Go); m_herd.Remove(g); }
-                foreach (KeyValuePair<int, int> h in herd)
+                if (d == null || State == null || p == null || !LandRules.Any(d) || Utils.DistanceXZ(p.transform.position, Centre) > 130f) { if (m_herd.Count > 0) ClearHerd(); return; }
+                // in the pastures, and in the yards of the farm's own file
+                Dictionary<int, int> laid = LandRules.Herd(d, m_state, out string kind);
+                List<KeyValuePair<Area, int>> herd = m_state.Land.Where(a => laid.ContainsKey(a.No)).Select(a => new KeyValuePair<Area, int>(a, laid[a.No])).Concat(LandRules.Pens(d, m_state, FarmOf)).ToList();
+                var keys = herd.ToDictionary(h => h.Key.Save(), h => h.Value);
+                foreach (Grazer g in m_herd.Where(g => !keys.TryGetValue(g.Key, out int n) || g.No >= n).ToList()) { if (g.Go != null) Destroy(g.Go); m_herd.Remove(g); }
+                foreach (KeyValuePair<Area, int> h in herd)
                     for (int i = 0; i < h.Value; i++)
-                        if (!m_herd.Exists(g => g.Area == h.Key && g.No == i))
+                        if (!m_herd.Exists(g => g.Key == h.Key.Save() && g.No == i))
                         {
                             GameObject go = AnimalLooks.Make(kind);
-                            m_herd.Add(new Grazer { Area = h.Key, No = i, Go = go, Anim = go != null ? go.GetComponentInChildren<Animator>() : null });
+                            m_herd.Add(new Grazer { In = h.Key, Key = h.Key.Save(), No = i, Go = go, Anim = go != null ? go.GetComponentInChildren<Animator>() : null });
                         }
             }
             if (m_herd.Count == 0 || State == null) return;
             double now = World.Now;
             foreach (Grazer g in m_herd)
             {
-                Area a = g.Go != null ? m_state.Land.Find(x => x.No == g.Area) : null;
-                if (a == null) continue;
+                if (g.Go == null) continue;
+                Area a = g.In;
                 P3 p = LandRules.Graze(a, g.No, now, out float turn, out float speed);
                 Vector3 to = LandSpot(a, p.X, p.Z), at = g.Go.transform.position;
                 bool first = (to - at).sqrMagnitude > 9f; // just made, or the clock was put right
@@ -372,7 +375,7 @@ namespace NpcVillages
         /// <summary>npcv_land again: its fields and pastures are given up and looked for anew, and so is the farm's place if it has none yet.</summary>
         internal string LandAgain()
         {
-            if (!TakeOver()) return "Can't take that village over.";
+            if (!TakeOver()) return NotYet;
             int n = m_state.Land.Count;
             foreach (Area a in m_state.Land)
             {

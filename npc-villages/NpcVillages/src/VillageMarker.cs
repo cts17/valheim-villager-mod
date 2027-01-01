@@ -130,6 +130,7 @@ namespace NpcVillages
             }
             // someone else ran it until a moment ago: their last changes may still be on the way
             if (Time.time - m_ownedSince < 3f) return;
+            HearWaiting();
             BuildFrame(d);
             LandFrame(d);
             if (Time.time < m_nextSecond) return;
@@ -159,7 +160,7 @@ namespace NpcVillages
             m_peopleAt = 0f;
         }
 
-        private void StopWork() { m_mark = -1; m_calmSince = m_awaySince = -1f; m_raidSpot = null; m_checked = false; m_job = null; m_site = null; m_siteClean = false; StopLand(); m_settled = false; m_rounds.Clear(); m_potAt = m_noFishUntil = 0f; m_shoreWay = 0; m_shoreAgain = false; m_badShores.Clear(); m_settle.Reset(); }
+        private void StopWork() { m_mark = -1; m_waiting.Clear(); m_calmSince = m_awaySince = -1f; m_raidSpot = null; m_checked = false; m_job = null; m_site = null; m_siteClean = false; StopLand(); m_settled = false; m_rounds.Clear(); m_potAt = m_noFishUntil = 0f; m_shoreWay = 0; m_shoreAgain = false; m_badShores.Clear(); m_settle.Reset(); }
 
         /// <summary>A spot in the village's own measure (x to the right, z to the front) in the world, on its ground.</summary>
         internal Vector3 Spot(float x, float z, float up = 0f)
@@ -256,6 +257,12 @@ namespace NpcVillages
         internal void Heard(string what, string who, int a, int b)
         {
             if (!Mine || Def == null || State == null) return;
+            if (!Running(out _))
+            {
+                // just taken over: saving now could write an older state over the last owner's changes, so it's kept until then
+                if (!m_unreadable && m_waiting.Count < 100) m_waiting.Add(() => Heard(what, who, a, b));
+                return;
+            }
             bool changed = false;
             if (what == "fell" && ErrandPersonFell(who)) return;
             if (what == "foe" && a >= VillageRules.RaidMark)
@@ -281,11 +288,24 @@ namespace NpcVillages
 
         // ---- the commands (on the game that types them, which takes the village over first) ----
 
+        internal const string NotYet = "Another game ran that village until now. Try again in a few seconds.";
+
+        private readonly List<Action> m_waiting = new List<Action>(); // news that came just after it was taken over
+
+        private void HearWaiting()
+        {
+            if (m_waiting.Count == 0) return;
+            List<Action> news = m_waiting.ToList();
+            m_waiting.Clear();
+            foreach (Action one in news) one();
+        }
+
+        /// <summary>False when another game ran it until now: its last changes may still be on the way (NotYet).</summary>
         internal bool TakeOver()
         {
             if (!Valid) return false;
             if (!Mine) { m_view.ClaimOwnership(); m_ownedSince = -1f; }
-            return Def != null && State != null;
+            return Running(out _);
         }
 
         internal bool Command(Func<VillageDef, VillageState, bool> change)
@@ -301,6 +321,7 @@ namespace NpcVillages
 
         // ---- the post ----
 
+        public float GetHoverOffset() => 0f; // required by Hoverable in current Valheim
         public string GetHoverName() => Def?.Name ?? "Village";
 
         public string GetHoverText()

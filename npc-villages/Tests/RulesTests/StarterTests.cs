@@ -65,7 +65,7 @@ namespace NpcVillages.Tests
                     T.Eq("", string.Join("; ", d.Problems), "problems");
                     d.Find(Directory.GetFiles(dir, "*.blueprint").Select(Path.GetFileNameWithoutExtension));
                     T.Eq("", string.Join("; ", d.Measure(name => File.Exists(Path.Combine(dir, name + ".blueprint")) ? Plan(name).Reach : (float?)null)), "sizes");
-                    foreach (string file in d.AllFiles) Plan(file);
+                    foreach (string file in d.AllFiles.Where(x => d.Building(x) == null || !d.Building(x).Files.Exists(y => !y.Plain))) Plan(file); // (the plain one is only for a building without others)
                     Plots(d, Plan);
                     // only one path is ever built: each is looked at with everything else, not with the others
                     foreach (StageDef path in d.Paths.DefaultIfEmpty())

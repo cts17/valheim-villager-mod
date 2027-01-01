@@ -21,6 +21,8 @@ namespace NpcVillages
             if (go) UnityEngine.Object.Destroy(go, 0.1f);
         }
 
+        public static void Flat(Vector3 at, float y, float radius) => Level(at, y, radius);
+
         private static void Level(Vector3 at, float y, float radius) =>
             Op(new Vector3(at.x, y, at.z), s => { s.m_level = true; s.m_levelRadius = radius; });
 

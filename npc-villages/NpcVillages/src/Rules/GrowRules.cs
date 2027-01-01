@@ -63,21 +63,21 @@ namespace NpcVillages
             return from >= 0 ? s.Stage + 1 >= from : s.Path == b.From;
         }
 
-        public static bool Free(VillageState s, PlotDef p) => s.Site.Plot != p.Name && !s.Taken.Contains(p.Name) && !s.Added.Exists(a => a.Plot == p.Name);
+        public static bool Free(VillageState s, PlotDef p, bool evenTaken = false) => s.Site.Plot != p.Name && (evenTaken || !s.Taken.Contains(p.Name)) && !s.Added.Exists(a => a.Plot == p.Name);
 
         /// <summary>
         /// Where one more of these would go, and with which of its files: those of its lowest level, in turn. Plots kept for it go
         /// first, then those its best level fits on too, then the smallest it fits on (so a hut doesn't take the hall's place), then
         /// the one nearest the middle. False when there's none.
         /// </summary>
-        public static bool Place(VillageDef d, VillageState s, BuildingDef b, out Placed at, string plot = "")
+        public static bool Place(VillageDef d, VillageState s, BuildingDef b, out Placed at, string plot = "", bool evenTaken = false)
         {
             at = new Placed();
             int had = Standing(d, s).Count(x => x == b);
-            return Place(d, s, b, b.Files.Where(f => f.Reach >= 0f).ToList(), had, out at, plot) || (b.Spare != null && b.Spare.Reach >= 0f && Place(d, s, b, new List<FileDef> { b.Spare }, had, out at, plot));
+            return Place(d, s, b, b.Files.Where(f => f.Reach >= 0f).ToList(), had, out at, plot, evenTaken) || (b.Spare != null && b.Spare.Reach >= 0f && Place(d, s, b, new List<FileDef> { b.Spare }, had, out at, plot, evenTaken));
         }
 
-        private static bool Place(VillageDef d, VillageState s, BuildingDef b, List<FileDef> there, int had, out Placed at, string plot)
+        private static bool Place(VillageDef d, VillageState s, BuildingDef b, List<FileDef> there, int had, out Placed at, string plot, bool evenTaken)
         {
             at = new Placed();
             if (there.Count == 0) return false;
@@ -85,7 +85,7 @@ namespace NpcVillages
             if (b.Most == 1) had = (int)((uint)PartRules.Id(s.Id + b.Name) % 1000);
             int low = there.Min(f => f.Level);
             float most = there.GroupBy(f => f.Level).Max(g => g.Min(f => f.Reach)) * 2f;
-            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && (!p.Outside || s.Out.ContainsKey(p.Name)) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.Outside ? 0 : 1).ThenBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size + 0.25f >= most ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
+            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && (!p.Outside || s.Out.ContainsKey(p.Name)) && Free(s, p, evenTaken) && MayStand(b, p)).OrderBy(p => p.Outside ? 0 : 1).ThenBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size + 0.25f >= most ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
             {
                 List<FileDef> fit = there.Where(f => f.Level == low && Fits(f, p)).ToList();
                 if (fit.Count == 0) continue;
@@ -95,23 +95,45 @@ namespace NpcVillages
             return false;
         }
 
-        /// <summary>What it would build next. False when it lacks nothing it could do something about.</summary>
-        public static bool Choose(VillageDef d, VillageState s, out Placed next, out Lack why)
+        /// <summary>The files of the building that would come on this plot, all levels of the look it would have, the lowest first.</summary>
+        public static List<FileDef> Looks(VillageDef d, VillageState s, BuildingDef b, PlotDef p)
+        {
+            List<FileDef> fit = b.Files.Where(f => Fits(f, p)).OrderBy(f => f.Level).ToList();
+            bool had = s.Out.TryGetValue(p.Name, out OutSpot o);
+            if (p.Outside && !had) s.Out[p.Name] = new OutSpot();
+            bool comes = Place(d, s, b, out Placed at, p.Name, true);
+            if (p.Outside && !had) s.Out.Remove(p.Name);
+            if (!comes) return new List<FileDef>();
+            string look = Look(b.Name, at.File);
+            List<FileDef> same = fit.Where(f => f.Name == at.File || (look.Length > 0 && Look(b.Name, f.Name) == look)).ToList();
+            // a level without that look takes any: make room for the biggest of those
+            same.AddRange(fit.Where(f => !same.Contains(f) && !same.Exists(x => x.Level == f.Level)));
+            return same.OrderBy(f => f.Level).ToList();
+        }
+
+        /// <summary>What it would build next. False when it lacks nothing it could do something about. evenTaken: plots a player built on count too.</summary>
+        public static bool Choose(VillageDef d, VillageState s, out Placed next, out Lack why, bool evenTaken = false)
         {
             foreach (Lack l in Lacks(d, s))
             {
                 List<BuildingDef> all = Standing(d, s).ToList();
                 foreach (BuildingDef b in d.Buildings.Where(b => b.GivesOf(l.Need.Name) > 0 && Open(d, s, b) && all.Count(x => x == b) < b.Most)
                     .OrderByDescending(b => Math.Min(b.GivesOf(l.Need.Name), l.Want - l.Have)))
-                    if (Place(d, s, b, out next)) { why = l; return true; }
+                    if (Place(d, s, b, out next, "", evenTaken)) { why = l; return true; }
             }
             next = new Placed();
             why = new Lack();
             return false;
         }
 
-        /// <summary>It lacks nothing more that it could build for, and nothing is on its way. (Making one better holds nothing up.)</summary>
-        public static bool Grown(VillageDef d, VillageState s) => !d.Grows || ((!s.HasSite || s.Raising) && !Choose(d, s, out _, out _));
+        /// <summary>
+        /// It lacks nothing more that it could build for, and nothing is on its way. A plot a player built on only holds it up: it
+        /// waits there, short of what it lacks, instead of going on to its next stage without the building. (Making one better holds nothing up.)
+        /// </summary>
+        public static bool Grown(VillageDef d, VillageState s) => !d.Grows || ((!s.HasSite || s.Raising) && !Choose(d, s, out _, out _, true));
+
+        /// <summary>It would build, if a player hadn't built on every plot that would do.</summary>
+        public static bool HeldUp(VillageDef d, VillageState s) => d.Grows && (!s.HasSite || s.Raising) && s.Taken.Any(t => !t.StartsWith("^")) && !Choose(d, s, out _, out _) && Choose(d, s, out _, out _, true);
 
         /// <summary>What it's short of and can't build for: no building, or no plot left for one.</summary>
         public static List<Lack> Stuck(VillageDef d, VillageState s) => (s.HasSite && !s.Raising) || Choose(d, s, out _, out _) ? new List<Lack>() : Lacks(d, s);
@@ -207,6 +229,7 @@ namespace NpcVillages
                 return true;
             }
             if (inTheWay == null) return changed;
+            Placed was = s.Raising ? s.Site : new Placed(); // what it would already like to make better
             for (int i = 0; i <= d.Plots.Count; i++)
             {
                 // something it needs comes before something it would like; what was brought stays theirs
@@ -228,7 +251,9 @@ namespace NpcVillages
                     Drop(s);
                     continue;
                 }
-                if (!had) { what = "picked"; return true; }
+                // (when the plot it needs is still built over it's back to the same one: no news)
+                if (!had && !(s.Raising && s.Site.Id == was.Id && s.Site.File == was.File)) { what = "picked"; return true; }
+                if (!SiteMet(d, s)) return true;
                 b = SiteOf(d, s);
                 foreach (Goods g in b.AsksOf(s.SiteLevel)) s.Stock[g.Prefab] = Math.Max(0, (s.Stock.TryGetValue(g.Prefab, out int n) ? n : 0) - g.Count);
                 s.SiteFrom = Math.Max(now, 1e-3);
@@ -332,18 +357,18 @@ namespace NpcVillages
         /// <summary>A thing that's only there while they build. Until: it's gone from when this much of the building is up.</summary>
         public struct Prop { public BlueprintPart Part; public double Until; }
 
-        /// <summary>Marking poles at its corners, and wood and stone in front, which get used up. Nothing for what goes round the whole village.</summary>
-        public static List<Prop> Props(Blueprint plan, bool around)
+        /// <summary>edge: of a dock, where the water begins. Marking poles at its corners, and wood and stone in front, which get used up. Nothing for what goes round the whole village.</summary>
+        public static List<Prop> Props(Blueprint plan, bool around, float edge = float.MaxValue)
         {
             var list = new List<Prop>();
             if (around || plan.Parts.Count == 0) return list;
             Box(plan, out float x, out float z);
             void Put(string prefab, float px, float py, float pz, double until) => list.Add(new Prop { Part = new BlueprintPart { Prefab = prefab, Pos = new P3(px, py, pz) }, Until = until });
-            foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) Put("wood_pole", sx * (x + 0.4f), 0.5f, sz * (z + 0.4f), 1.0);
+            foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f }) Put("wood_pole", sx * (x + 0.4f), 0.5f, sz > 0f ? Math.Min(z + 0.4f, edge - 0.5f) : -z - 0.4f, 1.0);
             // beside the way in (the middle of the front), and never outside the poles
-            float off = Math.Max(0.2f, x - 0.8f);
-            Put("wood_stack", -off, 0f, z + 0.7f, 0.85);
-            Put("stone_pile", off, 0f, z + 0.7f, 0.5);
+            float off = Math.Max(0.2f, x - 0.8f), front = edge < z ? -z - 0.7f : z + 0.7f; // (a dock's front is in the water)
+            Put("wood_stack", -off, 0f, front, 0.85);
+            Put("stone_pile", off, 0f, front, 0.5);
             return list;
         }
 
@@ -353,13 +378,14 @@ namespace NpcVillages
             z = plan.Parts.Max(p => Math.Abs(p.Pos.Z));
         }
 
-        /// <summary>Where someone stands to work on a piece: just outside the building, on that piece's side. Inside a wall that goes round the village.</summary>
-        public static P3 Stand(Blueprint plan, P3 piece, bool around)
+        /// <summary>Where someone stands to work on a piece: just outside the building, on that piece's side. Inside a wall that goes round the village; on land at a dock.</summary>
+        public static P3 Stand(Blueprint plan, P3 piece, bool around, float edge = float.MaxValue)
         {
             float far = piece.Flat;
             if (around) return far < 3f ? new P3(piece.X, 0f, piece.Z) : new P3(piece.X * (far - 1.6f) / far, 0f, piece.Z * (far - 1.6f) / far);
             Box(plan, out float x, out float z);
             x += 1.1f; z += 1.1f;
+            if (edge < z) return new P3(piece.X < 0f ? -x : x, 0f, Math.Min(piece.Z, edge - 1f));
             // to the nearest of its four sides
             float dx = x - Math.Abs(piece.X), dz = z - Math.Abs(piece.Z);
             return dx < dz ? new P3(piece.X < 0f ? -x : x, 0f, piece.Z) : new P3(piece.X, 0f, piece.Z < 0f ? -z : z);

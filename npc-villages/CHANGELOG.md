@@ -2,9 +2,9 @@
 
 ## 2.1.0
 
-Not played yet either. Made from 2.0.0: the fixes of 2.0.1 aren't in it and have to be merged.
+Not played yet either. It has the fixes of 2.0.1 too. Everyone in a game needs this version, the server too.
 
-- **Three levels for every building.** A village that lacks nothing makes its buildings better, one at a time: to level 2 from Safe on, to level 3 from Thriving on. They take the old one down and put the better one up in the same place. It never holds up a stage or a building the village needs.
+- **Three levels for every building.** A village that lacks nothing makes its buildings better, one at a time: to level 2 from Safe on, to level 3 from Thriving on. They take the old one down and put the better one up in the same place. It never holds up a stage or a building the village needs. While a plot for a needed building is blocked, they may make another one better.
 - **Just name the files** `house_1`, `house_2`, `house_3`. Missing levels are skipped. `house_2_stone` is another look for level 2.
 - Huts and the storehouse get better too, in old villages as well. Every building that stands already counts as level 1.
 - New commands: `npcv_upgrade <building> [level]` and `npcv_levels`. `npcv_status` shows each building's level. `npcv_skip` does upgrades too, once the village is at its last stage.
@@ -13,6 +13,18 @@ Not played yet either. Made from 2.0.0: the fixes of 2.0.1 aren't in it and have
 - Taking down a big building is spread out: 300 pieces at a time.
 - `growing`, the small test village, has three plain cabins to see it with.
 - For village files: `level` in a stage and in a building, `file ... level 2`, and `size` in a `build` line.
+
+## 2.0.1
+
+Fixes from a review. Not played yet either. Everyone in a game needs this version, the server too.
+
+- Fixed: it didn't compile against the current game (`Hoverable.GetHoverOffset`).
+- Fixed: a village went on to its next stage without a building when players had built on every plot for it. Now it waits. The village's window says why.
+- Fixed: news of a death or of someone joining, just after another game took the village over, could undo deliveries made moments before. That news now waits three seconds. Admin commands say to try again.
+- Fixed: creatures of an errand that was over stayed around the village.
+- **One supply route for each player with each village.** Take the crate down to agree on a new one.
+- A village's own pieces can't be taken down with the hammer, whatever `NoBuildingInside` says. One that breaks leaves no materials.
+- `npcv_place` refuses a place where it would level the ground under something players built.
 
 ## 2.0.0
 

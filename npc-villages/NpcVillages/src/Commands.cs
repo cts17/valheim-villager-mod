@@ -43,10 +43,10 @@ namespace NpcVillages
             List<string> Kinds() => VillageFiles.Kinds.Keys.ToList();
             yield return new Command("npcv_place", "Sets a village down where you stand, its front the way you look. Usage: npcv_place <kind> [clear]; clear takes away trees, bushes and rocks first", Place, Kinds);
             yield return new Command("npcv_status", "What the nearest village has, needs and is doing", (p, a) => On(p, Status));
-            yield return new Command("npcv_fill", "The nearest village gets everything it asks for now; the time it takes still counts", (p, a) => On(p, m => m.Command((d, s) => VillageRules.Fill(d, s, World.Now, World.Day)) ? "It has everything it asked for. npcv_skip also skips the wait." : "It asks for nothing."));
-            yield return new Command("npcv_skip", "The nearest village is one step further now: its next building stands, or its next stage begins. Usage: npcv_skip, or npcv_skip stage for all the way to the next stage", (p, a) => On(p, m => Skip(m, a.Length > 0 && a[0].Equals("stage", StringComparison.OrdinalIgnoreCase))), () => new List<string> { "stage" });
-            yield return new Command("npcv_build", "The nearest village builds this now, needed or not, and is done in a minute. Usage: npcv_build <building> [plot]", (p, a) => On(p, m => Build(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Where(b => b.Most > 0).Select(b => b.Name)).Distinct().ToList());
-            yield return new Command("npcv_upgrade", "The nearest village makes one of its buildings better now, whatever its stage, and is done in a minute. Usage: npcv_upgrade <building> [level]; npcv_upgrade house 1 takes it back", (p, a) => On(p, m => Upgrade(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Select(b => b.Name)).Distinct().ToList());
+            yield return new Command("npcv_fill", "The nearest village gets everything it asks for now; the time it takes still counts", (p, a) => OnMine(p, m => m.Command((d, s) => VillageRules.Fill(d, s, World.Now, World.Day)) ? "It has everything it asked for. npcv_skip also skips the wait." : "It asks for nothing."));
+            yield return new Command("npcv_skip", "The nearest village is one step further now: its next building stands, or its next stage begins. Usage: npcv_skip, or npcv_skip stage for all the way to the next stage", (p, a) => OnMine(p, m => Skip(m, a.Length > 0 && a[0].Equals("stage", StringComparison.OrdinalIgnoreCase))), () => new List<string> { "stage" });
+            yield return new Command("npcv_build", "The nearest village builds this now, needed or not, and is done in a minute. Usage: npcv_build <building> [plot]", (p, a) => OnMine(p, m => Build(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Where(b => b.Most > 0).Select(b => b.Name)).Distinct().ToList());
+            yield return new Command("npcv_upgrade", "The nearest village makes one of its buildings better now, whatever its stage, and is done in a minute. Usage: npcv_upgrade <building> [level]; npcv_upgrade house 1 takes it back", (p, a) => OnMine(p, m => Upgrade(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Select(b => b.Name)).Distinct().ToList());
             yield return new Command("npcv_levels", "Which building files there are for each level in the nearest village's kind, how big they are, and where they don't fit", (p, a) => On(p, m => string.Join("\n", VillageRules.LevelWords(m.Def, m.State, VillageFiles.Measured(m.Def)))));
             yield return new Command("npcv_plot", "Marks a place for one building where you stand, its front the way you look, and writes it into the village's file. Usage: npcv_plot <name> [metres across] [for <building> ...], or npcv_plot remove <name>", Plot);
             yield return new Command("npcv_plots", "Shows the plots of the nearest village on the ground, or hides them again", (p, a) => On(p, Plots));
@@ -68,6 +68,9 @@ namespace NpcVillages
             return run(m);
         }
 
+        /// <summary>For what changes the village: this game has to run it first.</summary>
+        private static string OnMine(Player p, Func<VillageMarker, string> run) => On(p, m => m.TakeOver() ? run(m) : VillageMarker.NotYet);
+
         private static string Place(Player p, string[] a)
         {
             if (a.Length == 0 || VillageFiles.Kind(a[0]) == null) return $"Which kind? There's {string.Join(", ", VillageFiles.Kinds.Keys)}.";
@@ -76,11 +79,20 @@ namespace NpcVillages
             if (!World.Ground(at, out float y) || y < World.Water) return "Not on the ground here.";
             VillageMarker near = VillageMarker.Nearest(at, d.Radius * 2f + 10f);
             if (near != null) return $"Too close to {near.GetHoverName()}.";
+            int theirs = World.Around(at, d.Radius + 15f).Count(PlayerBuilt); // (levelling the ground reaches 9 m past the village)
+            if (theirs > 0) return $"Too close to what players built: {theirs} pieces within {d.Radius + 15f:0} m. The ground there would be levelled. Try further off.";
             at.y = y;
             int cleared = a.Length > 1 && a[1].Equals("clear", StringComparison.OrdinalIgnoreCase) ? Clear(at, d.Radius + 2f) : -1;
             if (MarkerPrefab.Make(d.Kind, at, p.transform.eulerAngles.y) == null) return "The game doesn't know the village's marker. See the log.";
             return $"{d.Name} ({d.Kind}) comes here. The ground is levelled in a few seconds, then it's built: step aside if you stand where a house comes."
                 + (cleared >= 0 ? $" {cleared} trees, bushes and rocks are gone." : " Trees or rocks in the way keep a building from going up: npcv_status says so.");
+        }
+
+        private static bool PlayerBuilt(ZDO z)
+        {
+            if (z.GetLong(ZDOVars.s_creator, 0L) == 0L) return false;
+            GameObject prefab = ZNetScene.instance.GetPrefab(z.GetPrefab());
+            return prefab == null || prefab.GetComponent<Piece>() != null; // (one of a mod that's gone is someone's too)
         }
 
         private static int Clear(Vector3 at, float radius)
@@ -135,7 +147,7 @@ namespace NpcVillages
 
         private static string Rebuild(Player p, string[] a) => On(p, m =>
         {
-            if (!m.TakeOver()) return "Can't take that village over.";
+            if (!m.TakeOver()) return VillageMarker.NotYet;
             string ids = string.Join(", ", VillageRules.Builds(m.Def, m.State).Select(b => b.Id));
             if (a.Length == 0) return $"Which building? {ids}, or all.";
             if (a[0].Equals("all", StringComparison.OrdinalIgnoreCase)) return $"{m.TakeDown("")} pieces taken down. It goes up again in a few seconds.";
@@ -148,7 +160,7 @@ namespace NpcVillages
         private static string Remove(Player p, string[] a) => On(p, m =>
         {
             if (a.Length == 0 || a[0] != "yes") return $"This takes {m.Def.Name} away for good. Type npcv_remove yes.";
-            if (!m.TakeOver()) return "Can't take that village over.";
+            if (!m.TakeOver()) return VillageMarker.NotYet;
             int people = m.SendPeopleAway(), foes = m.SendFoesAway() + m.SendThingsAway(), pieces = m.TakeDown("");
             int left = m.Pieces(0).Count(z => VillageMarker.HoldsThings(z));
             World.Destroy(m.Zdo);
@@ -186,17 +198,18 @@ namespace NpcVillages
                 File.Move(path, old);
                 kept = $" The one that was there is now {Path.GetFileName(old)}.";
             }
-            string text = Blueprint.Write(name, "", parts);
-            File.WriteAllText(path, text);
-            // the lowest piece counts as height 0 in a village: sink says how far it really was above (or in) the ground
+            // the lowest piece counts as height 0 in a village: the file says how far it really was above (or in) the ground
             float sink = -Blueprint.Foot(parts.Select(x => x.Pos)).Y;
+            string text = Blueprint.Write(name, "", parts, sink);
+            File.WriteAllText(path, text);
             Blueprint b = Blueprint.Read(text);
             string num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-            return $"Saved {parts.Count} pieces as {name}.blueprint, {num(Mathf.Ceil(b.Reach * 20f) / 10f)} m across: that's the size its plot needs.{kept}\nIn a .village file, under its \"building\" (not needed for a name like house_2): file {name}{(Mathf.Abs(sink) > 0.02f ? $" sink {num(sink)}" : "")}\nThen npcv_reload, and npcv_rebuild {name} where it stands already.";
+            return $"Saved {parts.Count} pieces as {name}.blueprint, {num(Mathf.Ceil(b.Reach * 20f) / 10f)} m across: that's the size its plot needs.{kept}\nIn a .village file, under its \"building\" (not needed for a name like house_2): file {name}\nThen npcv_reload, and npcv_rebuild {name} where it stands already.";
         }
 
         private static string Skip(VillageMarker m, bool stage)
         {
+            if (m.Seeking(m.Def)) return "It's still looking for good ground outside. Try again in a few seconds.";
             int mark = m.State.Mark;
             string before = m.State.Save();
             if (!m.Command(stage ? (Func<VillageDef, VillageState, bool>)VillageRules.SkipStage : VillageRules.Skip)) return VillageRules.MayPick(m.Def, m.State) ? "Nothing more to build. It waits for someone to pick what it becomes." : "It's at its last stage, and lacks nothing it could build for.";

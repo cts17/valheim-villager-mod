@@ -118,6 +118,20 @@ most 1
                 BuildDef b = VillageRules.Builds(d, s).Find(x => x.Id == "hut1"); T.Eq("hut_2", b.File, "from the better file"); T.Near(0f, b.X, "same place"); T.Near(9f, b.Z, "same place"); T.False(b.Worn, "not worn"); T.Near(0f, b.Sink, "its own sink");
                 T.False(s.Built.Contains("hut1"), "to be set down"); T.Eq(Levels(d, s), Levels(d, Again(s)), "saved");
             });
+            Add("a needed plot that's built over: it waits, may make another better, and says so once", () =>
+            {
+                VillageDef d = Def(); VillageState s = At(d, 2);
+                s.Added.RemoveAll(a => a.Kind == "tower"); s.Built.RemoveWhere(x => x.StartsWith("tower"));
+                Func<BuildDef, string> wall = b => b.Of == "tower" ? "a player's wall" : null;
+                T.True(VillageRules.Choose(d, s, out Placed need, out _) && need.Kind == "tower", "short of a tower");
+                T.Eq("picked", Grow(d, s, 1, wall), "picks"); T.True(s.Raising, "a better one meanwhile"); string id = s.Site.Id;
+                T.True(VillageRules.HeldUp(d, s), "held up"); T.False(VillageRules.Grown(d, s), "its stage isn't done");
+                Bring(d, s, "1", "Wood", 2, 2);
+                for (int i = 1; i <= 5; i++) { s.Taken.Clear(); T.Eq("", Grow(d, s, 2 + i, wall), "no news"); T.Eq(id, s.Site.Id, "the same one"); T.True(s.Raising, "still"); T.Eq(2, VillageRules.SiteNeeds(d, s)[0].Have, "what was brought counts"); }
+                VillageRules.Fill(d, s, 20, Day); s.Taken.Clear(); T.Eq("begun", Grow(d, s, 21, wall), "begins on it"); T.Eq("done", Grow(d, s, 9000, wall), "done"); Stand(d, s);
+                T.False(VillageRules.Grown(d, s), "and still waits for the tower");
+                s.Taken.Clear(); T.Eq("picked", Grow(d, s, 9001), "the wall is gone"); T.Eq("tower", s.Site.Kind, "the tower first"); T.False(s.Raising, "a new one"); T.False(VillageRules.HeldUp(d, s), "not held up");
+            });
             Add("something needed comes first, and what was brought isn't lost", () =>
             {
                 VillageDef d = Def(Sample + "\nrequest guest\nsay Hm\nchoice Yes\nneeds Wood 1\ngoodwill 1\nperson g1 villager at 1 1\nperson g2 villager at 1 2\nperson g3 villager at 1 3\nperson g4 villager at 1 4\nchoice No\ngoodwill -1\n");
@@ -207,7 +221,7 @@ most 1
             });
             Add("the whole meadows village with two levels of houses and huts, delivery by delivery", () =>
             {
-                VillageDef d = VillageDef.Read("meadows", File.ReadAllText(Path.Combine(T.Folder("NpcVillages/starters"), "meadows.village")));
+                VillageDef d = VillageDef.Read("meadows", File.ReadAllText(Path.Combine(T.Folder("NpcVillages/starters"), "meadows.village")).Replace("\nown ", "\n# "));
                 string[] there = Directory.GetFiles(T.Folder("NpcVillages/starters"), "*.blueprint").Select(Path.GetFileNameWithoutExtension).Concat(new[] { "hut_1", "hut_2", "house_1", "house_2", "longhouse_3" }).ToArray();
                 d.Find(there); d.Measure(n => n.StartsWith("longhouse") ? 6f : n == "palisade" ? 26f : 3f);
                 VillageState s = VillageRules.Found("a"); s.Shore = 1; double now = 1; int stage = 0;

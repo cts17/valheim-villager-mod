@@ -42,8 +42,39 @@ namespace NpcVillages
             }));
         }
 
-        /// <summary>In the village's window: the next crate this player builds is the other end.</summary>
-        public static void Agree(VillageMarker m, StageDef route, Player p)
+        private static VillageMarker s_askedAt;
+        private static StageDef s_askedFor;
+
+        /// <summary>In the village's window. Only the server knows every crate in the world, so it says whether there's one already.</summary>
+        public static void Ask(VillageMarker m, StageDef route, Player p)
+        {
+            s_askedAt = m;
+            s_askedFor = route;
+            Messages.AskRoute(m.Id, p.GetPlayerID());
+        }
+
+        /// <summary>What the server said.</summary>
+        public static void Said(string village, bool has)
+        {
+            VillageMarker m = s_askedAt;
+            Player p = Player.m_localPlayer;
+            if (m == null || p == null || m.Id != village || m.Def == null) return;
+            s_askedAt = null;
+            if (has) p.Message(MessageHud.MessageType.Center, $"You have a supply crate for {m.Def.Name} already. Take that one down first");
+            else Agree(m, s_askedFor, p);
+        }
+
+        /// <summary>On the server: does this player have a crate for this village, anywhere?</summary>
+        public static bool HasOne(long player, string village)
+        {
+            var found = new List<ZDO>();
+            int at = 0;
+            while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(Prefab, found, ref at)) { }
+            return RouteRules.HasOne(found.Where(z => z != null && z.IsValid()).Select(z => new KeyValuePair<long, string>(z.GetLong(ZDOVars.s_creator, 0L), z.GetString(K_Terms, ""))), player, village);
+        }
+
+        /// <summary>The next crate this player builds is the other end.</summary>
+        private static void Agree(VillageMarker m, StageDef route, Player p)
         {
             var t = new RouteTerms { Village = m.Id, Name = m.Def.Name, Seconds = m.Def.RouteDays * World.Day, Pay = route.RoutePay, Get = route.RouteGet };
             p.m_customData[PlayerTerms] = t.Save();
