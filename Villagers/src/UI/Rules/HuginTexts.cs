@@ -50,6 +50,8 @@ namespace Villagers
                 "This stone marks a *settlement*. Bring a villager inside its ring, press *{use}* on them, then tell them to work here.\n\nThey'll need tools, a bed, and a chest to store things in. Press *{use}* on the stone every so often: its Overview shows what your people lack." },
             new Tip { Key = "vlg_tier", Topic = "A bigger settlement", Text =
                 "Your settlement has grown! New jobs are open to your people. There's room for more workers, on more land.\n\nWhat the next tier asks of you is on the stone's *Overview*." },
+            new Tip { Key = "vlg_reputation", Topic = "Reputation", Text =
+                "Word of your settlement is spreading! Each new kind of building gives *reputation*, once someone works there. So do good days, quests, raids held off, and feasts. A tier costs far more until its boss falls.\n\nThe *Tier* page of the stone shows what the next tier asks for." },
             new Tip { Key = "vlg_shifts", Topic = "Day, evening, night", Text =
                 "Each villager has a job for the day. Some will take another for the *evening*, others would rather rest by the fire.\n\nThe moon puts one on the *night watch*. They sleep by day, so everyone else sleeps soundly." },
             new Tip { Key = "vlg_stock", Topic = "What to make", Text =

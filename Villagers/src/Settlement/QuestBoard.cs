@@ -654,6 +654,7 @@ namespace Villagers
             Vector3 home = banner != null ? banner.transform.position : transform.position;
             Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}");
             Supplies.Tell(home, $"{p.GetPlayerName()} finished the quest: {Describe(q)}");
+            Reputation.QuestDone(banner);
             string reward;
             if (string.IsNullOrEmpty(q.By))
             {
