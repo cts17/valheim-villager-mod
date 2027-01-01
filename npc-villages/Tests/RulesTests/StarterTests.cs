@@ -33,6 +33,7 @@ namespace NpcVillages.Tests
             {
                 VillageState s = VillageRules.Found("a");
                 s.Shore = 1;
+                foreach (PlotDef p in d.Plots.Where(p => p.Outside)) s.Out[p.Name] = new OutSpot { Z = 45f }; // (where they go is LandTests' and SteadingTests')
                 foreach (RequestDef r in d.Requests) s.Did[r.Id] = 0; // everyone who can come to live there has
                 foreach (ErrandDef e in d.Errands) s.Did[e.Id] = 0;
                 for (int i = 0; i < 100 && VillageRules.Next(d, s) != null; i++) VillageRules.SkipStage(d, s);
