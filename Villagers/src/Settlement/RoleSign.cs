@@ -19,23 +19,26 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Barracks = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10, Tannery = 11 } // smelter, brewery; Religious site; Tannery
-        private const int RoleCount = 12; // dock; Religious site; Tannery
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Barracks = 6, Smelter = 7, Apothecary = 8, Dock = 9, ReligiousSite = 10, Tannery = 11, GreatHall = 12 }
+        private const int RoleCount = 13;
+
+        /// <summary>The kinds to choose from. The Smelter is part of the Blacksmith: a sign saved as one reads as a Blacksmith.</summary>
+        public static bool Offered(Role r) => r != Role.Smelter;
 
         /// <summary>One line on who works in a building of this role, for the sign's hover.</summary>
         public static string WhoWorks(Role r)
         {
             switch (r)
             {
-                case Role.Tavern: return "Cooks work here";
-                case Role.Blacksmith: return "Blacksmiths work here";
-                case Role.Tannery: return "Tanners work here";
+                case Role.Tavern: return "Cooks, Brewers, Bards work here";
+                case Role.Blacksmith: return "Blacksmiths, Miners work here. Forges, smelters, kilns";
+                case Role.Tannery: return "Tanners, Hunters work here";
                 case Role.Market: return "Traders keep shop here";
                 case Role.Farm: return "Holds the harvest. Fields, animals, compost";
-                case Role.Storehouse: return "Holds everything else";
-                case Role.Smelter: return "Stokers work here";
-                case Role.Brewery: return "Brewers work here";
-                case Role.Dock: return "Trips are sent from here, by ship or cart";
+                case Role.Storehouse: return "Holds everything else. Woodcutters, Gatherers, Hunters, Miners work here";
+                case Role.Apothecary: return "Healing, meads, herbs. Apothecaries, Brewers, Gatherers work here";
+                case Role.GreatHall: return "Holds the treasury. Bailiffs work here";
+                case Role.Dock: return "Trips are sent from here, by ship or cart. Fishers, Traders work here";
                 case Role.ReligiousSite: return "Blessings, gatherings, the dusk rite";
                 default: return "";
             }
@@ -60,10 +63,18 @@ namespace Villagers
         private bool m_ghost;
 
         public bool IsValid => m_nview != null && m_nview.IsValid();
-        public Role CurrentRole => IsValid ? (Role)Mathf.Clamp(Zdo.GetInt(K_Role, 0), 0, RoleCount - 1) : Role.House;
+        public Role CurrentRole
+        {
+            get
+            {
+                if (!IsValid) return Role.House;
+                var r = (Role)Mathf.Clamp(Zdo.GetInt(K_Role, 0), 0, RoleCount - 1);
+                return r == Role.Smelter ? Role.Blacksmith : r;
+            }
+        }
         public string BuildingName => IsValid ? Zdo.GetString(K_Name, "") : "";
         public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
-        /// <summary>A Tavern's meads, for the brewer of a settlement without a Brewery (KeepLists.SignList).</summary>
+        /// <summary>A Tavern's meads, for the brewers of a settlement without an Apothecary (KeepLists.SignList).</summary>
         public string MeadsText => IsValid ? Zdo.GetString(K_Meads, "") : "";
         /// <summary>A Tavern's switch: workers eat only what's on the menu, from the dining tables (TableMeals).</summary>
         public bool MenuOnly => IsValid && Zdo.GetBool(K_MenuOnly, false);
@@ -73,7 +84,8 @@ namespace Villagers
         /// sign isn't on a building, the old circle.
         /// </summary>
         public float Reach { get { EnsureBuilding(); return m_cells.Count > 0 ? m_extent : s_reach[ReachIndex]; } }
-        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock && CurrentRole != Role.ReligiousSite; // a shrine may stand in the open
+        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock && CurrentRole != Role.ReligiousSite // a shrine may stand in the open
+            && !(CurrentRole == Role.Storehouse && Stockyard);
 
         // a Religious site's style (0 Nordic shrine, the default; 1 Church), which names the Priest and the gathering.
         private static readonly int K_Faith = "vlg_faith".GetStableHashCode();
@@ -87,6 +99,23 @@ namespace Villagers
             FocalUntil = CountedUntil = 0f; // the centerpiece and the grade go by the style
             WriteLabel();
             p?.Message(MessageHud.MessageType.Center, $"Now a {Faith.Titles(style).Site}");
+            return true;
+        }
+
+        // a Storage site's style: a Storehouse (the default) under a roof, or a Stockyard, which may stand in the open.
+        private static readonly int K_Stockyard = "vlg_stockyard".GetStableHashCode();
+        internal bool Stockyard => IsValid && Zdo.GetBool(K_Stockyard, false);
+
+        internal bool SetStockyard(Player p, bool on)
+        {
+            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "Warded"); return false; }
+            if (on == Stockyard) return true;
+            m_nview.ClaimOwnership();
+            Zdo.Set(K_Stockyard, on);
+            WriteLabel();
+            MarkStale(false);
+            Settlement.PieceChanged(transform.position);
+            p?.Message(MessageHud.MessageType.Center, $"Now a {KindName}");
             return true;
         }
 
@@ -747,19 +776,20 @@ namespace Villagers
             return list;
         }
 
-        public static string RoleName(Role r) => r == Role.ReligiousSite ? "Religious site" : r.ToString();
+        public static string RoleName(Role r) => r == Role.ReligiousSite ? "Religious site" : r == Role.Storehouse ? "Storage site" : r == Role.GreatHall ? "Great Hall" : r.ToString();
 
-        /// <summary>On the sign's face a Religious site reads as its style (Nordic shrine or Church).</summary>
-        private string FaceName => CurrentRole == Role.ReligiousSite ? Faith.Titles(Style).Site : RoleName(CurrentRole);
+        /// <summary>What this one is called: a Religious site and a Storage site go by their style (Church, Stockyard).</summary>
+        public string KindName => CurrentRole == Role.ReligiousSite ? Faith.Titles(Style).Site
+            : CurrentRole == Role.Storehouse ? Stockyard ? "Stockyard" : "Storehouse" : RoleName(CurrentRole);
 
-        private string Label() => BuildingName.Length > 0 ? $"{FaceName}\n{BuildingName}" : FaceName;
+        private string Label() => BuildingName.Length > 0 ? $"{KindName}\n{BuildingName}" : KindName;
 
         /// <summary>Its name, what it is, one line when it misses something. The rest is in its window.</summary>
         public string HoverText()
         {
             if (!IsValid) return "";
             ScanContents();
-            string kind = CurrentRole == Role.ReligiousSite ? Faith.Titles(Style).Site : RoleName(CurrentRole);
+            string kind = KindName;
             var sb = new StringBuilder(BuildingName.Length > 0 ? BuildingName : kind);
             if (BuildingName.Length > 0) sb.Append($"\n<color={KitLook.HexSoft}>{kind}</color>");
             string bad = m_pieces == 0 ? "Not on a building" : CurrentRole == Role.Tavern && TableCount == 0 ? "No dining table" : "";
@@ -772,15 +802,15 @@ namespace Villagers
         /// Signs that hold a list (a tab of their window): the Storehouse's stock targets, the Tavern's meals to keep
         /// and the Blacksmith's orders. All are Item:amount lists, counted against the settlement's stock.
         /// </summary>
-        /// And the Brewery's meads and the Market's goods.
-        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || IsArmory(r) || r == Role.Brewery || r == Role.Market;
+        /// And the Apothecary's drinks and the Market's goods.
+        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || IsArmory(r) || r == Role.Apothecary || r == Role.Market;
 
         /// <summary>A building that keeps an Armory list: the Blacksmith (forge gear) and the Tannery (workbench gear).</summary>
         public static bool IsArmory(Role r) => r == Role.Blacksmith || r == Role.Tannery;
 
         /// <summary>The words on a button that opens the role's list.</summary>
         public static string ListAction(Role r) =>
-            r == Role.Tavern ? "Menu" : IsArmory(r) ? "Armory" : r == Role.Brewery ? "Meads"
+            r == Role.Tavern ? "Menu" : IsArmory(r) ? "Armory" : r == Role.Apothecary ? "Drinks"
             : r == Role.Market ? "Goods" : "Wanted";
 
         /// <summary>This sign's list. The Storehouse falls back to the config's stock targets, the Tavern to its meals; the Blacksmith has none.</summary>
@@ -804,10 +834,10 @@ namespace Villagers
 
         /// <summary>The list this sign holds for a role: its own, or a Tavern's meads. "" when it has none.</summary>
         public string ListText(Role list) =>
-            list == CurrentRole ? TargetsText : list == Role.Brewery && CurrentRole == Role.Tavern ? MeadsText : "";
+            list == CurrentRole ? TargetsText : list == Role.Apothecary && CurrentRole == Role.Tavern ? MeadsText : "";
 
-        /// <summary>A Tavern keeps the brewer's list while the settlement has no Brewery.</summary>
-        public bool HoldsMeads => CurrentRole == Role.Tavern && !TableMeals.PlaceOf(this).HasRole(Role.Brewery);
+        /// <summary>A Tavern keeps the list of drinks while the settlement has no Apothecary.</summary>
+        public bool HoldsMeads => CurrentRole == Role.Tavern && !TableMeals.PlaceOf(this).HasRole(Role.Apothecary);
 
         /// <summary>The Tavern's switch. False when a ward keeps this player out.</summary>
         public bool SetMenuOnly(bool on)
@@ -862,7 +892,7 @@ namespace Villagers
             WriteLabel();
             MarkStale(false);
             Settlement.PieceChanged(transform.position);
-            p?.Message(MessageHud.MessageType.Center, $"Now a {RoleName(r)}");
+            p?.Message(MessageHud.MessageType.Center, $"Now {(r == Role.Apothecary ? "an" : "a")} {KindName}");
             return true;
         }
 
@@ -890,7 +920,7 @@ namespace Villagers
         /// <summary>The list from the building's window (a Farm's: what to compost, and how many of each to keep). False when a ward keeps this player out.</summary>
         public bool SetList(Dictionary<string, int> list, Role role)
         {
-            bool meads = role == Role.Brewery && CurrentRole == Role.Tavern;
+            bool meads = role == Role.Apothecary && CurrentRole == Role.Tavern;
             if (!CanEdit || !(meads || (role == CurrentRole && (HasList(role) || role == Role.Farm)))) return false;
             Write(meads ? K_Meads : K_Targets, list != null && list.Count > 0 ? VillagerConfig.TargetsToText(list) : "");
             return true;
@@ -944,6 +974,11 @@ namespace Villagers
                 // not through the game's sign: that asks the ward first, and puts another player's name to the text
                 string face = TrophyRules.NewFace(Zdo.GetString("text", ""), Label());
                 if (face != null) Zdo.Set(K_Face, face);
+            }
+            else if (IsValid && m_nview.IsOwner() && (CurrentRole == Role.Blacksmith || CurrentRole == Role.Apothecary))
+            {
+                string face = Zdo.GetString("text", "");
+                if (face.StartsWith("Smelter") || face.StartsWith("Brewery")) Zdo.Set(K_Face, Label());
             }
         }
 

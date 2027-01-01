@@ -8,20 +8,13 @@ namespace Villagers
     internal partial class BuildingWindow
     {
         /// <summary>The jobs done in this building. None for a House; the Barracks' guards are listed with their rounds.</summary>
-        private static List<Villager.JobType> JobsAt(RoleSign s)
+        internal static List<Villager.JobType> JobsAt(RoleSign s)
         {
             RoleSign.Role role = s.CurrentRole;
             var jobs = new List<Villager.JobType>();
             if (role == RoleSign.Role.Barracks) return jobs;
             for (int i = 0; i < Villager.JobCount; i++)
-            {
-                var j = (Villager.JobType)i;
-                if (j != Villager.JobType.Spare && Houses.WorkRole(j) == role) jobs.Add(j);
-            }
-            if (role == RoleSign.Role.Smelter) { jobs.Add(Villager.JobType.Blacksmith); jobs.Add(Villager.JobType.Stoker); }
-            if (role == RoleSign.Role.Storehouse) jobs.Add(Villager.JobType.Steward);
-            if (role == RoleSign.Role.Dock) { jobs.Add(Villager.JobType.Fisher); jobs.Add(Villager.JobType.Miner); }
-            if (s.HoldsMeads) jobs.Add(Villager.JobType.Brewer);
+                if (Villager.Offered(i) && Houses.WorksIn((Villager.JobType)i, role)) jobs.Add((Villager.JobType)i);
             return jobs;
         }
 

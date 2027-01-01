@@ -28,8 +28,8 @@ namespace Villagers
             "FishingRod",                                      // Fisher
             "HelmetBerserkerHood|TrophyBoar",                  // Herdsman: headdress of the bear
             "name:Barrel|piece:barrell|piece:piece_barrel|Honey", // Brewer: barrel
-            "piece:piece_chest|piece:piece_chest_wood|Lantern", // Steward: the reinforced chest they keep
-            "MeadHealthMinor",                                 // Healer
+            "piece:piece_chest|piece:piece_chest_wood|Lantern", // Bailiff: the reinforced chest they keep
+            "MeadHealthMinor",                                 // Apothecary
             "ArmorLeatherChest|DeerHide|LeatherScraps",        // Tanner: leather tunic
             "piece:piece_brazierfloor01|piece:fire_pit|TrophyEikthyr", // Priest: the standing brazier, as their site
             "Feathers|Tankard",                                // Bard
@@ -203,8 +203,8 @@ namespace Villagers
                 case RoleSign.Role.Market: return Find("piece:Cart|Coins");
                 case RoleSign.Role.Farm: return Item("Cultivator");
                 case RoleSign.Role.Storehouse: return Find("piece:piece_chest_warderobe|name:Wardrobe|piece:piece_chest_wood");
-                case RoleSign.Role.Smelter: return Item("Coal");
-                case RoleSign.Role.Brewery: return Find("piece:fermenter|MeadHealthMinor");
+                case RoleSign.Role.Apothecary: return Find("MeadHealthMinor|piece:fermenter");
+                case RoleSign.Role.GreatHall: return Find("piece:piece_throne01|piece:piece_throne02|piece:piece_chair02|Coins");
                 case RoleSign.Role.Dock: return Find("piece:VikingShip|piece:Karve|FishingRod");
                 case RoleSign.Role.ReligiousSite: return Find("piece:piece_brazierfloor01|piece:fire_pit|SurtlingCore");
                 case RoleSign.Role.Tannery: return Find("piece:piece_workbench|LeatherScraps|ArmorLeatherChest");

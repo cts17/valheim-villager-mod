@@ -30,7 +30,7 @@ namespace Villagers
             k.Each(g, "a:job:cook", "<p>! Hungry? You look hungry.");
             k.Each(g, "a:job:blacksmith", "<p>. Anything need mending?");
             k.Each(g, "a:job:brewer", "<p>! You're just in time to taste something.");
-            k.Each(g, "a:job:healer", "Any aches, <p>? Any new holes?");
+            k.Each(g, "a:job:apothecary", "Any aches, <p>? Any new holes?");
             k.Each(g, "a:job:trader", "<p>! Coins burning your pocket?");
             k.Each(g, "a:job:farmer", "Mind the seedlings, <p>.");
             k.Each(g, "a:job:priest", "The gods see you, <p>.");
@@ -118,7 +118,7 @@ namespace Villagers
             k.Each(w, "a:job:brewer", "Bubble away, my darlings.");
             k.Each(w, "a:job:tanner", "You get used to the smell. So they tell me.");
             k.Each(w, "a:job:stoker", "Eat up, fire.");
-            k.Each(w, "a:job:steward", "A place for everything. Is that so hard?");
+            k.Each(w, "a:job:bailiff", "A place for everything. Is that so hard?");
             k.Each(w, "a:job:guard", "Nothing. Good.", "I see you, bush.", "Round again.");
             k.Each(w, "a:job:guard night", "Who goes there? ...An owl. Carry on, owl.");
             k.Each(w, "a:job:trader", "Fine goods! Honest prices! Mostly!");

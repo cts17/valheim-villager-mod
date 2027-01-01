@@ -1358,7 +1358,7 @@ namespace Villagers
             if (CombatRole.HealingMeads(V.Pack.GetAllItems()).FirstOrDefault() == null)
             {
                 if (Target != null) FightLog.GuardStep(V, "no healing mead in the pack (decisions)");
-                return FindRestoreTarget(); // Apothecary
+                return FindRestoreTarget(); // Cupbearer
             }
             float threshold = Specialisations.HealBelow(V, VillagerConfig.HealerHelpsBelow.Value); // Medic 70%
             float reach = Specialisations.HealRange(V);                                              // 30 m, Medic 60 m
@@ -1412,23 +1412,23 @@ namespace Villagers
             me.Heal(hp, true);
             Remember(me, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V));
             FightLog.GuardStep(V, $"poured a healing mead into itself (+{hp:0})");
-            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead); // Apothecary
+            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead); // Cupbearer
             V.NoteMeadUsed();
         }
 
         /// <summary>Below a quarter of its health: the healer goes now, whatever it's fighting.</summary>
         private static bool Dying(Character c) => c != null && c.GetMaxHealth() > 0f && c.GetHealth() / c.GetMaxHealth() < 0.25f;
 
-        private int m_healKind; // 0 health, 1 stamina, 2 eitr (an Apothecary's)
+        private int m_healKind; // 0 health, 1 stamina, 2 eitr (a Cupbearer's)
         private static readonly Dictionary<ZDOID, float> s_restoreUntil = new Dictionary<ZDOID, float>();
 
         /// <summary>
-        /// Apothecary: a friend below 30 % stamina or eitr, with a mead for it. Only friends whose stamina this
+        /// Cupbearer: a friend below 30 % stamina or eitr, with a mead for it. Only friends whose stamina this
         /// game knows: you, when this is your game, and villagers it runs.
         /// </summary>
         private bool FindRestoreTarget()
         {
-            if (!Specialisations.Has(V, Specialisations.Path.Apothecary)) return false;
+            if (!Specialisations.Has(V, Specialisations.Path.Cupbearer)) return false;
             List<ItemDrop.ItemData> items = V.Pack.GetAllItems();
             bool stamMead = CombatRole.RestoreMeads(items, false).Any(), eitrMead = CombatRole.RestoreMeads(items, true).Any();
             if (!stamMead && !eitrMead) return false;
@@ -1461,7 +1461,7 @@ namespace Villagers
             return !id.IsNone() && s_restoreUntil.TryGetValue(id, out float until) && Time.time < until;
         }
 
-        /// <summary>Apothecary: pours a stamina or eitr mead's worth into a friend.</summary>
+        /// <summary>Cupbearer: pours a stamina or eitr mead's worth into a friend.</summary>
         private void Restore(Character who)
         {
             bool eitr = m_healKind == 2;
@@ -1510,17 +1510,17 @@ namespace Villagers
             // the healer pours the mead's healing straight into them, without the mead's effect, so the
             // game's mead cooldown isn't touched and they can still drink their own. The healer has its own wait
             // for each friend instead (HealerMeadSeconds, 60 s).
-            if (m_healKind != 0) { Restore(who); return; } // Apothecary
+            if (m_healKind != 0) { Restore(who); return; } // Cupbearer
             ItemDrop.ItemData mead = PickMead(who);
             if (mead == null) { m_healTarget = null; return; }
             EirStaffs.Raise(V, Dist(who));
             float hp = CombatRole.MeadHealing(mead) + Specialisations.MeadBonus(V); // Medic
             if (who is Player) who.Heal(hp, true);   // the game passes it on to the game that runs them
-            else if (who.GetComponent<Villager>() is Villager o && o.IsValid) o.m_nview.InvokeRPC(HealerJob.HealRpc, hp); // as the Steward heals
+            else if (who.GetComponent<Villager>() is Villager o && o.IsValid) o.m_nview.InvokeRPC(HealerJob.HealRpc, hp); // as the Apothecary heals
             else who.Heal(hp, true);
             FightLog.GuardStep(V, $"poured a healing mead into {FriendName(who)} (+{hp:0})");
             Remember(who, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V)); // Medic 45 s
-            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);                         // Apothecary
+            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);                         // Cupbearer
             V.NoteMeadUsed();
             string what = Localization.instance.Localize(mead.m_shared.m_name);
             V.SetStatus($"gave {Name(who)} {what}");

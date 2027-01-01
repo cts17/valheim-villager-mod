@@ -33,6 +33,8 @@ namespace Villagers.Tests
             PlanRulesTests.Register(tests);
             FollowRulesTests.Register(tests);
             PrestigeRulesTests.Register(tests);
+            RenownRulesTests.Register(tests);
+            ScoutRulesTests.Register(tests);
             BedRulesTests.Register(tests);
             ShiftRulesTests.Register(tests);
             PartyRulesTests.Register(tests);

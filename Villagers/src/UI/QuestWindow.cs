@@ -64,7 +64,7 @@ namespace Villagers
             if (list.Count == 0)
             {
                 b.Head(page.Icon, m_tab == Tab.Mine ? "None taken" : m_tab == Tab.Asked ? "No requests" : "None left today", "");
-                if (m_tab == Tab.Asked) b.More("Needs a Steward. Workers above level 10 ask, once a day each");
+                if (m_tab == Tab.Asked) b.More("Needs a Bailiff. Workers above level 10 ask, once a day each");
                 return;
             }
             if (at < 0) { b.Head(page.Icon, "Quest board", ""); b.Text("Pick a quest"); return; }

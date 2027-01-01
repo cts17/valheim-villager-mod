@@ -255,14 +255,14 @@ namespace Villagers
 
         // ---------- the list they work from ----------
 
-        private static readonly Villager.JobType[] Makes = { Villager.JobType.Cook, Villager.JobType.Brewer, Villager.JobType.Blacksmith, Villager.JobType.Tanner, Villager.JobType.Trader, Villager.JobType.Steward };
+        private static readonly Villager.JobType[] Makes = { Villager.JobType.Cook, Villager.JobType.Brewer, Villager.JobType.Blacksmith, Villager.JobType.Tanner, Villager.JobType.Trader, Villager.JobType.Apothecary };
 
         private static RoleSign.Role ListOf(Villager.JobType j) =>
-            j == Villager.JobType.Cook ? RoleSign.Role.Tavern : j == Villager.JobType.Brewer ? RoleSign.Role.Brewery : j == Villager.JobType.Blacksmith ? RoleSign.Role.Blacksmith
-            : j == Villager.JobType.Tanner ? RoleSign.Role.Tannery : j == Villager.JobType.Steward ? RoleSign.Role.Storehouse : RoleSign.Role.Market;
+            j == Villager.JobType.Cook ? RoleSign.Role.Tavern : j == Villager.JobType.Brewer || j == Villager.JobType.Apothecary ? RoleSign.Role.Apothecary : j == Villager.JobType.Blacksmith ? RoleSign.Role.Blacksmith
+            : j == Villager.JobType.Tanner ? RoleSign.Role.Tannery : RoleSign.Role.Market;
 
         private static string ListWords(Villager.JobType j) =>
-            j == Villager.JobType.Cook ? "Menu" : j == Villager.JobType.Brewer ? "Meads" : j == Villager.JobType.Trader ? "Goods" : j == Villager.JobType.Steward ? "Wanted" : "Gear";
+            j == Villager.JobType.Cook ? "Menu" : j == Villager.JobType.Brewer || j == Villager.JobType.Apothecary ? "Drinks" : j == Villager.JobType.Trader ? "Goods" : "Gear";
 
         private const string ListAbout = "Shared by everyone who works there";
 
@@ -276,8 +276,8 @@ namespace Villagers
             SettlementBanner s = v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null;
             Settlement place = s != null ? Settlement.For(s.transform.position, s.Range) : null;
             RoleSign sign = place?.SignOf(role);
-            if (sign == null && role == RoleSign.Role.Brewery) sign = place?.SignOf(RoleSign.Role.Tavern); // it holds the meads until there's a Brewery
-            string at = sign == null ? "" : sign.BuildingName.Length > 0 ? sign.BuildingName : RoleSign.RoleName(sign.CurrentRole);
+            if (sign == null && role == RoleSign.Role.Apothecary) sign = place?.SignOf(RoleSign.Role.Tavern); // it holds the list until there's an Apothecary
+            string at = sign == null ? "" : sign.BuildingName.Length > 0 ? sign.BuildingName : sign.KindName;
             b.Head(VillagerIcons.Building(role), words, sign != null ? at : $"No {kind} yet");
             if (sign != null)
             {
@@ -372,14 +372,14 @@ namespace Villagers
             switch (pick)
             {
                 case "place":
-                    RoleSign.Role? role = v.Shifts.Day >= 0 ? Houses.WorkRole((Villager.JobType)v.Shifts.Day) : null;
-                    b.Head(role.HasValue ? VillagerIcons.Building(role.Value) : VillagerIcons.Find("piece:sign|Wood"), "Works at", WorksAt(v));
-                    if (role.HasValue)
+                    RoleSign.Role[] roles = v.Shifts.Day >= 0 ? Houses.WorkRoles((Villager.JobType)v.Shifts.Day) : new RoleSign.Role[0];
+                    RoleSign works = WorkSignOf(v);
+                    b.Head(roles.Length > 0 ? VillagerIcons.Building(works != null ? works.CurrentRole : roles[0]) : VillagerIcons.Find("piece:sign|Wood"), "Works at", WorksAt(v));
+                    if (roles.Length > 0)
                     {
                         b.Fact("Day job", v.SlotText(Villager.Slot.Day));
-                        b.Fact("Kind", RoleSign.RoleName(role.Value));
-                        RoleSign works = SignOf(role.Value);
-                        page.Foot.Big($"Open\n{RoleSign.RoleName(role.Value)}", () => Away(() => OpenSign(works)), works != null);
+                        b.Fact(roles.Length > 1 ? "Kinds" : "Kind", string.Join(", ", roles.Select(RoleSign.RoleName)));
+                        page.Foot.Big($"Open\n{(works != null ? works.KindName : RoleSign.RoleName(roles[0]))}", () => Away(() => OpenSign(works)), works != null);
                     }
                     else b.Text("No building needed");
                     break;
@@ -389,7 +389,7 @@ namespace Villagers
                     if (v.Holds(Villager.JobType.Trader)) page.Foot.Small("Seat\nChoose a seat", () => Away(() => PlacePicker.Seat(v)));
                     Bed bed = Houses.BedOf(v);
                     RoleSign house = bed != null ? RoleSign.Owning(bed.transform.position) : null;
-                    if (house != null) page.Foot.Small($"Open\n{RoleSign.RoleName(house.CurrentRole)}", () => Away(() => OpenSign(house)));
+                    if (house != null) page.Foot.Small($"Open\n{house.KindName}", () => Away(() => OpenSign(house)));
                     break;
                 case "route":
                     int lights = Patrol.Points(v).Count;
@@ -467,9 +467,9 @@ namespace Villagers
         private static readonly string[] s_about =
         {
             "Watches the settlement, fights what comes", "Wood", "Stone, ore", "Picks berries, mushrooms, herbs", "Fires, smelting",
-            "Shop", "Crops", "Meals", "Hauling", "Smelts bars, forges gear, repairs",
-            "Brings home meat, hides, trophies", "Fish", "Animals", "Brews meads, beers", "Carries, sorts, pays wages",
-            "Carries, sorts, pays wages", "Leather gear", "Blessings, visits", "Errands, music",
+            "Shop, trade voyages", "Crops", "Meals, beer in the Tavern", "Hauling", "Smelts bars, forges gear, repairs",
+            "Brings home meat, hides, trophies", "Fish", "Animals", "Brews meads, beers", "Pays wages, repairs buildings, trains",
+            "Heals, brews meads, scouts, trains", "Leather gear", "Blessings, visits", "Errands, music",
         };
 
         private static string About(int job) => job >= 0 && job < s_about.Length ? s_about[job] : "";
@@ -477,12 +477,23 @@ namespace Villagers
         internal static string WorksAt(Villager v)
         {
             if (v.Shifts.Day < 0) return "Nowhere by day";
-            RoleSign.Role? role = Houses.WorkRole((Villager.JobType)v.Shifts.Day);
-            if (!role.HasValue) return "Outdoors";
+            RoleSign.Role[] roles = Houses.WorkRoles((Villager.JobType)v.Shifts.Day);
+            if (roles.Length == 0) return "Outdoors";
+            RoleSign sign = WorkSignOf(v);
+            if (sign == null) return "No " + RoleSign.RoleName(roles[0]);
+            return sign.BuildingName.Length > 0 ? sign.BuildingName : sign.KindName;
+        }
+
+        /// <summary>The building their day job is done in: the one they sleep in where that's one, or null when none stands.</summary>
+        private static RoleSign WorkSignOf(Villager v)
+        {
+            if (v.Shifts.Day < 0) return null;
+            var job = (Villager.JobType)v.Shifts.Day;
+            Bed bed = Houses.BedOf(v);
+            RoleSign home = bed != null ? RoleSign.Owning(bed.transform.position) : null;
+            if (home != null && Houses.WorksIn(job, home.CurrentRole)) return home;
             SettlementBanner s = v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null;
-            RoleSign sign = s != null ? Settlement.For(s.transform.position, s.Range).SignOf(role.Value) : null;
-            if (sign == null) return "No " + RoleSign.RoleName(role.Value);
-            return sign.BuildingName.Length > 0 ? sign.BuildingName : RoleSign.RoleName(role.Value);
+            return s != null ? Houses.WorkSign(Settlement.For(s.transform.position, s.Range), job) : null;
         }
 
         internal static string SleepsAt(Villager v)
@@ -490,7 +501,7 @@ namespace Villagers
             Bed bed = Houses.BedOf(v);
             if (bed == null) return Houses.BedId(v).IsNone() ? "No bed" : "Far from here";
             RoleSign sign = Houses.BedBuildingAt(bed.transform.position);
-            return sign == null ? "A bed" : sign.BuildingName.Length > 0 ? sign.BuildingName : RoleSign.RoleName(sign.CurrentRole);
+            return sign == null ? "A bed" : sign.BuildingName.Length > 0 ? sign.BuildingName : sign.KindName;
         }
     }
 }

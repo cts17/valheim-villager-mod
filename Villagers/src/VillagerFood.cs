@@ -296,7 +296,7 @@ namespace Villagers
             m_stamina = Mathf.Min(MaxStamina, Stamina + amount);
         }
 
-        /// <summary>Eitr poured in by an Apothecary, up to the most they can have.</summary>
+        /// <summary>Eitr poured in by a Cupbearer, up to the most they can have.</summary>
         public void AddEitr(float amount)
         {
             if (amount <= 0f) return;

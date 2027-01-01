@@ -160,14 +160,14 @@ namespace Villagers
         {
             Vector3 d = post.At - Center;
             b.Head(UiKit.ItemIcon("Coins"), "To " + post.Name, $"{SeaTrip.Far(Geo.FlatDist(post.At, Center))} {CompassWords.Point(d.x, d.z)}");
-            b.More("A villager sails your goods to this trader, sells them, then brings the coins home. The coins go into the chests by themselves");
+            b.More("One of your own Traders sails your goods there, sells them, then brings the coins home. Without one, anybody free can go. The coins go into the chests by themselves");
             b.More("The price is agreed as she leaves. It falls when you sell a lot of one thing here, then recovers over the days");
             b.More("Goods you Keep, on the Stock tab, stay home");
             BoatOut(b, BoatTo(CargoRun.Trade, post.Name));
             if (!CanSail(b)) return;
             Expedition.Ride with = PickShip(b);
             if (with == null) return;
-            Villager who = PickSailor(b, people);
+            Villager who = PickSailor(b, people, Villager.JobType.Trader);
             b.Line();
             int slots = HoldOf(b, f, with, out int full), room = Mathf.Max(0, slots - full), used = CargoRules.Used(m_sale, StackSize);
             if (full > 0) b.More("What's in her hold already goes along, unsold");

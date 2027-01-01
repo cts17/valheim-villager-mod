@@ -681,7 +681,7 @@ namespace Villagers
             if (store != null)
             {
                 string named = store.BuildingName;
-                from = named.Length > 0 ? "the Storehouse sign " + named : "the Storehouse sign";
+                from = named.Length > 0 ? "the Storage site sign " + named : "the Storage site sign";
                 return store.ListOrDefault(); // parsed once per change of the sign's text
             }
             from = "the config default";

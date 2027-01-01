@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using S = Villagers.ShiftRules;
 
 namespace Villagers.Tests
@@ -93,8 +94,8 @@ namespace Villagers.Tests
             Is(Old(S.Farmer, S.Hunter, S.Cook, -1, false), S.Farmer, S.None, S.None, S.Hunter, "unless they refuse it");
             Is(Old(S.Farmer, S.Hunter, S.Miner), S.Farmer, S.None, S.None, S.Hunter, "a third that doesn't is dropped");
             Is(Old(S.Bard), S.Bard, S.Bard, S.None, S.None, "a Bard plays on in the evening");
-            Is(Old(S.Steward), S.Steward, S.None, S.None, S.None, "a Steward");
-            Is(Old(S.Steward, S.Miner), S.Steward, S.None, S.None, S.None, "a Steward's second job never did anything");
+            Is(Old(S.Bailiff), S.Bailiff, S.None, S.None, S.None, "a Bailiff");
+            Is(Old(S.Bailiff, S.Miner), S.Bailiff, S.None, S.None, S.None, "a Bailiff's second job never did anything");
         }
 
         private static void OldGuardShifts()
@@ -133,7 +134,7 @@ namespace Villagers.Tests
 
         private static void SavedShiftsAreKept()
         {
-            Is(S.Read(S.Farmer, S.Steward, S.None, S.None, S.Hunter, S.Cook, -1, true), S.Farmer, S.Steward, S.None, S.None, "saved slots win over old jobs");
+            Is(S.Read(S.Farmer, S.Bailiff, S.None, S.None, S.Hunter, S.Cook, -1, true), S.Farmer, S.Bailiff, S.None, S.None, "saved slots win over old jobs");
             Is(S.Read(S.Guard, S.None, S.Guard, S.Unset, -1, -1, -1, true), S.None, S.None, S.Guard, S.None, "on the night watch");
             Is(S.Read(S.Farmer, S.Miner, S.None, S.Farmer, -1, -1, -1, true), S.Farmer, S.None, S.None, S.None, "nonsense is left out");
         }
@@ -171,9 +172,9 @@ namespace Villagers.Tests
             Is(s, S.Bard, S.Bard, S.None, S.None, "a new Bard plays in the evening too");
             s = S.SetDay(s, S.Cook);
             Is(s, S.Cook, S.None, S.None, S.Brewer, "no longer a Bard: the evening is free again");
-            s = S.SetEvening(s, S.Steward);
-            Is(S.SetDay(s, S.Miner), S.Miner, S.Steward, S.None, S.Gatherer, "another evening job stays");
-            Is(S.SetEvening(s, S.Miner), S.Cook, S.Steward, S.None, S.Brewer, "nobody mines in the evening");
+            s = S.SetEvening(s, S.Bailiff);
+            Is(S.SetDay(s, S.Miner), S.Miner, S.Bailiff, S.None, S.Gatherer, "another evening job stays");
+            Is(S.SetEvening(s, S.Miner), S.Cook, S.Bailiff, S.None, S.Brewer, "nobody mines in the evening");
         }
 
         private static void NightWatchAndBack()
@@ -299,8 +300,18 @@ namespace Villagers.Tests
             T.True(Near(SkipWatch.DawnAfter(6.2 * Day, Day), 7.15 * Day), "after dawn: the next one");
         }
 
+        private static void Trainers()
+        {
+            for (int job = 0; job <= S.Bard; job++)
+            {
+                int n = S.BailiffTrains.Count(x => x == job) + S.ApothecaryTrains.Count(x => x == job);
+                T.Eq(job == S.Bailiff || job == S.Apothecary || job == 4 || job == 8 ? 0 : 1, n, "trainers for job " + job);
+            }
+        }
+
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
+            to.Add(new KeyValuePair<string, Action>("training: each job has one trainer", Trainers));
             void Add(string name, Action a) => to.Add(new KeyValuePair<string, Action>("shifts: " + name, a));
             Add("16 minutes of day, 7 of evening, 7 of night", SixteenSevenSeven);
             Add("the game's uneven clock", ClockIsTheGames);

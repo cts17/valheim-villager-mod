@@ -102,10 +102,10 @@ namespace Villagers
             if (recipe != null && i.CanCraft) b.Add(CostOf(recipe, place, "Made from"));
             if (g.Wanted > 0) b.Fact("Reserved", $"{g.Wanted}, from {from}");
 
-            RoleSign.Role list = i.Kind == StockKind.Mead ? RoleSign.Role.Brewery : RoleSign.Role.Tavern;
+            RoleSign.Role list = i.Kind == StockKind.Mead ? RoleSign.Role.Apothecary : RoleSign.Role.Tavern;
             RoleSign sign = i.CanCraft && (i.Kind == StockKind.Mead || i.Kind == StockKind.Food) ? ListSign(place, list) : null;
             if (sign != null)
-                b.Check(list == RoleSign.Role.Brewery ? $"{(sign.BuildingName.Length > 0 ? sign.BuildingName : RoleSign.RoleName(sign.CurrentRole))}'s list" : $"{(sign.BuildingName.Length > 0 ? sign.BuildingName : "Tavern")}'s menu", "", VillagerConfig.ParseTargets(sign.ListText(list)).ContainsKey(key), () =>
+                b.Check(list == RoleSign.Role.Apothecary ? $"{(sign.BuildingName.Length > 0 ? sign.BuildingName : sign.KindName)}'s list" : $"{(sign.BuildingName.Length > 0 ? sign.BuildingName : "Tavern")}'s menu", "", VillagerConfig.ParseTargets(sign.ListText(list)).ContainsKey(key), () =>
                 {
                     Dictionary<string, int> now = VillagerConfig.ParseTargets(sign.ListText(list));
                     if (!now.Remove(key)) now[key] = r.Max > 0 ? r.Max : KeepLists.DefaultAmount(list);
@@ -131,8 +131,8 @@ namespace Villagers
             return c;
         }
 
-        /// <summary>The sign that holds a role's list. The brewer's is on the Tavern while there's no Brewery.</summary>
+        /// <summary>The sign that holds a role's list. The drinks' is on the Tavern while there's no Apothecary.</summary>
         private static RoleSign ListSign(Settlement place, RoleSign.Role role) =>
-            place.SignOf(role) ?? (role == RoleSign.Role.Brewery ? place.SignOf(RoleSign.Role.Tavern) : null);
+            place.SignOf(role) ?? (role == RoleSign.Role.Apothecary ? place.SignOf(RoleSign.Role.Tavern) : null);
     }
 }

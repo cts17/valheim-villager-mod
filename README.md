@@ -26,7 +26,7 @@ home from your adventures to a village that got on with things while you were ou
 - **Buildings:** Hang a sign to make a House, Tavern, Blacksmith, Market, Farm, Dock and more.
 - **Jobs:** Workers chop, mine, gather, hunt, farm, fish, herd, cook, brew, smith and tan.
 - **Shifts:** Everyone has a day, an evening and a night, with a second job for those who want one and a guard on the night watch.
-- **Town roles:** Traders, Guards, Stewards, Priests and Bards keep the place running.
+- **Town roles:** Traders, Guards, Bailiffs, Apothecaries, Priests and Bards keep the place running.
 - **Shared storage:** Workers use your chests, with labels, private chests and stock amounts you set.
 - **Trading:** Market stock changes daily, and prices move as you buy and sell.
 - **Work camps:** Send crews by cart or ship to bring back ore, wood, goods or game. The camps grow as they're used.
@@ -104,9 +104,9 @@ what to leave alone.
 
 ![The Stock tab, with everything the settlement has in its chests](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-stock.jpg)
 
-A **Storehouse** has a list of what you want on hand. Anything you're short of shows at a glance.
+A **Storage site** has a list of what you want on hand. Anything you're short of shows at a glance.
 
-![A Storehouse list, with how much there is of each thing you want](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/storehouse-wanted.jpg)
+![A Storage site's list, with how much there is of each thing you want](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/storehouse-wanted.jpg)
 
 Your crafters won't burn through your bronze behind your back. When a guard wants a helmet, they ask. You pick which one,
 approve it, or let them wait.
@@ -261,7 +261,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Tank paths:** Bulwark blocks nearly everything, Vanguard charges out, Protector shields friends, and Holdfast gets back up once a fight.
 - **Archer paths:** Sharpshooter shoots from afar, Ranger keeps moving, Bowfighter shoots up close, and Spotter marks targets for the group.
 - **Mage paths:** Stormcaller hits crowds, Frostbinder pushes enemies back, Battlemage fights up close, and Spellguard shields hurt friends.
-- **Healer paths:** Medic heals sooner, Warder casts support more, Reviver raises the fallen faster, and Apothecary shares stamina and eitr meads.
+- **Healer paths:** Medic heals sooner, Warder casts support more, Reviver raises the fallen faster, and Cupbearer shares stamina and eitr meads.
 - **Prestige:** A level 20 villager can start again at level 5, keeping one path or swapping a trait, up to four times.
 
 ### Gear, food and body
@@ -292,10 +292,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Settlement stone:** Place it to claim an area with a range you can adjust, then run everything from its window.
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
+- **Renown:** Turn on `SettlementRenown` to raise tiers by what your settlement is known for. Bosses give the most, even those you beat before you founded it. Buildings in use, new jobs, good days, quests, raids held off and feasts give the rest. You can reach Town without a single boss, but it takes about three times as long. Off unless you choose it.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
-- **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Barracks, Smelter, Brewery, Dock, Religious site or Tannery.
+- **Building signs:** Hang a sign to make a building a House, Storage site, Apothecary, Tavern, Blacksmith, Tannery, Farm, Great Hall, Market, Dock, Barracks or Religious site.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.
 - **Shrine or church:** A Religious site can be a Nordic shrine or a church.
+- **Storehouse or stockyard:** A Storage site can be either. A stockyard needs no roof.
 - **Field and pen gates:** Fence in ground behind one of these gates to mark a crop field or an animal pen. The sign on the gate goes on the outside, showing the crop or animal you keep there.
 - **The Farm's own page:** See every field at a glance, set how many animals to keep, and choose what to compost.
 - **Compost:** Spare crops rot in a bin inside your Farm. Farmers spread the compost on the fields you choose, for a bigger harvest.
@@ -314,19 +316,19 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Gathering until it's full:** Workers bring in more of an item until every chest you've labelled for it is full. Without a labelled chest, they go on until no chest has room.
 - **Keep:** On the Stock tab, set how many of an item villagers must leave in the chests.
 - **Max:** Set how many of an item they craft before they stop. It doesn't limit gathering. Crafted items are off until you give them an amount.
-- **Auto-craft:** One switch sets every crafter in a settlement to work on their usual things. For cooks that's home dishes only, for brewers beers only. Off by default, so they make only what you've added or approved.
+- **Auto-craft:** One switch sets every crafter in a settlement to work on their usual things. Cooks make only home dishes and beers, brewers only beers. Off by default, so they make only what you've added or approved.
 - **Never make:** One click on the Stock tab stops villagers making or gathering an item, such as Queen's Jam.
 - **Finding things on the Stock tab:** Look by kind, or type a few letters. Drag a slider to set an amount.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
 - **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set. Nothing new gets made until you click Approve. Food needs no approval once you've made a Tavern menu.
-- **Building lists:** Tick what the Tavern cooks, the Brewery brews, the armory keeps and the Market sells. Without a Brewery, the Tavern has the list of meads.
+- **Building lists:** Tick what the Tavern cooks, the Apothecary brews, the armory keeps and the Market sells. Without an Apothecary, the Tavern has the list of drinks.
 - **Pickup chest:** Finished gear is set aside at the Blacksmith for the villager it was made for.
 
 ### Jobs
 
 - **Jobs open with your settlement:** Villagers take up a job once one of your settlements has reached the right tier.
 - **Three shifts:** Day lasts 16 minutes, evening 7 and night 7. Everyone sleeps through one of them.
-- **Evening jobs:** Eight jobs can be worked in the evening: Bard, Steward, Guard, Priest, Cook, Trader, Brewer and Herder. An evening job costs half a day's wage more.
+- **Evening jobs:** Nine jobs can be worked in the evening: Bard, Bailiff, Apothecary, Guard, Priest, Cook, Trader, Brewer and Herder. An evening job costs half a day's wage more.
 - **Night watch:** Only guards work at night, and they sleep by day. From Homestead on, three or more workers with nobody on the night watch are all unhappier.
 - **Who's willing:** Traits decide. Some villagers refuse an evening job or the night watch, some are keen, and the rest miss their evening off a little. The unhappy take their evenings back.
 - **Helping out:** A worker whose own job has nothing to do helps with another by day, one you can choose.
@@ -337,13 +339,14 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Farmer:** Prepares ground, plants, harvests and replants fenced fields.
 - **Fisher:** Catches fish with a rod and the right bait for the biome, near home or at a work camp. Out of bait, they make their own at the cauldron, once you've turned that bait on.
 - **Herder:** Feeds and breeds tame animals, collects and hatches eggs, empties beehives or birds' nests, and butchers only the surplus.
-- **Cook:** Makes the meals you've picked, sets the dining table and lays out feasts.
-- **Brewer:** Brews the beers or meads you've picked, then taps the barrels.
+- **Cook:** Makes the meals you've picked, sets the dining table and lays out feasts. With that done, they brew beer in the Tavern.
+- **Brewer:** Brews the beers or meads you've picked, in the Tavern or the Apothecary.
 - **Blacksmith:** Smelts ore, makes, upgrades, mends and recycles gear, and keeps fires fuelled.
 - **Tanner:** Makes and mends leather gear and other workbench items.
-- **Trader:** Runs your Market stall by day, in the evening or both, from a seat you can choose. Between customers they tidy up, take stock or do the accounts.
+- **Trader:** Keeps shop in your Market or at the Dock by day, in the evening or both, from a seat you can choose. Between customers they tidy up, take stock or do the accounts. They go first on trade voyages.
 - **Guard:** Patrols by day, in the evening or at night, tops up lights and answers calls for help.
-- **Steward:** Heals residents, collects coins, pays wages, mends buildings and trains people.
+- **Apothecary:** Heals residents, brews meads, then trains those who live off the land. Once a day they scout nearby. Berries, herbs, ore and dangers they find go on your map.
+- **Bailiff:** Keeps the treasury in the Great Hall, pays wages, mends buildings and trains your crafters, guards and traders.
 - **Priest:** Tends the Religious site, visits those who are grieving or unhappy, gives blessings and leads rites. Called a Godi at a shrine.
 - **Bard:** Plays music in the evening, and by day brings supplies and news to people.
 - **Patrol routes:** Set a guard's round from light to light, or let them plan their own.
@@ -391,7 +394,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Raid alarm:** In a raid, workers take cover and guards head for the trouble. You can also sound it yourself.
 - **Alarm for enemy crowds:** The alarm can also sound when many enemies gather outside a raid. Off by default.
 - **Calling the guards:** A worker in danger runs and calls for help.
-- **Raid omens:** The Steward or Priest may warn you at dusk that a raid is coming.
+- **Raid omens:** The Priest or Apothecary may warn you at dusk that a raid is coming.
 
 ### Daily life
 
@@ -426,7 +429,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Quest board:** Each player gets three new hunts or trophy quests a day, paid in coins. The tougher or rarer the creature, the better the pay.
 - **Elite quests:** One quest in three is for something dangerous, like a troll, a bear or a creature with two stars. It pays a bonus.
-- **Villager requests:** Experienced villagers post quests of their own once you have a Steward.
+- **Villager requests:** Experienced villagers post quests of their own once you have a Bailiff.
 - **Settlement saga:** A running history records your settlement's big moments.
 - **Bynames:** Villagers earn titles such as "the Unbroken" for surviving three raids.
 
@@ -450,4 +453,4 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Other mods' items:** Modded weapons, armor and food work, and traders can sell modded goods.
 - **Built-in support:** Works with Epic Loot, Better Archery, AzuAutoStore, Recycle_N_Reclaim, Useful Paths and several others.
 - **Tuning:** Performance modes, movable windows and editable lists let you adjust the mod.
-- **Admin commands:** Server admins can spawn a wanderer or set a villager's level.
+- **Admin commands:** Server admins can spawn a wanderer, set a villager's level or set a settlement's renown.

@@ -107,7 +107,7 @@ namespace Villagers
                 m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
 
         // armory gear and recycled materials go to the Blacksmith's chests first.
-        private static readonly RoleSign.Role[] s_smithStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Storehouse, RoleSign.Role.Smelter };
+        private static readonly RoleSign.Role[] s_smithStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Storehouse };
         private static readonly RoleSign.Role[] s_tannerStore = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse };
         private RoleSign.Role[] s_armoryStore => Type == Villager.JobType.Tanner ? s_tannerStore : s_smithStore;
         private bool m_armoryStoring;

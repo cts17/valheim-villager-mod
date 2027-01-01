@@ -60,11 +60,11 @@ namespace Villagers
             var goods = new List<Component>();
             var chests = new List<Component>();
             var chairs = new List<Chair>();
-            RoleSign market = Here.SignOf(RoleSign.Role.Market);
-            foreach (Piece p in market != null ? market.PiecesInside() : Here.Pieces)
+            RoleSign shop = TraderShop.ShopOf(V);
+            foreach (Piece p in shop != null ? shop.PiecesInside() : Here.Pieces)
             {
-                // without a Market only what's right by the stall, or they'd be too far off to trade
-                if (!p || Vector3.Distance(p.transform.position, stall) > (market != null ? 15f : 8f)) continue;
+                // without a shop only what's right by the stall, or they'd be too far off to trade
+                if (!p || Vector3.Distance(p.transform.position, stall) > (shop != null ? 15f : 8f)) continue;
                 if (!Mover.SameFloor(p.transform.position, stall) || Furniture.Skipped(V, p)) continue;
                 if (p.TryGetComponent(out Chair chair))
                 {

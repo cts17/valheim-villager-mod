@@ -28,7 +28,7 @@ namespace Villagers
 
         public static bool Open(RoleSign sign) => Open(sign, HasTrips(sign) ? Camps : Main);
 
-        /// <summary>On its list. The brewer's is on the Tavern's sign while there's no Brewery.</summary>
+        /// <summary>On its list. The drinks are on the Tavern's sign while there's no Apothecary.</summary>
         public static bool OpenList(RoleSign sign, RoleSign.Role list) => Open(sign, ListName(list));
 
         /// <summary>On one line of a tab (the building's own when none is given).</summary>
@@ -60,7 +60,7 @@ namespace Villagers
 
         /// <summary>The name of a list's tab, "" for a building without one.</summary>
         private static string ListName(RoleSign.Role r) =>
-            r == RoleSign.Role.Tavern ? "Menu" : r == RoleSign.Role.Brewery ? "Meads" : r == RoleSign.Role.Market ? "Goods" : r == RoleSign.Role.Storehouse ? "Wanted" : RoleSign.IsArmory(r) ? "Armory" : "";
+            r == RoleSign.Role.Tavern ? "Menu" : r == RoleSign.Role.Apothecary ? "Drinks" : r == RoleSign.Role.Market ? "Goods" : r == RoleSign.Role.Storehouse ? "Wanted" : RoleSign.IsArmory(r) ? "Armory" : "";
 
         protected override void Describe(Page page)
         {
@@ -68,7 +68,7 @@ namespace Villagers
             RoleSign.Role role = s.CurrentRole;
             var lists = new List<RoleSign.Role>();
             if (RoleSign.HasList(role)) lists.Add(role);
-            if (s.HoldsMeads) lists.Add(RoleSign.Role.Brewery);
+            if (s.HoldsMeads) lists.Add(RoleSign.Role.Apothecary);
             m_banner = SettlementBanner.FindCovering(s.transform.position);
             var tabs = new List<string> { Main };
             if (m_trips && HasTrips(s)) tabs.InsertRange(0, new[] { Camps, Ships });
@@ -80,8 +80,8 @@ namespace Villagers
             SettlementBanner stone = m_banner;
             page.Id = m_tab + role + (m_tab == Camps || m_tab == Ships ? Group : "");
             page.Icon = VillagerIcons.Building(role);
-            page.Title = s.BuildingName.Length > 0 ? s.BuildingName : RoleSign.RoleName(role);
-            page.Sub = (s.BuildingName.Length > 0 ? RoleSign.RoleName(role) + ", " : "") + (stone != null ? SettlementPanel.FromStone(s.transform.position - stone.transform.position) : "No settlement");
+            page.Title = s.BuildingName.Length > 0 ? s.BuildingName : s.KindName;
+            page.Sub = (s.BuildingName.Length > 0 ? s.KindName + ", " : "") + (stone != null ? SettlementPanel.FromStone(s.transform.position - stone.transform.position) : "No settlement");
             if (tabs.Count > 1)
                 foreach (string x in tabs) { string t = x; page.Tab(t, m_tab == t, () => { if (m_tab != t) { ClearFind(); m_tab = t; } }); }
 
@@ -108,11 +108,12 @@ namespace Villagers
         {
             RoleSign s = m_sign;
             RoleSign.Role role = s.CurrentRole;
-            bool tavern = role == RoleSign.Role.Tavern, shrine = role == RoleSign.Role.ReligiousSite, pickup = Pickup.HasPickup(s);
+            bool tavern = role == RoleSign.Role.Tavern, shrine = role == RoleSign.Role.ReligiousSite, store = role == RoleSign.Role.Storehouse, pickup = Pickup.HasPickup(s);
             List<Villager> guards = role == RoleSign.Role.Barracks ? Guards(stone) : new List<Villager>();
             var ids = new List<string> { "kind", "name", "size", "outline", "people" };
             if (tavern) { ids.Add("meals"); ids.Add("table"); }
             if (pickup) ids.Add("pickup");
+            if (store) ids.Add("store");
             if (shrine) { ids.Add("style"); ids.Add("gather"); if (VillagerConfig.SiteGrades.Value) ids.Add("grade"); if (Faith.ShieldOn) ids.Add("trophy"); }
             ids.AddRange(guards.Select(g => "g" + g.Zdo.m_uid));
             if (role == RoleSign.Role.Barracks && guards.Count == 0) ids.Add("noguard");
@@ -133,13 +134,14 @@ namespace Villagers
             List<string> who = Houses.ResidentNames(s);
             Line(page, "people", VillagerIcons.Find(VillagerIcons.Bed), "People", s.BedCount > 0 ? $"{who.Count}/{s.BedCount}" : "No beds", null, "Set beds on a villager's Work tab");
             WorkerRows(page, workers);
-            if (tavern || pickup || shrine || role == RoleSign.Role.Barracks) page.Left.Cap(role == RoleSign.Role.Barracks ? "Rounds" : RoleSign.RoleName(role));
+            if (tavern || pickup || shrine || store || role == RoleSign.Role.Barracks) page.Left.Cap(role == RoleSign.Role.Barracks ? "Rounds" : RoleSign.RoleName(role));
             if (tavern)
             {
                 Line(page, "meals", VillagerIcons.Find("CookedMeat|Tankard"), "Meals", s.MenuOnly ? "At the table" : "Anywhere", null, "Companions eat what they carry");
                 Line(page, "table", VillagerIcons.Find("piece:piece_table_oak|piece:piece_table"), "Dining table", s.TableCount > 0 ? s.TableCount == 1 ? "Yes" : s.TableCount.ToString() : "Missing", s.TableCount > 0 ? (Color?)null : KitLook.Needs, "Finer tables hold more");
             }
             if (pickup) Line(page, "pickup", VillagerIcons.Find("piece:piece_chest_wood"), "Pickup chest", Pickup.IsChosen(s) ? "Chosen" : "Nearest", null, "Finished gear waits here");
+            if (store) Line(page, "store", VillagerIcons.Building(role), "Style", s.KindName, null, "A Stockyard needs no roof");
             if (shrine)
             {
                 Line(page, "style", VillagerIcons.Building(role), "Style", s.Style == Faith.Style.Church ? "Church" : "Nordic shrine", null, $"Gathers every {Nth(VillagerConfig.GatherEvery.Value)} morning. Raises happiness".Replace("  ", " "));
@@ -222,6 +224,11 @@ namespace Villagers
                     b.Head(VillagerIcons.Building(role), "Style");
                     b.Row(VillagerIcons.Find("TrophyEikthyr|piece:guard_stone"), "Nordic shrine", "", "", s.Style == Faith.Style.Nordic, () => s.SetStyle(Me, Faith.Style.Nordic)).About = "Godi, Offering";
                     b.Row(VillagerIcons.Find("ui:Bell|Bell|Candle|Torch"), "Church", "", "", s.Style == Faith.Style.Church, () => s.SetStyle(Me, Faith.Style.Church)).About = "Priest, Service";
+                    break;
+                case "store":
+                    b.Head(VillagerIcons.Building(role), "Style");
+                    b.Row(VillagerIcons.Building(role), "Storehouse", "", "", !s.Stockyard, () => s.SetStockyard(Me, false)).About = "Under a roof";
+                    b.Row(VillagerIcons.Find("piece:wood_fence|piece:piece_wood_fence|Wood"), "Stockyard", "", "", s.Stockyard, () => s.SetStockyard(Me, true)).About = "In the open too";
                     break;
                 case "gather":
                     b.Head(VillagerIcons.Find("piece:fire_pit|Torch"), Faith.Titles(s.Style).Gathering, When());
@@ -313,6 +320,7 @@ namespace Villagers
             for (int i = 0; i < RoleSign.RoleTotal; i++)
             {
                 var r = (RoleSign.Role)i;
+                if (!RoleSign.Offered(r)) continue;
                 bool open = Tiers.RoleOpen(r, tier), on = s.CurrentRole == r;
                 Row w = b.Row(VillagerIcons.Building(r), RoleSign.RoleName(r), open ? "" : "At " + Tiers.Name(Tiers.RoleTier(r)), "", on, () =>
                 {

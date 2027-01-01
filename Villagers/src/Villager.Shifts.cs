@@ -216,7 +216,8 @@ namespace Villagers
             switch (job)
             {
                 case ShiftRules.Bard: return "won't play for a crowd";
-                case ShiftRules.Steward: return "no head for books";
+                case ShiftRules.Bailiff: return "no head for books";
+                case ShiftRules.Apothecary: return "no patience with the sick";
                 case ShiftRules.Guard: return "won't stand guard";
                 case ShiftRules.Trader: return "won't deal with strangers";
                 case ShiftRules.Brewer: return "dislikes mead";
@@ -349,7 +350,7 @@ namespace Villagers
 
         // ---------- in words ----------
 
-        /// <summary>"Farmer, Steward in the evening", for a panel.</summary>
+        /// <summary>"Farmer, Bailiff in the evening", for a panel.</summary>
         internal string ShiftText(bool help = true) => ShiftText(Shifts, help);
 
         internal static string ShiftText(ShiftRules.Slots s, bool help)

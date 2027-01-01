@@ -26,7 +26,7 @@ namespace Villagers
         private static MethodInfo s_applyDamage;
         private static bool s_finishing;
         private static readonly HashSet<Character> s_down = new HashSet<Character>();
-        /// <summary>Goes up each time a villager is seen going down, on any game: a resting steward gets up and looks.</summary>
+        /// <summary>Goes up each time a villager is seen going down, on any game: a resting Apothecary gets up and looks.</summary>
         public static int Fallen { get; private set; }
         private static readonly HashSet<Character> s_meantToDie = new HashSet<Character>(); // finished on purpose
 

@@ -20,7 +20,7 @@ namespace Villagers
         public string Key => Requests.KeyOf(From, Kind);
 
         public static string WorkerName(RequestKind k) =>
-            k == RequestKind.Gear ? "Blacksmith or Tanner" : k == RequestKind.Food ? "Cook" : "Brewer";
+            k == RequestKind.Gear ? "Blacksmith or Tanner" : k == RequestKind.Food ? "Cook" : "Brewer or Apothecary";
 
         public float MinutesWaiting => Mathf.Max(0f, (Orders.Now - Since) / (float)TimeSpan.TicksPerMinute);
 

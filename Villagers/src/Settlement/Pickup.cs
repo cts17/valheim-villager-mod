@@ -338,7 +338,7 @@ namespace Villagers
                         it.m_customData.TryGetValue(Pickup.K_ForName, out string who);
                         waiting.Add($"{Loc.Of(it.m_shared.m_name)} for {who ?? "a villager"}");
                     }
-            __result += $"\n<color=#bbbbbb>{RoleSign.RoleName(sign.CurrentRole)}'s pickup chest" +
+            __result += $"\n<color=#bbbbbb>{sign.KindName}'s pickup chest" +
                         (waiting.Count > 0 ? ": " + string.Join(", ", waiting) : "") + "</color>";
         }
     }

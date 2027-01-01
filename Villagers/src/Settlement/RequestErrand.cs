@@ -7,7 +7,7 @@ namespace Villagers
     /// <summary>
     /// A villager collects what they asked for themselves. Workers only put what they make into chests; a villager
     /// with an open request (a tool or armor, a meal or a food for a quick slot, a mead) walks to a chest holding something
-    /// that fills it (the Blacksmith's, Tavern's or Brewery's chests first, then any settlement chest), takes it and puts it
+    /// that fills it (the Blacksmith's, Tavern's or Apothecary's chests first, then any settlement chest), takes it and puts it
     /// on. A stronger armory piece swapped in: the old one is left in that same chest, marked for the smith to recycle.
     /// Gear set aside for them in the pickup chest is collected by the PickupErrand, as before.
     /// </summary>
@@ -23,7 +23,7 @@ namespace Villagers
         public RequestErrand(Villager v) { m_v = v; }
 
         private static RoleSign.Role RoleFor(RequestKind k) =>
-            k == RequestKind.Gear ? RoleSign.Role.Blacksmith : k == RequestKind.Food ? RoleSign.Role.Tavern : RoleSign.Role.Brewery;
+            k == RequestKind.Gear ? RoleSign.Role.Blacksmith : k == RequestKind.Food ? RoleSign.Role.Tavern : RoleSign.Role.Apothecary;
 
         private static int Take(RequestKind k) => k == RequestKind.Gear ? 1 : k == RequestKind.Food ? 3 : 2;
 

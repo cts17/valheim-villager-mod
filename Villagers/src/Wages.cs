@@ -10,7 +10,7 @@ namespace Villagers
     /// The hire price and day are noted when you hire them. With DailyWage above 0, each new game day a worker at a
     /// settlement is owed that many coins and takes them from the settlement's chests (a Market chest first). The coins
     /// are theirs: they leave the chests and aren't put back. What they can't find stays owed; once they're owed
-    /// WageStrikeDays days of wages they stop working until they're paid (a Steward who hasn't got to them by then isn't
+    /// WageStrikeDays days of wages they stop working until they're paid (a Bailiff who hasn't got to them by then isn't
     /// waited for: they take it themselves). Followers and waiting villagers earn nothing.
     /// You can also pay what's owed from your own coins, with the button in the villager panel.
     /// </summary>
@@ -55,7 +55,7 @@ namespace Villagers
         public static int Owed(Villager v) => v.IsValid ? v.Zdo.GetInt(K_Owed, 0) : 0;
         public static int Paid(Villager v) => v.IsValid ? v.Zdo.GetInt(K_Paid, 0) : 0;
 
-        /// <summary>The steward pays a worker in person; runs on the worker's owner.</summary>
+        /// <summary>The Bailiff pays a worker in person; runs on the worker's owner.</summary>
         internal const string PaidRpc = "VLG_Paid";
 
         internal static void RPC_Paid(Villager v, int coins)
@@ -87,7 +87,7 @@ namespace Villagers
             v.m_nview.InvokeRPC(PayRpc, pay);
         }
 
-        /// <summary>On the game that runs the villager. The chests or the steward may have paid them in the meantime, so
+        /// <summary>On the game that runs the villager. The chests or the Bailiff may have paid them in the meantime, so
         /// they take only what's still owed.</summary>
         internal static void RPC_Pay(Villager v, long sender, int coins)
         {
@@ -133,7 +133,7 @@ namespace Villagers
             }
             int owed = z.GetInt(K_Owed, 0);
             if (owed <= 0) return;
-            if (!PayRules.TakesOwn(v.Holds(Villager.JobType.Steward), StewardJob.Present(v.Center, v.Radius), OnStrike(v))) return; // the steward pays
+            if (!PayRules.TakesOwn(v.Holds(Villager.JobType.Bailiff), BailiffJob.Present(v.Center, v.Radius), OnStrike(v))) return; // the Bailiff pays
             int got = TakeCoins(v, owed);
             if (got <= 0) return;
             z.Set(K_Owed, owed - got);
@@ -147,9 +147,9 @@ namespace Villagers
             IEnumerable<Container> others = s.OtherPayChests(); // the last resort
             int Rank(Container c)
             {
-                if (!s.HasSigns) return 1;
+                if (!s.HasSigns) return 0;
                 RoleSign b = s.BuildingOfChest(c);
-                return b != null && b.CurrentRole == RoleSign.Role.Market ? 0 : b != null && b.CurrentRole == RoleSign.Role.Storehouse ? 1 : 2;
+                return b != null && b.CurrentRole == RoleSign.Role.Market ? 1 : b != null && b.CurrentRole == RoleSign.Role.Storehouse ? 2 : b != null && b.CurrentRole == RoleSign.Role.GreatHall ? 0 : 3;
             }
             int got = 0;
             foreach (Container c in chests.OrderBy(Rank).Concat(others).ToList())

@@ -54,17 +54,21 @@ namespace Villagers
                 return;
             }
             m_idled = false;
-            if (Busy && Time.time - m_lastProgress > VillagerConfig.GiveUpSeconds.Value)
-            {
-                GiveUps++;
-                JobReport.Problem(V, $"gave up on {BusyWith}: no work done for {VillagerConfig.GiveUpSeconds.Value:0} s (left alone for 2 minutes)", true);
-                Abandon();
-                Progress();
-            }
+            GiveUpWhenStuck();
             Tick(dt);
             if (!m_idled && !Waiting) { V.IdleSince = -1f; JobReport.Working(V); StopIdleLife(); }
             // what the job is on, and the stuck watcher
             JobReport.Watch(V, Busy ? BusyWith : null, WatchPos, Time.time - m_lastProgress, m_idled);
+        }
+
+        /// <summary>Drops what the job is on when nothing has come of it for too long. A job run as part of another asks this itself.</summary>
+        protected void GiveUpWhenStuck()
+        {
+            if (!Busy || Time.time - m_lastProgress <= VillagerConfig.GiveUpSeconds.Value) return;
+            GiveUps++;
+            JobReport.Problem(V, $"gave up on {BusyWith}: no work done for {VillagerConfig.GiveUpSeconds.Value:0} s (left alone for 2 minutes)", true);
+            Abandon();
+            Progress();
         }
 
         /// <summary>Where the job is heading, for the report's distance (the current target, else where it last walked to).</summary>

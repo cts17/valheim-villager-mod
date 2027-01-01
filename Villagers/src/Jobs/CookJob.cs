@@ -13,10 +13,13 @@ namespace Villagers
     /// Every kind of station: the cooking station, iron cooking station, stone oven and any other station that
     /// cooks (fuel, raw food, taking food off), and the cauldron and food preparation table for every food the owner knows,
     /// including the dough and uncooked pies the oven bakes.
+    /// With the meals seen to, it brews beer in the Tavern.
     /// </summary>
     internal class CookJob : VillagerJob
     {
-        public CookJob(Villager v) : base(v) { }
+        public CookJob(Villager v) : base(v) { m_brew = new BrewerJob(v, RoleSign.Role.Tavern); }
+
+        private readonly BrewerJob m_brew; // beer, in the Tavern, once the meals are seen to
         public override Villager.JobType Type => Villager.JobType.Cook;
 
         private enum Kind { TakeOff, AddRaw, AddFuel }
@@ -187,6 +190,7 @@ namespace Villagers
             {
                 if (StoreWhenIdle(dt, IsOutput)) return;
                 if (CraftTick(dt, PlanMeal)) return;
+                if (FoodOn() == null && m_brew.Help(dt)) return;
                 Idle(!m_hadStation ? (m_tavernOnly ? "needs a cooking station in the Tavern" : "needs a cooking station here")
                     : m_why.Length > 0 ? m_why + (m_mealWhy.Length > 0 ? "; " + m_mealWhy : "") : "waiting for food to cook", dt);
                 return;
@@ -456,6 +460,12 @@ namespace Villagers
         protected override bool Busy => m_task != null || Crafting;
         protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a cooking station";
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Tavern, RoleSign.Role.Storehouse };
+
+        public override void Leave()
+        {
+            m_brew.Leave();
+            base.Leave();
+        }
 
         protected override void Abandon()
         {

@@ -10,7 +10,7 @@ namespace Villagers
     {
         private static readonly RequestKind[] Kinds = { RequestKind.Gear, RequestKind.Food, RequestKind.Mead };
         private static readonly string[] KindIds = { "gear", "food", "mead" };
-        private static readonly string[] KindTags = { "Blacksmith, Tanner", "Cook", "Brewer" };
+        private static readonly string[] KindTags = { "Blacksmith, Tanner", "Cook", "Brewer, Apothecary" };
 
         private List<VillagerRequest> Asked(RequestKind k) => Requests.Ranked(Center, Radius, k);
         private bool WaitsForYou(Settlement place, VillagerRequest q) =>
@@ -47,7 +47,7 @@ namespace Villagers
             {
                 Villager.JobType job = kind == 0 ? Villager.JobType.Blacksmith : kind == 1 ? Villager.JobType.Cook : Villager.JobType.Brewer;
                 if (m_talker != null && m_talker.IsValid) page.Mid.Text(UiKit.Col(KitLook.HexTitle, Talk(m_talker, by[Kinds[kind]])));
-                else if (!People().Any(v => v.CurrentMode == Villager.Mode.Work && (v.Holds(job) || (kind == 0 && v.Holds(Villager.JobType.Tanner)))))
+                else if (!People().Any(v => v.CurrentMode == Villager.Mode.Work && (v.Holds(job) || (kind == 0 && v.Holds(Villager.JobType.Tanner)) || (kind == 2 && v.Holds(Villager.JobType.Apothecary)))))
                     page.Mid.Text(UiKit.Col(KitLook.HexNeeds, $"No {VillagerRequest.WorkerName(Kinds[kind])} here"));
             }
             if (wait.Count > 0) Hugin.Tip(Hugin.Requests);

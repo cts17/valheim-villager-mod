@@ -327,7 +327,7 @@ namespace Villagers
         private void Signs(List<Issue> l, Settlement place)
         {
             if (!place.HasRole(RoleSign.Role.Storehouse))
-                l.Add(Plain("store", "piece:piece_chest_wood", "No Storehouse", "", "Hang a sign by your chests: Storehouse", ""));
+                l.Add(Plain("store", "piece:piece_chest_wood", "No Storage site", "", "Hang a sign by your chests: Storage site", ""));
             RoleSign tavern = place.SignOf(RoleSign.Role.Tavern);
             if (tavern == null)
                 l.Add(Plain("tavern", "Tankard", "No Tavern", "No menu", "Hang a sign by your cauldron: Tavern", "Adds a menu, dining table, evenings"));
@@ -425,12 +425,23 @@ namespace Villagers
             int n = t + 1; // the next one: what it adds is on the mouseovers
             string next = top ? "" : $"As a {Tiers.Name(n)}: ";
             b.Head(VillagerIcons.Piece(SettlementBanner.PrefabName), Tiers.Name(t), $"Tier {t + 1}/{Tiers.Top + 1}");
-            if (top) b.More("Each boss adds workers");
+            if (top && !Renown.On) b.More("Each boss adds workers");
             Fact workers = b.Fact("Workers", Tiers.WorkerCap(t).ToString()), range = b.Fact("Range", $"{Tiers.RangeCap(t):0} m");
             if (!top)
             {
                 workers.About = next + Tiers.WorkerCap(n);
                 range.About = next + $"{Tiers.RangeCap(n):0} m";
+            }
+            if (Renown.On)
+            {
+                int low = Renown.NewcomersWant(m_banner);
+                Fact rep = b.Fact("Renown", Renown.Of(m_banner).ToString(), low > 0 ? KitLook.Bad : (Color?)null);
+                rep.About = (low > 0 ? $"No newcomers under {low}\n" : "") + Renown.Earns();
+                b.Fact("Bosses", Renown.BossesBeaten(out string beaten)).About = beaten;
+                b.Fact("Buildings", Renown.Buildings(m_banner, out string built)).About = built;
+                b.Fact("Jobs", Renown.Jobs(m_banner, out string jobsHeld)).About = jobsHeld;
+                b.Fact("Each day", Renown.EachDay(m_banner, out string life)).About = life;
+                b.Fact("Deeds", Renown.Season(m_banner)).About = Renown.SeasonAbout();
             }
             if (Needs.On)
             {
@@ -443,7 +454,7 @@ namespace Villagers
             var jobs = new List<string>();
             for (int j = 0; j < Villager.JobCount; j++) if (Villager.Offered(j) && Tiers.JobTier((Villager.JobType)j) == n) jobs.Add(Villager.JobName((Villager.JobType)j));
             var roles = new List<string>();
-            for (int r = 0; r < RoleSign.RoleTotal; r++) if (Tiers.RoleTier((RoleSign.Role)r) == n) roles.Add(RoleSign.RoleName((RoleSign.Role)r));
+            for (int r = 0; r < RoleSign.RoleTotal; r++) if (RoleSign.Offered((RoleSign.Role)r) && Tiers.RoleTier((RoleSign.Role)r) == n) roles.Add(RoleSign.RoleName((RoleSign.Role)r));
             if (jobs.Count + roles.Count > 0) b.Cap($"As a {Tiers.Name(n)}");
             if (jobs.Count > 0) b.Fact("Jobs", string.Join(", ", jobs));
             if (roles.Count > 0) b.Fact("Buildings", string.Join(", ", roles));

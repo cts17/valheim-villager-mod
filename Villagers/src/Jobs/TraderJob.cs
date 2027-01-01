@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Sits at its seat in the Market, or stands at the Market sign or banner, and sells to anyone who presses E on them.
+    /// Sits at its seat in the Market or at the Dock, or stands at the sign there or the banner, and sells to anyone who presses E on them.
     /// Between customers they look after the shop (ShopLife).
     /// Coins other players pay end up in the villager's pack, and this job carries them to a chest.
     /// </summary>
@@ -16,8 +16,8 @@ namespace Villagers
 
         private static bool IsCoins(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == "Coins";
 
-        // Coins go to the treasury: a Market chest, then the Storehouse.
-        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Market, RoleSign.Role.Storehouse };
+        // Coins go to the treasury: a Great Hall chest, then the Market's, then the Storage site's.
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.GreatHall, RoleSign.Role.Market, RoleSign.Role.Storehouse };
 
         public override void Tick(float dt)
         {
@@ -28,11 +28,11 @@ namespace Villagers
                 if (HandleStore(dt, IsCoins, true)) return;
             }
 
-            // at its seat (a chair in the Market) if it has one; else in front of the Market sign, else at the banner.
+            // at its seat (a chair in its shop) if it has one; else in front of the shop's sign, else at the banner.
             // At night the daily routine sends it home to bed.
             Chair seat = Seats.SeatOf(V);
             Component spot = seat;
-            if (spot == null) spot = Settlement.For(V.Center, V.Radius).SignOf(RoleSign.Role.Market); // no LINQ
+            if (spot == null) spot = TraderShop.ShopOf(V);
             if (spot == null) spot = SettlementBanner.FindAtHome(V.HomePos);
             Vector3 stand = seat != null ? seat.transform.position : spot ? spot.transform.position + spot.transform.forward * 2f : V.Center;
             if (ShopLife(stand, dt)) { NewTrip(); return; }

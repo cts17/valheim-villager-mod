@@ -74,7 +74,7 @@ namespace Villagers
             var l = new List<Choice>();
             Add(l, true, "", 6);
             Add(l, f.Contains("a:strong") || f.Contains("a:confident"), "flex", 3);
-            Add(l, f.Contains("a:thrifty") || f.Contains("a:greedy") || f.Contains("a:job:trader") || f.Contains("a:job:steward"), "count", 4);
+            Add(l, f.Contains("a:thrifty") || f.Contains("a:greedy") || f.Contains("a:job:trader") || f.Contains("a:job:bailiff"), "count", 4);
             Add(l, f.Contains("a:impatient") || f.Contains("a:grumpy") || low, "shrug", 3);
             Add(l, f.Contains("a:happy") && !low, "vibe", 3);
             Add(l, f.Contains("bard") && !low, "vibe", 6);

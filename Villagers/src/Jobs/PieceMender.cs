@@ -4,13 +4,13 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The steward's upkeep of the settlement's buildings: finds damaged building pieces (a slice of them a run) and
+    /// The Bailiff's upkeep of the settlement's buildings: finds damaged building pieces (a slice of them a run) and
     /// fixes them, nearest first. Gear is the Blacksmith's and the Tanner's (only once it's broken).
     /// </summary>
     internal class PieceMender : VillagerJob
     {
         public PieceMender(Villager v) : base(v) { }
-        public override Villager.JobType Type => Villager.JobType.Steward;
+        public override Villager.JobType Type => Villager.JobType.Bailiff;
 
         private WearNTear m_visit;
         private WearNTear m_mendFor;
@@ -76,7 +76,7 @@ namespace Villagers
         private void StartScan()
         {
             // the damaged pieces are looked for a slice at a time (StepScan): in one go, over some 10,000 pieces,
-            // it took the steward 70 to 100 ms in one frame.
+            // it took the Bailiff 70 to 100 ms in one frame.
             m_scan = Settlement.For(V.Center, V.Radius).PiecesWith<WearNTear>();
             m_scanI = 0;
             m_scanBest = null;

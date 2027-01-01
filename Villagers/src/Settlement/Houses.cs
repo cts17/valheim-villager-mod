@@ -95,15 +95,24 @@ namespace Villagers
         }
 
         /// <summary>
-        /// The building a job works in, whose beds its workers sleep in first (a smith over the forge, a cook
-        /// above the tavern). Null for jobs without one (they sleep in a House).
+        /// The buildings a job works in, whose beds its workers sleep in first (a smith over the forge, a cook
+        /// above the tavern). The job's own comes first.
         /// </summary>
-        public static RoleSign.Role? WorkRole(Villager.JobType j) => JobInfo.Of(j).WorkRole;
+        public static RoleSign.Role[] WorkRoles(Villager.JobType j) => JobInfo.Of(j).WorkRoles;
+
+        public static bool WorksIn(Villager.JobType j, RoleSign.Role r) => System.Array.IndexOf(WorkRoles(j), r) >= 0;
+
+        /// <summary>The building a job works in here: of its own kind, else of the next kind it works in. Null when none stands.</summary>
+        public static RoleSign WorkSign(Settlement s, Villager.JobType j)
+        {
+            if (s == null) return null;
+            foreach (RoleSign.Role r in WorkRoles(j)) { RoleSign sign = s.SignOf(r); if (sign != null) return sign; }
+            return null;
+        }
 
         /// <summary>A work building whose beds its workers may have.</summary>
         public static bool IsWorkBedRole(RoleSign.Role r) =>
-            r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Tannery || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
-            || r == RoleSign.Role.Farm || r == RoleSign.Role.Market || r == RoleSign.Role.ReligiousSite;
+            !IsHomeRole(r);
 
         /// <summary>The building holding a villager bed: a House or Barracks, or a work building.</summary>
         public static RoleSign BedBuildingAt(Vector3 pos)
@@ -122,14 +131,13 @@ namespace Villagers
             RoleSign s = BedBuildingAt(b.transform.position);
             if (s == null) return false;
             if (IsHomeRole(s.CurrentRole) || s.CurrentRole == RoleSign.Role.Tavern) return true;
-            return v != null && WorkRole(v.MainJob) == s.CurrentRole;
+            return v != null && WorksIn(v.MainJob, s.CurrentRole);
         }
 
         private static bool InWorkBuilding(Villager v, Bed b)
         {
-            RoleSign.Role? r = WorkRole(v.MainJob);
             RoleSign s = b != null ? BedBuildingAt(b.transform.position) : null;
-            return r.HasValue && s != null && s.CurrentRole == r.Value;
+            return s != null && WorksIn(v.MainJob, s.CurrentRole);
         }
 
         // ---------- keeping each villager housed (runs on whoever runs the villager) ----------
@@ -179,7 +187,7 @@ namespace Villagers
 
             // a free bed in the building where it works comes first, even for a villager already housed, but not over the bed
             // you gave them.
-            if (bed != null && !v.Zdo.GetBool(K_BedPlaced, false) && !InWorkBuilding(v, bed) && WorkRole(v.MainJob).HasValue)
+            if (bed != null && !v.Zdo.GetBool(K_BedPlaced, false) && !InWorkBuilding(v, bed))
             {
                 Bed better = FindFreeBed(v, true);
                 if (better != null)
@@ -225,7 +233,7 @@ namespace Villagers
             return ++v.m_bedLost >= 2;
         }
 
-        private static bool WorksInTavern(Villager v) => WorkRole(v.MainJob) == RoleSign.Role.Tavern;
+        private static bool WorksInTavern(Villager v) => WorksIn(v.MainJob, RoleSign.Role.Tavern);
 
         /// <summary>The bed they'd rather have (BedRules). workOnly: only where they work; movingOut: for a guest leaving the Tavern.</summary>
         public static Bed FindFreeBed(Villager v, bool workOnly = false, bool movingOut = false)
@@ -233,7 +241,6 @@ namespace Villagers
             if (!Kept.Ready) return null; // who has which bed isn't known yet
             Settlement s = Settlement.For(v.Center, v.Radius);
             bool guard = v.MainJob == Villager.JobType.Guard;
-            RoleSign.Role? work = WorkRole(v.MainJob);
             // one plain pass, each bed's building looked up once.
             // By BedRules' order, then the nearest.
             Bed best = null;
@@ -245,7 +252,7 @@ namespace Villagers
                 if (b == null || PlayerOwned(b)) continue;
                 RoleSign home = BedBuildingAt(b.transform.position);
                 if (home == null) continue;
-                bool inWork = work.HasValue && home.CurrentRole == work.Value;
+                bool inWork = WorksIn(v.MainJob, home.CurrentRole);
                 if (workOnly && !inWork) continue;
                 bool tavern = home.CurrentRole == RoleSign.Role.Tavern;
                 int rank = BedRules.Rank(inWork, IsHomeRole(home.CurrentRole), home.CurrentRole == RoleSign.Role.Barracks, guard, tavern);
@@ -321,7 +328,7 @@ namespace Villagers
         {
             if (home == null) return "a house";
             string role = home.CurrentRole == RoleSign.Role.Barracks ? "the Barracks" : home.CurrentRole == RoleSign.Role.House ? "a House"
-                : "the " + RoleSign.RoleName(home.CurrentRole); // a work building
+                : "the " + home.KindName; // a work building
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
         }
 
@@ -467,7 +474,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>The trader's seat. K on your trader, then E on a chair in the Market.</summary>
+    /// <summary>The trader's seat. K on your trader, then E on a chair in the Market or the Dock.</summary>
     internal static class Seats
     {
         public static Chair SeatOf(Villager v)
@@ -476,10 +483,11 @@ namespace Villagers
             return Net.Find<Chair>(ZdoLinks.Get(v.Zdo, Villager.K_Seat));
         }
 
-        public static bool InMarket(Component c)
+        /// <summary>In a building a trader keeps shop in: the Market or the Dock.</summary>
+        public static bool InShop(Component c)
         {
             RoleSign s = RoleSign.Owning(c.transform.position);
-            return s != null && s.CurrentRole == RoleSign.Role.Market;
+            return s != null && Houses.WorksIn(Villager.JobType.Trader, s.CurrentRole);
         }
 
         public static Villager OwnerOf(Chair c)
@@ -501,9 +509,9 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, "Traders only");
                 return true;
             }
-            if (!InMarket(chair))
+            if (!InShop(chair))
             {
-                p.Message(MessageHud.MessageType.Center, "Not in the Market");
+                p.Message(MessageHud.MessageType.Center, "Not in a Market or Dock");
                 return true;
             }
             v.RequestSeat(Houses.IdOf(chair));
@@ -532,7 +540,7 @@ namespace Villagers
             Villager o = Seats.OwnerOf(__instance);
             if (o != null) __result += $"\n<color=#bbbbbb>{o.VName}'s trading seat</color>";
             Villager moving = Houses.Moving;
-            if (moving != null && moving.Holds(Villager.JobType.Trader) && Seats.InMarket(__instance))
+            if (moving != null && moving.Holds(Villager.JobType.Trader) && Seats.InShop(__instance))
                 __result += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] {moving.VName}'s seat";
         }
     }

@@ -210,6 +210,7 @@ namespace Villagers
 # heather, berry, walnut, undyed), or #rrggbb). A colour recolours the piece's main colour only.
 # 'none' shows nothing there. '-' shows their real gear.
 # Several choices with | between them: each villager keeps one. 'man' or 'woman' after a piece says who wears it.
+# Healer is what the Apothecary wears, Steward what the Bailiff wears.
 # Edits are read while you play. In multiplayer the server's file counts.
 
 settings:

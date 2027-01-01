@@ -189,7 +189,7 @@ namespace Villagers
                 if (col == null) continue;
                 Component c = m_what == What.Bed ? (Component)col.GetComponentInParent<Bed>() : col.GetComponentInParent<Chair>();
                 if (c == null || Houses.IdOf(c).IsNone()) continue;
-                if (m_what == What.Bed ? Houses.BedBuildingAt(c.transform.position) == null : !Seats.InMarket(c)) continue;
+                if (m_what == What.Bed ? Houses.BedBuildingAt(c.transform.position) == null : !Seats.InShop(c)) continue;
                 seen.Add(c);
             }
             return seen.OrderBy(Building).ThenBy(c => Vector3.Distance(c.transform.position, stone.transform.position)).ToList();

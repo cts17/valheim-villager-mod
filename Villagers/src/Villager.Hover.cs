@@ -737,7 +737,7 @@ namespace Villagers
                 case JobType.Blacksmith:
                 case JobType.Tanner: kind = RequestKind.Gear; return true;
                 case JobType.Cook: kind = RequestKind.Food; return true;
-                case JobType.Brewer: kind = RequestKind.Mead; return true;
+                case JobType.Brewer: case JobType.Apothecary: kind = RequestKind.Mead; return true;
                 default: return false;
             }
         }

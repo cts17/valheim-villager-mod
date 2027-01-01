@@ -297,8 +297,8 @@ namespace Villagers
         private void Evening(float dt)
         {
             // a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
-            // a warning of tomorrow's raid (the steward's, or the Priest's where there is one at work).
-            if (V.Holds(Villager.JobType.Priest) || (V.Holds(Villager.JobType.Steward) && !PriestJob.Present(V.Center, V.Radius))) Omens.Evening(V);
+            // a warning of tomorrow's raid (the Apothecary's, or the Priest's where there is one at work).
+            if (V.Holds(Villager.JobType.Priest) || (V.Holds(Villager.JobType.Apothecary) && !PriestJob.Present(V.Center, V.Radius))) Omens.Evening(V);
             // the Priest's dusk rite at the Religious site, and the Bard's evening at the Tavern.
             if (V.Holds(Villager.JobType.Priest) && PriestJob.Rite(V, dt, out string rite)) { Say(rite, "rite"); return; }
             if (V.OnDuty(Villager.JobType.Bard) && BardJob.Perform(V, dt, out string playing)) { Say(playing, "playing"); return; }

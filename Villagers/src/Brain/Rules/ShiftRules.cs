@@ -16,7 +16,7 @@ namespace Villagers
         public const int Unset = -9;
 
         public const int Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Trader = 5, Farmer = 6, Cook = 7, Blacksmith = 9, Hunter = 10,
-            Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Tanner = 16, Priest = 17, Bard = 18;
+            Fisher = 11, Keeper = 12, Brewer = 13, Bailiff = 14, Apothecary = 15, Tanner = 16, Priest = 17, Bard = 18;
 
         public enum Part { Day, Evening, Night }
 
@@ -38,12 +38,16 @@ namespace Villagers
         // ---------- which jobs go where ----------
 
         /// <summary>The jobs that can be done in the evening, in the order they're offered.</summary>
-        public static readonly int[] EveningJobs = { Bard, Steward, Guard, Priest, Cook, Trader, Brewer, Keeper };
+        public static readonly int[] EveningJobs = { Bard, Bailiff, Apothecary, Guard, Priest, Cook, Trader, Brewer, Keeper };
 
         public static bool InEvening(int job) => Array.IndexOf(EveningJobs, job) >= 0;
 
         /// <summary>The jobs that make things: they can have a job to help with, and be one.</summary>
         public static readonly int[] Makers = { Woodcutter, Miner, Gatherer, Blacksmith, Farmer, Cook, Hunter, Fisher, Keeper, Brewer, Tanner };
+
+        /// <summary>Whom a Bailiff trains, and whom an Apothecary does: between them every other job, each once.</summary>
+        public static readonly int[] BailiffTrains = { Blacksmith, Bard, Guard, Tanner, Woodcutter, Miner, Trader };
+        public static readonly int[] ApothecaryTrains = { Gatherer, Fisher, Farmer, Keeper, Priest, Hunter, Brewer, Cook };
 
         public static bool IsMaker(int job) => Array.IndexOf(Makers, job) >= 0;
 
@@ -167,14 +171,15 @@ namespace Villagers
 
         private static readonly KeyValuePair<int, string>[] s_keen =
         {
-            K(Bard, "Sociable"), K(Bard, "Cheerful"), K(Steward, "Mentor"), K(Steward, "Intelligent"),
+            K(Bard, "Sociable"), K(Bard, "Cheerful"), K(Bailiff, "Mentor"), K(Bailiff, "Intelligent"),
+            K(Apothecary, "Mentor"), K(Apothecary, "Patient"), K(Apothecary, "Intelligent"),
             K(Guard, "Protective"), K(Guard, "Confident"), K(Guard, "Tough"), K(Priest, "Patient"), K(Cook, "Glutton"),
             K(Trader, "Thrifty"), K(Trader, "Greedy"), K(Brewer, "HeavyDrinker"), K(Keeper, "Curious"),
         };
 
         private static readonly KeyValuePair<int, string>[] s_refuse =
         {
-            K(Bard, "Loner"), K(Bard, "Grumpy"), K(Steward, "Impatient"), K(Guard, "Nervous"), K(Guard, "Frail"),
+            K(Bard, "Loner"), K(Bard, "Grumpy"), K(Bailiff, "Impatient"), K(Apothecary, "Impatient"), K(Guard, "Nervous"), K(Guard, "Frail"),
             K(Trader, "Loner"), K(Brewer, "Teetotal"),
         };
 

@@ -92,8 +92,8 @@ namespace Villagers
             k.Add(t, "home a:job:keeper", "A: The big sow knows her name now.", "B: What's her name?", "A: I'd rather not say. It was yours first. {>laugh}");
             k.Add(t, "home a:job:brewer", "A: Give it two more days in the barrel.", "B: And then it's ready?", "A: Then it's safe. Ready is another matter. {shrug}");
             k.Add(t, "home b:job:brewer", "A: How's the mead coming, <b>?", "B: It's thinking.", "A: Thinking about what?", "B: Whether you deserve it. {laugh}");
-            k.Add(t, "home a:job:healer", "A: Let me see that hand.", "B: It's nothing.", "A: That's what the last one said. He's called Lefty now. {point} {>nonono}");
-            k.Add(t, "home a:job:steward", "A: By my count we're short eleven planks.", "B: How do you know?", "A: Because I counted. Twice. {count}", "B: You need a pastime, <a>.");
+            k.Add(t, "home a:job:apothecary", "A: Let me see that hand.", "B: It's nothing.", "A: That's what the last one said. He's called Lefty now. {point} {>nonono}");
+            k.Add(t, "home a:job:bailiff", "A: By my count we're short eleven planks.", "B: How do you know?", "A: Because I counted. Twice. {count}", "B: You need a pastime, <a>.");
             k.Add(t, "home a:job:gatherer", "A: Found a whole hillside of blueberries.", "B: Where are they?", "A: The hillside's still there. {shrug} {>laugh}");
             k.Add(t, "home a:job:stoker", "A: Kilns want feeding, fires want feeding. Nobody asks if I want feeding.", "B: Do you want feeding, <a>?", "A: ...Yes. Thank you. {thumbsup}");
             k.Add(t, "home a:job:trader", "A: Sold a man his own hat today.", "B: You did not.", "A: He was very pleased with it. {laugh}");

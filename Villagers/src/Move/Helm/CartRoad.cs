@@ -138,7 +138,7 @@ namespace Villagers
             if (line.Length - w.Along < 3f)
             {
                 if (!home || !Yard(z, line, out Vector3 yard)) { v.StopMoving(); return; } // the cart comes in behind
-                v.SetStatus("bringing the cart to the Storehouse");
+                v.SetStatus("bringing the cart to the Storage site");
                 v.MoveTo(yard, 0.8f, dt);
                 return;
             }

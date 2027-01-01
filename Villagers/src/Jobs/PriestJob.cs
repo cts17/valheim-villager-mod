@@ -18,7 +18,7 @@ namespace Villagers
     ///  - The gathering: every GatherEvery days, in the first hour after waking, the residents walk to the site instead of
     ///    starting work. Each gains GatherCheer happiness; players standing at the site are blessed for free.
     ///  - At dusk the Priest holds a rite at the site, which raises the settlement's fallen for free (see Respawner).
-    ///  - A steward heals residents SiteHealing times faster inside the site.
+    ///  - An Apothecary heals residents SiteHealing times faster inside the site.
     ///  - The site has a grade (FaithRules.Grade), by its centerpiece, lights, seats and decoration: a better one makes the
     ///    gathering cheer more and the blessing last longer. The leading Priest looks it over, and it's kept on the sign.
     ///  - A boss's trophy on an item stand in the site can be dedicated: picked in the sign's window, done by the leading
@@ -69,7 +69,7 @@ namespace Villagers
             return s != null ? s.Style : Style.Nordic;
         }
 
-        /// <summary>How many times faster a steward heals someone standing here.</summary>
+        /// <summary>How many times faster an Apothecary heals someone standing here.</summary>
         public static float HealingAt(Vector3 pos)
         {
             RoleSign b = RoleSign.Owning(pos);
@@ -613,7 +613,7 @@ namespace Villagers
     /// The Priest (Godi at a Nordic shrine). Tends the Religious site: keeps its fires lit from the settlement's
     /// chests (the site's own first), goes to see whoever needs them (the round: the grieving, rivals, the unhappy; whom is
     /// up to FaithRules), and stands at its focal point between visits. Players get a blessing from them (Faith.Bless); they
-    /// lead the gathering every few mornings, read the omens at dusk in place of the steward, and hold the dusk rite that
+    /// lead the gathering every few mornings, read the omens at dusk in place of the Apothecary, and hold the dusk rite that
     /// raises the settlement's fallen. With more than one Priest, the one with the lowest id leads and the others tend.
     /// </summary>
     internal class PriestJob : VillagerJob

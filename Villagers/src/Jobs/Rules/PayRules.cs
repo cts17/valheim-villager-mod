@@ -4,9 +4,9 @@ namespace Villagers
     internal static class PayRules
     {
         /// <summary>
-        /// With a Steward in the settlement, workers wait to be paid in person. One who has stopped working over it doesn't:
-        /// the Steward missed them for days (asleep, busy with the hurt, no way through), so they help themselves.
+        /// With a Bailiff in the settlement, workers wait to be paid in person. One who has stopped working over it doesn't:
+        /// the Bailiff missed them for days (asleep, no way through), so they help themselves.
         /// </summary>
-        public static bool TakesOwn(bool isSteward, bool stewardThere, bool onStrike) => isSteward || !stewardThere || onStrike;
+        public static bool TakesOwn(bool isBailiff, bool bailiffThere, bool onStrike) => isBailiff || !bailiffThere || onStrike;
     }
 }

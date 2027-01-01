@@ -24,7 +24,7 @@ namespace Villagers
     /// Each player's quests and progress are kept on their own character (Player.m_customData, saved with it), one entry per
     /// board, so players never share or overwrite each other's quests. Only that player's game reads or writes them; the
     /// board itself stores nothing but its face text and a lasting id those entries go by.
-    /// While a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
+    /// While a Bailiff works in the settlement, each worker above level 10 asks for a quest from the biome the
     /// player is working towards, once a game day (StewardQuests).
     /// Two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its size, and by its creature's
     /// health, strongest hit and rarity (QuestRules; QuestCoinMultiplier, from the world like a trader's) and cheers every worker up a little (QuestHappiness). A
@@ -57,7 +57,7 @@ namespace Villagers
             public int Count;      // a hunt: the player's kill count when it was offered; a trophy quest: trophies handed over
             public int Tier;       // the biome it's from (0 Meadows .. 7 Deep North)
             public bool Taken;     // on offer until the player takes it; only a taken quest counts kills or can be abandoned
-            public string By;      // the worker who asked for it (a Steward's settlement), or empty
+            public string By;      // the worker who asked for it (a Bailiff's settlement), or empty
             public bool Live => !string.IsNullOrEmpty(Target) && Amount > 0;
         }
 
@@ -334,7 +334,7 @@ namespace Villagers
         private static int Progressing(Player p) => Mathf.Clamp(LastBoss(p) + 1, 0, QuestRules.Hunts.Length - 1);
 
         /// <summary>
-        /// While a Steward works in this board's settlement, each worker above level 10 asks for one quest a game day, from
+        /// While a Bailiff works in this board's settlement, each worker above level 10 asks for one quest a game day, from
         /// the biome the player is working towards. Their quest stays until it's done or abandoned, beside the daily ones.
         /// True when one was added. Who asked on which day is kept with the player's quests here.
         /// </summary>
@@ -345,7 +345,7 @@ namespace Villagers
             if (banner == null) return false;
             Vector3 home = banner.transform.position;
             List<Villager> workers = Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.IsValid && v.CurrentMode == Villager.Mode.Work).ToList();
-            if (!workers.Any(v => v.Holds(Villager.JobType.Steward))) return false;
+            if (!workers.Any(v => v.Holds(Villager.JobType.Bailiff))) return false;
             string key = Key + "_asked";
             var days = new Dictionary<string, long>();
             if (p.m_customData.TryGetValue(key, out string s))
@@ -654,6 +654,7 @@ namespace Villagers
             Vector3 home = banner != null ? banner.transform.position : transform.position;
             Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}");
             Supplies.Tell(home, $"{p.GetPlayerName()} finished the quest: {Describe(q)}");
+            Renown.QuestDone(banner);
             string reward;
             if (string.IsNullOrEmpty(q.By))
             {

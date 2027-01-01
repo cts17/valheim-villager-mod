@@ -8,7 +8,7 @@ namespace Villagers
     /// <summary>The Buildings tab: each building's sign with what it lacks, then the doors villagers may or may not use.</summary>
     internal partial class SettlementPanel
     {
-        internal static string NameOf(RoleSign s) => s.BuildingName.Length > 0 ? s.BuildingName : RoleSign.RoleName(s.CurrentRole);
+        internal static string NameOf(RoleSign s) => s.BuildingName.Length > 0 ? s.BuildingName : s.KindName;
 
         private static string SortOf(RoleSign.Role r)
         {
@@ -52,13 +52,13 @@ namespace Villagers
             if (VillagerConfig.DoorKeepOut.Value) { page.Left.Line(); Tag(page, "doors", "Doors", N(doors.Count)); }
             if (Group == "doors") { DoorsPage(page, place, doors); return; }
 
-            List<RoleSign> shown = all.Where(s => (Group == "all" || (Group == "bad" ? lacks[s].Length > 0 : SortOf(s.CurrentRole) == Group)) && (Finds(NameOf(s)) || Finds(RoleSign.RoleName(s.CurrentRole)))).ToList();
+            List<RoleSign> shown = all.Where(s => (Group == "all" || (Group == "bad" ? lacks[s].Length > 0 : SortOf(s.CurrentRole) == Group)) && (Finds(NameOf(s)) || Finds(s.KindName) || Finds(RoleSign.RoleName(s.CurrentRole)))).ToList();
             RoleSign at = Picked(shown, SignKey);
             foreach (RoleSign x in shown)
             {
                 RoleSign s = x;
                 bool trouble = lacks[s].Length > 0;
-                Row r = page.Mid.Row(VillagerIcons.Building(s.CurrentRole), NameOf(s), $"{RoleSign.RoleName(s.CurrentRole)}, {Off(s.transform.position)}", trouble ? lacks[s] : Tells(s), s == at, () => Pick = SignKey(s));
+                Row r = page.Mid.Row(VillagerIcons.Building(s.CurrentRole), NameOf(s), $"{s.KindName}, {Off(s.transform.position)}", trouble ? lacks[s] : Tells(s), s == at, () => Pick = SignKey(s));
                 if (trouble) r.RightColor = KitLook.Needs;
             }
             if (all.Count == 0) page.Mid.Text("No building signs yet");
@@ -74,7 +74,7 @@ namespace Villagers
             switch (s.CurrentRole)
             {
                 case RoleSign.Role.House: return $"{Houses.ResidentNames(s).Count}/{s.BedCount} beds";
-                case RoleSign.Role.Farm: case RoleSign.Role.Dock: case RoleSign.Role.Market: case RoleSign.Role.ReligiousSite: case RoleSign.Role.Barracks: return "";
+                case RoleSign.Role.Farm: case RoleSign.Role.Dock: case RoleSign.Role.GreatHall: case RoleSign.Role.Market: case RoleSign.Role.ReligiousSite: case RoleSign.Role.Barracks: return "";
                 default: return $"{s.ChestCount} chest{(s.ChestCount == 1 ? "" : "s")}";
             }
         }
@@ -83,7 +83,7 @@ namespace Villagers
         {
             RoleSign.Role role = s.CurrentRole;
             string lack = Lacks(s);
-            b.Head(VillagerIcons.Building(role), NameOf(s), $"{RoleSign.RoleName(role)}, {RoleSign.ReachName(s.ReachLevel).ToLowerInvariant()}");
+            b.Head(VillagerIcons.Building(role), NameOf(s), $"{s.KindName}, {RoleSign.ReachName(s.ReachLevel).ToLowerInvariant()}");
             if (lack.Length > 0)
                 b.Text(UiKit.Col(KitLook.HexNeeds, lack + "."));
             b.More(RoleSign.WhoWorks(role));

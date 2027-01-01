@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.8.0
+
+Everyone needs this version, including a dedicated server. This is a test version.
+
+**After updating, make someone your Apothecary.** Your Steward is now a Bailiff, who no longer heals. Nobody tends the hurt until you choose an Apothecary.
+
+**Buildings**
+
+- **The Storage site.** The Storehouse has a new name. Choose what yours is called on its sign: a Storehouse or a Stockyard. A Stockyard needs no roof. Woodcutters, Gatherers, Hunters and Miners now belong here.
+- **The Apothecary.** It takes the Brewery's place, from Outpost on. Your old Brewery signs turn into it, with their list of drinks.
+- **The Great Hall.** New from Homestead on, for the Bailiff. Wages come out of its chests first.
+- **The Smelter is part of the Blacksmith.** Old Smelter signs now say Blacksmith. Smiths feed every smelter and kiln in the settlement.
+- **More than one workplace.** Some jobs now have two kinds of building. Gatherers belong to the Apothecary too, Hunters to the Tannery, Miners to the Blacksmith. A worker may sleep in any building of their job.
+
+**Jobs**
+
+- **The Steward's work is split.** The Bailiff pays wages, collects coins, repairs buildings and sees to your workers' quests. The Apothecary heals, brews meads and warns of raids when there's no Priest.
+- **Both train.** The Bailiff trains Blacksmiths, Tanners, Woodcutters, Miners, Guards, Bards and Traders. The Apothecary trains everyone else.
+- **Scouting.** Once a day an Apothecary takes a walk outside the settlement, each day another way. Berries, herbs, ore and dangers go on your map, five new marks at most. Silver stays hidden. Take a mark off and it stays off.
+- **Who brews what.** A Cook brews beer in the Tavern once the meals are done. An Apothecary brews meads in the Apothecary once everyone's well. A Brewer makes either, in both buildings. The others leave it to the Brewer where one is at work.
+- **Traders at the Dock.** They keep shop there as well as at the Market. With both buildings, your second Trader goes to the Dock, or you choose a seat. Traders go first on trade voyages.
+- **A new name.** The Healer path that shares stamina and eitr meads is now the Cupbearer.
+
+**Renown**
+
+Nothing here changes until you turn `SettlementRenown` on. Bosses raise your tiers as before.
+
+- **A new way to grow.** With the setting on, each settlement earns renown. The next tier asks only for 100 more of it, with enough villagers at work. You still press Raise yourself.
+- **Bosses give the most.** Each of the six gives 60. Those you beat before you founded the settlement count in full.
+- **Your town gives the rest.** A building in use gives 10: one of each kind, with up to six Houses. Each worker counts for one building. The first worker in each job gives 5. A good day gives 0.35.
+- **Deeds add a little.** A quest gives 1, a raid held off 2, a feast 1. Together they give 10 at most in 50 days.
+- **About 50 days a tier.** That's with one boss, one or two buildings, and one or two new jobs in that time. Without any boss a Town takes about 1000 days.
+- **Town is within reach.** It asks for 13 villagers at work, with room for 25. All the renown buildings can give comes from 17 of them.
+- **Only for more than you ever had.** Rebuilding gives nothing, nor does changing a sign or moving a worker from job to job.
+- **How it shrinks.** A worker who leaves because they're unhappy costs 5. Newcomers stay away while a settlement has less than its own tier asks for. A tier never goes down.
+- **Where to see it.** The Tier page of the stone shows it. Rest the mouse on a line to see what gave it, or what's still to be had.
+- **Your world as it is.** A settlement you already have keeps its tier. It starts with what its bosses, buildings and jobs are worth, or with what its tier asks for if that's more.
+- **Every amount is a setting.** They all start with `Renown`. Server admins can type `vlg_renown` in the console to see how a settlement stands, or `vlg_renown 200` to set it.
+
 ## 1.7.0
 
 Everyone needs this version, including a dedicated server.

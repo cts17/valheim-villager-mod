@@ -27,7 +27,7 @@ namespace Villagers
             RoleSign s = RoleSign.Owning(d.transform.position);
             page.Icon = SettlementPanel.DoorIcon(d);
             page.Title = SettlementPanel.DoorName(d);
-            page.Sub = s != null ? s.BuildingName.Length > 0 ? s.BuildingName : RoleSign.RoleName(s.CurrentRole) : "";
+            page.Sub = s != null ? s.BuildingName.Length > 0 ? s.BuildingName : s.KindName : "";
             page.PickId = shut ? "shut" : "open";
             Sprite all = VillagerIcons.Find(VillagerIcons.TabVillagers), only = VillagerIcons.Find("ui:mapicon_player_32|piece:wood_door");
             page.Left.Cap("Access");

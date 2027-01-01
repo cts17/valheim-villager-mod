@@ -23,13 +23,16 @@ namespace Villagers
         public static void Fetched(Villager v, Container from, ItemDrop.ItemData sample)
         {
             if (!On || v == null || from == null || sample == null) return;
-            JobInfo info = JobInfo.Of(v.DutyJob);
-            if (info == null || info.WorkRole == null) return;
-            RoleSign.Role role = info.WorkRole.Value;
-            if (role == RoleSign.Role.Storehouse || role == RoleSign.Role.Tavern && v.DutyJob == Villager.JobType.Bard) return;
+            RoleSign.Role[] roles = Houses.WorkRoles(v.DutyJob);
+            // those who work out of doors only keep their tools at home
+            if (roles.Length == 0 || roles[0] == RoleSign.Role.Dock || Houses.WorksIn(v.DutyJob, RoleSign.Role.Storehouse) || v.DutyJob == Villager.JobType.Bard) return;
             Settlement s = Settlement.For(v.Center, v.Radius);
             RoleSign b = s.BuildingOfChest(from);
-            if (b != null && b.CurrentRole == role) return; // already in their own building
+            if (b != null && Houses.WorksIn(v.DutyJob, b.CurrentRole)) return; // already in their own building
+            // a job with two buildings: the one they're in, else the one that stands here
+            RoleSign at = RoleSign.Owning(v.transform.position);
+            if (at == null || !Houses.WorksIn(v.DutyJob, at.CurrentRole)) at = Houses.WorkSign(s, v.DutyJob);
+            RoleSign.Role role = at != null ? at.CurrentRole : roles[0];
             string shared = sample.m_shared.m_name;
             Want w = s_wants.FirstOrDefault(x => x.Role == role && x.Shared == shared && (x.Stone - v.Center).sqrMagnitude < 4f);
             if (w == null)

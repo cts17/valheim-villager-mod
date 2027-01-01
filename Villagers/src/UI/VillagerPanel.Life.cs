@@ -150,6 +150,7 @@ namespace Villagers
             Line("Wages paid", "#paid");
             long trained = WorkLog.Count(d, "#trained"); // in seconds
             if (trained > 0) b.Fact("Training", $"{Mathf.Max(1f, trained / 60f):0} min");
+            Line("Scouting trips", "#scouted");
             Line("Fires lit", "#lit");
             Line("Visits", "#visit");
             Line("Errands", "#errand");

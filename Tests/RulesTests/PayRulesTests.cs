@@ -8,10 +8,10 @@ namespace Villagers.Tests
     {
         private static void WhoTakes()
         {
-            T.Eq(true, PayRules.TakesOwn(false, false, false), "no Steward: their own");
-            T.Eq(false, PayRules.TakesOwn(false, true, false), "a Steward: they wait to be paid");
-            T.Eq(true, PayRules.TakesOwn(false, true, true), "on strike: they no longer wait for the Steward");
-            T.Eq(true, PayRules.TakesOwn(true, true, false), "the Steward takes their own");
+            T.Eq(true, PayRules.TakesOwn(false, false, false), "no Bailiff: their own");
+            T.Eq(false, PayRules.TakesOwn(false, true, false), "a Bailiff: they wait to be paid");
+            T.Eq(true, PayRules.TakesOwn(false, true, true), "on strike: they no longer wait for the Bailiff");
+            T.Eq(true, PayRules.TakesOwn(true, true, false), "the Bailiff takes their own");
         }
 
         internal static void Register(List<KeyValuePair<string, Action>> to)

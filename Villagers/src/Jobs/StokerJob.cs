@@ -179,7 +179,7 @@ namespace Villagers
 
         protected override bool Busy => m_task != null;
         protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a station";
-        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Smelter, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse }; // Smelter first
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse };
 
         protected override void Abandon()
         {
@@ -214,12 +214,9 @@ namespace Villagers
             List<Fireplace> fires = Scan.Of<Fireplace>(V.Center, V.Radius);
             fires.RemoveAll(f => !f.m_nview || !f.m_nview.IsValid() || f.m_infiniteFuel);
 
-            // once the settlement has a Smelter sign, only the smelters inside a Smelter building.
             Settlement here = Settlement.For(V.Center, V.Radius);
             smelters.RemoveAll(s => here.IsWarded(s)); // another player's ward
             fires.RemoveAll(f => Wards.Blocks(f.transform.position, here.Owner));
-            if (here.HasRole(RoleSign.Role.Smelter))
-                smelters.RemoveAll(s => { RoleSign b = here.BuildingAt(s.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Smelter; });
 
             foreach (Smelter s in smelters)
                 foreach (Smelter.ItemConversion conv in s.m_conversion)
@@ -227,7 +224,7 @@ namespace Villagers
 
             CookOrders orders = null; // flour for bread and pies players ordered, worked out if a mill wants grain
             var why = new List<string>();
-            if (smelters.Count == 0) why.Add(here.HasRole(RoleSign.Role.Smelter) ? "no smelter or kiln inside a Smelter building" : "no smelter or kiln here");
+            if (smelters.Count == 0) why.Add("no smelter or kiln here");
 
             foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
             {

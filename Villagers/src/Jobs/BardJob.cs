@@ -94,7 +94,7 @@ namespace Villagers
 
         // ---------- supplies ----------
 
-        private static readonly RoleSign.Role[] Makers = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Brewery, RoleSign.Role.Smelter };
+        private static readonly RoleSign.Role[] Makers = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Apothecary };
 
         private float m_supplyLook;
         private Container m_from, m_to;
@@ -207,7 +207,7 @@ namespace Villagers
                 m_from = full;
                 m_to = to; m_carry = pick; m_carrying = false;
                 m_carryN = samples[pick].m_shared.m_maxStackSize;
-                m_carryWhat = $"{Loc.Of(pick)} to the Storehouse";
+                m_carryWhat = $"{Loc.Of(pick)} to the Storage site";
                 return true;
             }
             return false;

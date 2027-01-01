@@ -106,6 +106,8 @@ namespace Villagers
             "nothing to make is turned on", "Auto-craft is off",
             "everyone's well", "All well",
             "nobody to tend", "All well",
+            "everything's mended", "All mended",
+            "scouting nearby", "Scouting nearby",
             "crops are growing", "Crops growing",
             "going to say the morning prayers", "Morning prayers",
             "saying the morning prayers", "Morning prayers",

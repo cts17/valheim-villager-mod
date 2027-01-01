@@ -69,7 +69,7 @@ namespace Villagers
         public static ConfigEntry<bool> StairLinks, PassThroughTames, PassThroughPeople, NoDigging; // people
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness;
         public static ConfigEntry<int> NewcomerMeals, NewcomerMax;
-        public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens;
+        public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens, ApothecaryScouts; public static ConfigEntry<float> ScoutReach; public static ConfigEntry<int> ScoutMarks;
         public static ConfigEntry<bool> PaidRaising, RaiseAtTombstone, Gatherings;
         public static ConfigEntry<int> RaiseCost, TombRaiseCost;
         public static ConfigEntry<float> BlessMinutes, GatherCheer, SiteHealing;
@@ -81,6 +81,7 @@ namespace Villagers
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards, CryptHolds; public static ConfigEntry<bool> CampWorldRate, CampCarts;
+        public static ConfigEntry<bool> SettlementRenown; public static ConfigEntry<string> RenownMarks, RenownWorkerCaps; public static ConfigEntry<int> RenownBoss, RenownBuildings, RenownHouses, RenownJob, RenownQuest, RenownRaid, RenownFeast, RenownDeedsMax, RenownDeedsDays, RenownAwayDays, RenownLeaver; public static ConfigEntry<float> RenownDay;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
@@ -430,7 +431,7 @@ namespace Villagers
             QuestXpByBiome = Admin(cfg, "04 - Settlement", "QuestXpByBiome", "100,200,300,500,800,1200,2000,4000",
                 "Experience the villager who asked for a quest gains when it's finished, by its biome (Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North), for a hunt of 5 ordinary creatures. Tougher or rarer creatures and bigger hunts give more, from half to three times this. It isn't cut by the soft cap.");
             StewardQuests = Admin(cfg, "04 - Settlement", "StewardQuests", true,
-                "While a Steward is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
+                "While a Bailiff is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
             QuestCoinMultiplier = Admin(cfg, "04 - Settlement", "QuestCoinMultiplier", 1f,
                 "Multiplies the coins official quests pay. At 1, each kill pays a fifth of the creature's health plus its strongest hit, times its rarity (QuestRarity), and three quarters of that in hunts for ordinary creatures, rounded to 5 for the whole quest. 0 pays none.");
             QuestCoinCap = Admin(cfg, "04 - Settlement", "QuestCoinCap", 1000, "The most coins one official quest pays. 0 is no limit.");
@@ -468,17 +469,17 @@ namespace Villagers
             ChestLabels = Admin(cfg, "04 - Settlement", "ChestLabels", true,
                 "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else, and stop gathering an item once every chest labelled for it is full. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone. In a Tavern, Shift+E again sets it aside for guests: each one goes to a villager who sleeps there. In the panel beside an open chest you can also make it a drop-off chest, which villagers with nothing to do empty into the others.");
             BardCarries = Admin(cfg, "06 - Work, single jobs", "BardCarries", true,
-                "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
+                "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Apothecary, Tannery), and brings news of finished quests and work camp trips to the Tavern.");
             HuginTips = cfg.Bind("01 - General", "HuginTips", true,
                 "The game's raven explains each part of Villagers the first time you meet it (once per character).");
             StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 10f,
-                "A steward with nothing else to do trains a resident of a lower level; each second of it they gain this much for each of the Steward's levels (10: 200 a second from a level 20 Steward; 200 at most). 0 turns training off.");
-            if (old && (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f))) StewardTrainXp.Value = 10f; // by the Steward's level
+                "A Bailiff or Apothecary with nothing else to do trains a resident of a lower level in one of the jobs they know; each second of it they gain this much for each of the trainer's levels (10: 200 a second from a level 20 trainer; 200 at most). 0 turns training off.");
+            if (old && (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f))) StewardTrainXp.Value = 10f; // by the trainer's level
             if (old) version.Value = 1;
             StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");
             StewardTrainMinutes = Admin(cfg, "06 - Work, single jobs", "StewardTrainMinutes", 10f, "Each resident is trained at most once in this many minutes.");
             StewardGathersCoins = Admin(cfg, "06 - Work, single jobs", "StewardGathersCoins", true,
-                "With nobody to pay, a steward brings coins from other chests into a Market chest (the treasury). The steward only pays wages when DailyWage is above 0.");
+                "With nobody to pay, a Bailiff brings coins from other chests into the treasury (a Great Hall chest, or a Market chest without one). The Bailiff only pays wages when DailyWage is above 0.");
             AvoidLava = Admin(cfg, "09 - Movement", "AvoidLava", true, "Villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
 
             FieldGateMaxSize = Admin(cfg, "05 - Work, all jobs", "FieldGateMaxSize", 40f,
@@ -594,7 +595,7 @@ namespace Villagers
                 "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20, AnyMeat:20, AnyFish:15",
                 "How much of each item a settlement wants, as Item:amount. The settlement's Stock tab shows what's short of it, and traders keep this much back. " +
                 "AnyMeat and AnyFish count everything a hunter or fisher brings in. " +
-                "A Storehouse sign can set its own list, which then replaces this one for its settlement.");
+                "A Storage site's sign can set its own list, which then replaces this one for its settlement.");
             JobProducts = Admin(cfg, "05 - Work, all jobs", "JobProducts",
                 "Woodcutter: Wood FineWood RoundLog ElderBark; Miner: Stone CopperOre TinOre IronScrap SilverOre; " +
                 "Gatherer: Raspberry Blueberries Cloudberry Mushroom MushroomYellow Thistle Dandelion; " +
@@ -648,7 +649,7 @@ namespace Villagers
                 "The only foods cooks make by themselves while Auto-craft is on for the settlement, as Item:amount: the home dishes. They make the ones their owner knows. A Tavern's menu (a tab of its sign's window) replaces this for its settlement. With it off and no menu, cooks make nothing they aren't asked for.");
             AutoCraftBeers = Admin(cfg, "05 - Work, all jobs", "AutoCraftBeers",
                 string.Join(", ", HomeMenu.Beers.Select(b => b.Prefab + ":10")),
-                "The only drinks brewers make by themselves while Auto-craft is on for the settlement, as Item:amount: the beers. They make the ones their owner knows, and more when there are too few for a day. A list on the Brewery's sign (or the Tavern's) replaces this for its settlement.");
+                "The only drinks brewers and cooks make by themselves while Auto-craft is on for the settlement, as Item:amount: the beers. They make the ones their owner knows, and more when there are too few for a day. A list on the Apothecary's sign (or the Tavern's without one) replaces this for its settlement.");
             BlacksmithRepairs = Admin(cfg, "05 - Work, all jobs", "BlacksmithRepairs", true, "The Blacksmith (and the Tanner, at the workbench) repairs the settlement workers' gear once it's fully broken, not before.");
             ArmoryReserve = Admin(cfg, "05 - Work, all jobs", "ArmoryReserve", 10,
                 "The Blacksmith makes armory gear (ticked in the Armory window) only while the chests keep at least this many of every material it takes. Requests from villagers don't wait for this.");
@@ -665,7 +666,7 @@ namespace Villagers
             OnlyKnownRecipes = Admin(cfg, "05 - Work, all jobs", "OnlyKnownRecipes", true,
                 "The Blacksmith only makes or upgrades gear for a villager when the villager's owner has learned that recipe. Sign orders aren't limited.");
             VillagerRequests = Admin(cfg, "05 - Work, all jobs", "VillagerRequests", true,
-                "Working villagers ask the Blacksmith for tools, armor and upgrades, the Cook for food and the Brewer for meads; those workers serve the requests in the order set on the settlement's Requests tab.");
+                "Working villagers ask the Blacksmith for tools, armor and upgrades, the Cook for food and the Brewer or Apothecary for meads; those workers serve the requests in the order set on the settlement's Requests tab.");
 
             const string c13 = "07 - Combat";
             SmartCombat = Admin(cfg, c13, "SmartCombat", true,
@@ -1081,9 +1082,12 @@ namespace Villagers
             Fidgets = Admin(cfg, c33, "Fidgets", true, "Villagers standing about flex, count, shrug, shiver and so on, by their traits, mood and the weather.");
             NeedTags = cfg.Bind(c33, "NeedTags", true, "\"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
             const string c34 = "06 - Work, single jobs";
-            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "The share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
+            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "The share of a patient's health an Apothecary gives back each second (0.02 = 2%), +5% of that for each of their levels.");
             HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "Residents with less health than this share (0.9 = 90%) are tended.");
-            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "At dusk a steward warns if the game's next raid roll comes before the next dusk.");
+            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "At dusk an Apothecary warns if the game's next raid roll comes before the next dusk.");
+            ApothecaryScouts = Admin(cfg, c34, "ApothecaryScouts", true, "Once a day an Apothecary walks out of the settlement and marks berries, herbs, ore and dangers on their owner's map. Each day they go another way.");
+            ScoutReach = Admin(cfg, c34, "ScoutReach", 50f, "How far (m) past the settlement's edge an Apothecary scouts.");
+            ScoutMarks = Admin(cfg, c34, "ScoutMarks", 5, "How many new marks an Apothecary's walk puts on the map at most (dangers first, then ore).");
             const string c38 = "06 - Work, single jobs";
             PaidRaising = Admin(cfg, c38, "PaidRaising", true,
                 "Fallen villagers wait at the settlement stone until someone raises them: for coins from the settlement's Villagers tab, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes.");
@@ -1095,7 +1099,7 @@ namespace Villagers
             Gatherings = Admin(cfg, c38, "Gatherings", true, "Every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
             GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "Days between gatherings (3 = days 3, 6, 9 and so on).");
             GatherCheer = Admin(cfg, c38, "GatherCheer", 10f, "Happiness each villager gets from a gathering. Players there are blessed for free.");
-            SiteHealing = Admin(cfg, c38, "SiteHealing", 2f, "A steward heals residents this many times faster while they are inside a Religious site.");
+            SiteHealing = Admin(cfg, c38, "SiteHealing", 2f, "An Apothecary heals residents this many times faster while they are inside a Religious site.");
             PriestVisits = Admin(cfg, c38, "PriestVisits", true, "Between looking after the Religious site, a Priest goes to see residents: the grieving, rivals near each other, then whoever is unhappiest (under 75).");
             VisitMinutes = Admin(cfg, c38, "VisitMinutes", 2f, "Minutes between a Priest's visits. The same resident is visited every other day at most.");
             VisitCheer = Admin(cfg, c38, "VisitCheer", 4f, "Happiness an unhappy resident gets from a Priest's visit, for two days. (The grieving have half their grief lifted instead.)");
@@ -1116,12 +1120,29 @@ namespace Villagers
             TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "3,6,9,12,15,18,21", "Villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Hiring is never limited, only working at the stone.");
             TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100,115,130,150", "The largest Range a stone's slider goes to at each tier, Camp to Town (never past SettlementRadiusMax).");
             TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass, moder, yagluth, queen",
-                "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
+                "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking. While SettlementRenown is on, no tier needs its boss, but each of these gives renown (RenownBoss).");
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
-                "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
+                "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss (with SettlementRenown, the renown) alone is enough. While SettlementRenown is on, the checklist is only the villagers at work.");
             PrestigeRaises = Admin(cfg, c39, "PrestigeRaises", true,
-                "A companion's prestige can raise a settlement instead of the checklist: Prestige I up to Hamlet, then II, III and IV for Settlement, Village and Town, each with that tier's boss beaten. They must follow you or work there. Each prestige then needs only the settlement tier the one before it reaches.");
+                "A companion's prestige can raise a settlement instead of the checklist: Prestige I up to Hamlet, then II, III and IV for Settlement, Village and Town, each with that tier's boss beaten (with SettlementRenown, its renown reached, at every tier). They must follow you or work there. Each prestige then needs only the settlement tier the one before it reaches.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
+            SettlementRenown = Admin(cfg, c39, "SettlementRenown", false,
+                "Each settlement earns renown, which raises its tiers. A tier then asks only for renown, with enough villagers at work (3, 5, 7, 9, 11, then 13). Bosses give the most, also those beaten before the settlement was founded. Buildings in use, the first worker in each job, good days, quests, raids held off and feasts give the rest. " +
+                "A settlement you already have keeps its tier. It starts with what its bosses, buildings and jobs are worth, or what its tier needs if that's more. What traders sell, which quests are offered, how far villagers level quickly: all of that still goes by bosses. Off: tiers are raised as before, while what a settlement had earned is kept. Needs SettlementTiers.");
+            RenownMarks = Admin(cfg, c39, "RenownMarks", "100,200,300,400,500,600", "The renown needed to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town.");
+            RenownWorkerCaps = Admin(cfg, c39, "RenownWorkerCaps", "3,6,9,12,16,20,25", "While SettlementRenown is on, villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town, in place of TierWorkerCaps and LateBossWorkers.");
+            RenownBoss = Admin(cfg, c39, "RenownBoss", 60, "Renown for each boss in TierBosses beaten in this world, before or after the settlement was founded.");
+            RenownBuildings = Admin(cfg, c39, "RenownBuildings", 10, "Renown for the first building of each kind, and for each House up to RenownHouses, once it's in use: a House somebody sleeps in, a Storage site with a chest, and the others with somebody who works there. Each worker counts for one building. Rebuilding one, or changing its sign, gives nothing again.");
+            RenownHouses = Admin(cfg, c39, "RenownHouses", 6, "The most Houses that give renown. One counts in a Camp, and one more with each tier.");
+            RenownJob = Admin(cfg, c39, "RenownJob", 5, "Renown for the first worker in each job.");
+            RenownDay = Admin(cfg, c39, "RenownDay", 0.35f, "Renown for a good day, with most of those who work there fed, in a bed, owed no wages and happy (75% or more). A worse day gives less.");
+            RenownAwayDays = Admin(cfg, c39, "RenownAwayDays", 10, "Days the settlement wasn't loaded count as the last day it was, this many at most each time you come back. 0: they don't count.");
+            RenownQuest = Admin(cfg, c39, "RenownQuest", 1, "Renown for each quest handed in at the settlement's board.");
+            RenownRaid = Admin(cfg, c39, "RenownRaid", 2, "Renown for each of the game's raids held off at the settlement.");
+            RenownFeast = Admin(cfg, c39, "RenownFeast", 1, "Renown for each feast the cook lays in the Tavern.");
+            RenownDeedsMax = Admin(cfg, c39, "RenownDeedsMax", 10, "The most that quests, raids and feasts together give in RenownDeedsDays days. 0: no limit.");
+            RenownDeedsDays = Admin(cfg, c39, "RenownDeedsDays", 50, "Game days RenownDeedsMax is for.");
+            RenownLeaver = Admin(cfg, c39, "RenownLeaver", 5, "Renown lost when a worker leaves because they're unhappy. 0: none.");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. While a worker is out of reach of the players there, it goes on running that part. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");
@@ -1364,7 +1385,7 @@ namespace Villagers
             foreach (string part in (s ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] kv = part.Split(':');
-                if (kv.Length < 2 || !Enum.TryParse(kv[0].Trim(), true, out Villager.JobType job)) continue;
+                if (kv.Length < 2 || !Villager.TryJob(kv[0].Trim(), out Villager.JobType job)) continue;
                 d[job] = kv[1].Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
             }
             return d;

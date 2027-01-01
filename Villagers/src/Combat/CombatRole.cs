@@ -189,7 +189,7 @@ namespace Villagers
         public static float MeadHealing(ItemDrop.ItemData mead) =>
             mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.HealthGiven(se) : 0f;
 
-        /// <summary>Apothecary: meads that give stamina (or eitr).</summary>
+        /// <summary>Cupbearer: meads that give stamina (or eitr).</summary>
         public static IEnumerable<ItemDrop.ItemData> RestoreMeads(List<ItemDrop.ItemData> items, bool eitr) => items
             .Where(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Restores(se, eitr) > 0f);
 

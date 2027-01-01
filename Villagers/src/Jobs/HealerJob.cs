@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The settlement healer.
+    /// The healing part of the Apothecary's work.
     ///
     /// - Tends hurt residents at home: the knocked-out first (helps them up), then whoever has the least health left
     ///   under HealerAbove (90%). Walks over and heals them each second by HealerRate of their health, more with the
@@ -19,7 +19,7 @@ namespace Villagers
     internal class HealerJob : VillagerJob
     {
         public HealerJob(Villager v) : base(v) { }
-        public override Villager.JobType Type => Villager.JobType.Healer;
+        public override Villager.JobType Type => Villager.JobType.Apothecary;
 
         private Villager m_patient;
         private float m_healAt;
@@ -54,17 +54,9 @@ namespace Villagers
             return best;
         }
 
-        public override void Tick(float dt)
-        {
-            if (Tend(dt)) return;
-            Mend();
-            Idle("nobody to tend: everyone's well", dt);
-        }
+        public override void Tick(float dt) => Tend(dt);
 
-        internal bool HasPatient => m_patient != null;
-        internal string PatientName => m_patient ? m_patient.VName : "";
-
-        /// <summary>The healer between patients mends themselves (also called by the steward).</summary>
+        /// <summary>The healer between patients mends themselves (the Apothecary).</summary>
         internal void Mend()
         {
             if (V.m_humanoid.GetHealth() < V.m_humanoid.GetMaxHealth() && Time.time >= m_healAt)
@@ -74,7 +66,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>Tends the next hurt resident. False when nobody needs it (the steward then does its other work).</summary>
+        /// <summary>Tends the next hurt resident. False when nobody needs it (the Apothecary then does its other work).</summary>
         internal bool Tend(float dt)
         {
             if (m_patient != null && (!m_patient || !m_patient.IsValid || m_patient.m_humanoid.IsDead() || !Hurt(m_patient) || (m_patient.InCombat && !m_patient.IsDown)))
@@ -196,9 +188,9 @@ namespace Villagers
             s_warned[key] = day;
             SettlementBanner b = SettlementBanner.FindAtHome(healer.HomePos);
             if (b != null && Saga.Recent(b, 0).Any(e => e.Text.Contains("warned of a raid"))) return; // another healer did tonight
-            // the Priest (Godi) reads the omens where there is one; the steward otherwise.
+            // the Priest (Godi) reads the omens where there is one; the Apothecary otherwise.
             bool priest = healer.Holds(Villager.JobType.Priest);
-            string who = priest ? Faith.Titles(Faith.StyleIn(healer.Center, healer.Radius)).Job.ToLowerInvariant() : "steward";
+            string who = priest ? Faith.Titles(Faith.StyleIn(healer.Center, healer.Radius)).Job.ToLowerInvariant() : "Apothecary";
             Speech.Say(healer, priest ? "The signs are dark. Trouble comes before tomorrow's dusk. Keep your weapons close tonight."
                                       : "The bones speak of trouble before tomorrow's dusk. Keep your weapons close tonight.");
             Saga.Note(healer.HomePos, $"{healer.FullName} warned of a raid coming before the next dusk (a {s_chance:0}% chance)");

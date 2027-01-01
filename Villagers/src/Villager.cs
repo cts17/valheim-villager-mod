@@ -9,8 +9,8 @@ namespace Villagers
     public partial class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Spare = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15, Tanner = 16, Priest = 17, Bard = 18 } // hunter and fisher; Animal keeper; Brewer
-        public const int JobCount = 19; // steward; Healer; Tanner; Priest and bard
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Spare = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Bailiff = 14, Apothecary = 15, Tanner = 16, Priest = 17, Bard = 18 }
+        public const int JobCount = 19;
 
         public static readonly List<Villager> Instances = new List<Villager>();
 
@@ -109,15 +109,22 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Healer and Stoker are parts of other jobs, not jobs of their own: the Steward heals, and the Blacksmith keeps the
-        /// fires fed. As a villager's job, each reads as the job it's part of. Spare (8) is no job: the number is kept so the
-        /// ones after it stay as saved, and it reads as Steward.
+        /// Stoker is part of another job, not a job of its own: the Blacksmith keeps the fires fed, and a villager's job reads as
+        /// that. Spare (8) is no job: the number is kept so the ones after it stay as saved, and it reads as Bailiff.
         /// </summary>
         internal static JobType Choosable(int j) =>
-            j == (int)JobType.Healer || j == (int)JobType.Spare ? JobType.Steward : j == (int)JobType.Stoker ? JobType.Blacksmith : (JobType)j;
+            j == (int)JobType.Spare ? JobType.Bailiff : j == (int)JobType.Stoker ? JobType.Blacksmith : (JobType)j;
 
         /// <summary>The jobs offered in lists and pickers (none of the parts).</summary>
         internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
+
+        /// <summary>A job by the name it has in a settings file. The Bailiff and the Apothecary go by their older names there too.</summary>
+        internal static bool TryJob(string name, out JobType job)
+        {
+            if (string.Equals(name, "Steward", System.StringComparison.OrdinalIgnoreCase)) { job = JobType.Bailiff; return true; }
+            if (string.Equals(name, "Healer", System.StringComparison.OrdinalIgnoreCase)) { job = JobType.Apothecary; return true; }
+            return System.Enum.TryParse(name, true, out job);
+        }
 
         internal bool IsRunHere => IsValid && m_nview.IsOwner();
 
@@ -229,7 +236,7 @@ namespace Villagers
             m_nview.Register<ZPackage>(Expedition.SailsRpc, (s, pkg) => Expedition.RPC_Sails(this, pkg));
             m_nview.Register<string, bool>(Requests.ApproveRpc, (s, key, on) => Requests.RPC_Approve(this, key, on));
             m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab));
-            m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // the steward pays in person
+            m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // the Bailiff pays in person
             m_nview.Register<int>(Wages.PayRpc, (s, n) => Wages.RPC_Pay(this, s, n)); // you pay from the villager panel
             m_nview.Register<int, int>(Wages.PayAnswerRpc, (s, took, back) => Wages.RPC_PayAnswer(this, took, back));
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // a finished quest

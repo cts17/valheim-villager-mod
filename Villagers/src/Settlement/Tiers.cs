@@ -5,10 +5,11 @@ namespace Villagers
 {
     /// <summary>
     /// Settlement tiers: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. A settlement starts as a Camp and is
-    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises). Each tier opens jobs and building
+    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises).
+    /// With SettlementRenown on, the settlement's own renown takes the place of that list (Renown). Each tier opens jobs and building
     /// roles, more villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at
     /// Outpost; patrol routes, the Dock with every trip sent from it, and the first trader at Homestead; the Priest, the Bard, a second trader
-    /// and better Steward training at Hamlet). A tier never goes down.
+    /// and better Bailiff training at Hamlet). A tier never goes down.
     ///
     /// Kept on the settlement stone (vlg_tier) and written by the stone's game; anyone who may raise it asks by RPC. With
     /// SettlementTiers off every settlement counts as a Town with no worker limit.
@@ -44,11 +45,11 @@ namespace Villagers
                 case Villager.JobType.Blacksmith:
                 case Villager.JobType.Stoker:
                 case Villager.JobType.Keeper:
+                case Villager.JobType.Apothecary:
                     return Outpost;
                 case Villager.JobType.Brewer:
                 case Villager.JobType.Trader:
-                case Villager.JobType.Steward:
-                case Villager.JobType.Healer:
+                case Villager.JobType.Bailiff:
                 case Villager.JobType.Guard:
                     return Homestead;
                 default:
@@ -69,8 +70,9 @@ namespace Villagers
                 case RoleSign.Role.Smelter:
                 case RoleSign.Role.Tannery:
                 case RoleSign.Role.Farm:
+                case RoleSign.Role.Apothecary:
                     return Outpost;
-                case RoleSign.Role.Brewery:
+                case RoleSign.Role.GreatHall:
                 case RoleSign.Role.Market:
                 case RoleSign.Role.Dock:
                 case RoleSign.Role.Barracks:
@@ -118,6 +120,16 @@ namespace Villagers
         private static string s_capsText, s_rangeText;
         private static int[] s_caps, s_ranges;
 
+        private static string s_renownCapsText;
+        private static int[] s_renownCaps;
+
+        private static int[] RenownCaps()
+        {
+            string t = VillagerConfig.RenownWorkerCaps.Value;
+            if (s_renownCaps == null || t != s_renownCapsText) { s_renownCapsText = t; s_renownCaps = Numbers(t, new[] { 3, 6, 9, 12, 16, 20, 25 }); }
+            return s_renownCaps;
+        }
+
         private static int[] Caps()
         {
             string t = VillagerConfig.TierWorkerCaps.Value;
@@ -159,6 +171,7 @@ namespace Villagers
         public static int WorkerCap(int tier)
         {
             if (!On) return int.MaxValue;
+            if (Renown.On) return Mathf.Max(1, RenownCaps()[Mathf.Clamp(tier, 0, Top)]); // bosses give renown instead of places
             int[] caps = Caps();
             int cap = Mathf.Max(1, caps[Mathf.Clamp(tier, 0, Top)]);
             if (tier >= Town) cap += Mathf.Max(0, VillagerConfig.LateBossWorkers.Value) * LateBosses();
@@ -292,6 +305,17 @@ namespace Villagers
         {
             var list = new List<Item>();
             if (b == null || next < Outpost || next > Top) return list;
+            if (Renown.On)
+            {
+                // no building by name: each new one gives renown instead, so every settlement may grow its own way
+                int need = Renown.NeedOf(next), have = Renown.Of(b);
+                if (need > 0) list.Add(new Item { Text = $"Renown {have}/{need}", Done = have >= need });
+                List<Villager> here = Workers(b);
+                here.AddRange(Party.Visiting(b)); // companions who live here count too, as below
+                int want = RenownRules.WorkersFor(next);
+                if (VillagerConfig.TierChecklist.Value) list.Add(new Item { Text = $"Workers {here.Count}/{want}", Done = here.Count >= want });
+                return list;
+            }
             BossFor(next, out string boss, out string key);
             if (key.Length > 0) list.Add(new Item { Text = $"{boss} beaten", Done = Progression.Has(key) });
             if (!VillagerConfig.TierChecklist.Value) return list;
@@ -402,12 +426,23 @@ namespace Villagers
             return best;
         }
 
-        /// <summary>The one line that stands in for the whole checklist: a companion's prestige, and from Settlement on the boss.</summary>
+        /// <summary>The one line that stands in for the whole checklist: a companion's prestige, and from Settlement on the boss. With renown on, only for the villagers.</summary>
         public static Item PrestigeItem(Player p, SettlementBanner b, int next)
         {
             int need = PrestigeRules.Needed(next);
             string text = $"Prestige {Prestige.Roman(need)} companion";
             bool done = ByPrestigeOn && BestPrestige(p, b) >= need;
+            if (Renown.On)
+            {
+                // at every tier: else a companion would be a way round it
+                int mark = Renown.NeedOf(next), have = Renown.Of(b);
+                if (mark > 0)
+                {
+                    text += $", renown {have}/{mark}";
+                    done &= have >= mark;
+                }
+                return new Item { Text = text, Done = done };
+            }
             BossFor(next, out string boss, out string key);
             if (PrestigeRules.BossToo(next) && key.Length > 0)
             {
@@ -457,6 +492,7 @@ namespace Villagers
             if (to == now + 1 && to <= Top)
             {
                 z.Set(K_Tier, to);
+                Renown.Raised(b, to);
                 Mood.AddAll(b.transform.position, Mood.Tier, $"the settlement became a {Name(to)}", 8f, 3f);
             }
         }

@@ -30,7 +30,7 @@ namespace Villagers
         public const int FoodDefault = 20, SmithDefault = 3, MeadDefault = 10, MarketDefault = 0;
 
         public static int DefaultAmount(RoleSign.Role r) =>
-            r == RoleSign.Role.Tavern ? FoodDefault : r == RoleSign.Role.Brewery ? MeadDefault : r == RoleSign.Role.Market ? MarketDefault : SmithDefault;
+            r == RoleSign.Role.Tavern ? FoodDefault : r == RoleSign.Role.Apothecary ? MeadDefault : r == RoleSign.Role.Market ? MarketDefault : SmithDefault;
 
         /// <summary>How much one press of + or - changes an amount.</summary>
         public static int Step(RoleSign.Role r) => RoleSign.IsArmory(r) ? 1 : 5;
@@ -40,13 +40,13 @@ namespace Villagers
 
         /// <summary>
         /// Every list on the settlement's signs of this role, merged (the larger amount wins). Empty when no such
-        /// sign has a list. Built new on each call. The meads are on the Tavern's sign while there's no Brewery.
+        /// sign has a list. Built new on each call. The drinks are on the Tavern's sign while there's no Apothecary.
         /// </summary>
         public static Dictionary<string, int> SignList(Settlement s, RoleSign.Role role)
         {
             var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             if (s == null) return d;
-            RoleSign.Role on = role == RoleSign.Role.Brewery && !s.HasRole(role) ? RoleSign.Role.Tavern : role;
+            RoleSign.Role on = role == RoleSign.Role.Apothecary && !s.HasRole(role) ? RoleSign.Role.Tavern : role;
             foreach (RoleSign sign in s.Signs)
             {
                 if (!sign || sign.CurrentRole != on) continue;
@@ -67,7 +67,7 @@ namespace Villagers
             return null;
         }
 
-        // ---------- the Brewery's meads ----------
+        // ---------- the Apothecary's drinks ----------
 
         private static readonly List<Fermenter> s_fermenters = new List<Fermenter>();
         private static ZNetScene s_fermentersOf;
@@ -339,7 +339,7 @@ namespace Villagers
                 colour = n > 0 ? UiKit.Green : UiKit.Yellow;
                 return n > 0 ? $"{n} in stock" : "none in stock";
             }
-            if (role == RoleSign.Role.Brewery && e.Recipe == null)
+            if (role == RoleSign.Role.Apothecary && e.Recipe == null)
             {
                 bool any = false;
                 foreach (Fermenter f in s.PiecesWith<Fermenter>()) if (f) { any = true; break; }
@@ -354,7 +354,7 @@ namespace Villagers
             }
             if (e.Recipe != null)
             {
-                if (CraftUtil.StationFor(s, e.Recipe, near, role) == null && (role != RoleSign.Role.Brewery || CraftUtil.StationFor(s, e.Recipe, near) == null))
+                if (CraftUtil.StationFor(s, e.Recipe, near, role) == null && (role != RoleSign.Role.Apothecary || CraftUtil.StationFor(s, e.Recipe, near) == null))
                 {
                     colour = UiKit.Red;
                     return $"needs {CraftUtil.StationText(e.Recipe)} in the {RoleSign.RoleName(role)}";

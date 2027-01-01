@@ -107,7 +107,7 @@ namespace Villagers
         {
             if (v == null) return false;
             Villager.JobType j = v.ActiveJob;
-            return j == Villager.JobType.Cook || j == Villager.JobType.Blacksmith || j == Villager.JobType.Tanner || j == Villager.JobType.Brewer;
+            return j == Villager.JobType.Cook || j == Villager.JobType.Blacksmith || j == Villager.JobType.Tanner || j == Villager.JobType.Brewer || j == Villager.JobType.Apothecary;
         }
 
         /// <summary>Crafting jobs from 10: the chance a craft comes out doubled (or, for gear, uses up no materials).</summary>
@@ -217,6 +217,7 @@ namespace Villagers
                 case Villager.JobType.Blacksmith:
                 case Villager.JobType.Tanner:
                 case Villager.JobType.Brewer:
+                case Villager.JobType.Apothecary:
                     return level == 10 ? "may make double (gear: free)" : level == 15 ? "sometimes saves materials" : "";
                 case Villager.JobType.Fisher:
                     return level == 10 ? "may catch 2 fish" : "";

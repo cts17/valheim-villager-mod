@@ -138,7 +138,7 @@ namespace Villagers
                     return;
                 }
                 if (section != "jobs" || job.Length == 0) return;
-                if (!Enum.TryParse(job, true, out Villager.JobType jt)) { VLog.Once("looks-job-" + job, $"{where}, line {line}: no job called {job}"); return; }
+                if (!Villager.TryJob(job, out Villager.JobType jt)) { VLog.Once("looks-job-" + job, $"{where}, line {line}: no job called {job}"); return; }
                 int slot = Array.IndexOf(Slots, k.ToLowerInvariant());
                 if (slot < 0) { VLog.Once("looks-slot-" + k, $"{where}, line {line}: {k} isn't helmet, chest, legs or cape"); return; }
                 if (!c.Jobs.TryGetValue(jt, out Look look)) c.Jobs[jt] = look = new Look();

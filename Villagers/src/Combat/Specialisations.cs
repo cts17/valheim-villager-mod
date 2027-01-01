@@ -29,7 +29,7 @@ namespace Villagers
             Bulwark, Vanguard, Protector, Holdfast,             // Tank
             Sharpshooter, Ranger, Bowfighter, Spotter,          // Archer
             Stormcaller, Frostbinder, Battlemage, Spellguard,   // Mage
-            Medic, Warder, Reviver, Apothecary,                 // Healer
+            Medic, Warder, Reviver, Cupbearer,                  // Healer
         }
 
         public const int PerRole = 4;
@@ -184,7 +184,7 @@ namespace Villagers
             "Bulwark", "Vanguard", "Protector", "Holdfast",
             "Sharpshooter", "Ranger", "Bowfighter", "Spotter",
             "Stormcaller", "Frostbinder", "Battlemage", "Spellguard",
-            "Medic", "Warder", "Reviver", "Apothecary",
+            "Medic", "Warder", "Reviver", "Cupbearer",
         };
 
         private static readonly string[] s_does =
@@ -552,8 +552,8 @@ namespace Villagers
         /// <summary>Warder: the support staff's wait, times this.</summary>
         public static float SupportWait(Villager v) => Has(v, Path.Warder) ? 0.75f : 1f;
 
-        /// <summary>Apothecary: true when this mead isn't used up (a quarter of the time).</summary>
-        public static bool KeepsMead(Villager v) => Has(v, Path.Apothecary) && Random.value < 0.25f;
+        /// <summary>Cupbearer: true when this mead isn't used up (a quarter of the time).</summary>
+        public static bool KeepsMead(Villager v) => Has(v, Path.Cupbearer) && Random.value < 0.25f;
 
         // ---------- the hit (DamagePath) ----------
 

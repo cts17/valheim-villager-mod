@@ -28,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.7.0";
+        public const string PluginVersion = "1.8.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -45,6 +45,7 @@ namespace Villagers
             AddCommand(new ResetPanelsCommand());
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
+            AddCommand(new RenownCommand());
 #if VILLAGERS_TEST
             AddCommand(new FightLogCommand()); // test builds only
             AddCommand(new HelmTestCommand()); // steering a ship with nobody at the rudder
@@ -116,6 +117,7 @@ namespace Villagers
             VillageClock.Add("beds kept", Kept.Tick);                  // whose beds and chests are whose, also of those away
             VillageClock.Add("newcomers", Newcomers.Tick, true);       // strangers moving in
             VillageClock.Add("saga", Saga.Tick, true);                 // raids and bosses for the saga
+            VillageClock.Add("renown", Renown.Tick, true);             // and for the settlements' renown, with that on
             VillageClock.Add("emotes", Emotes.Tick, true);
             VillageClock.Add("shared rest", SharedRest.Tick, true);   // companions leave a settlement as rested as you
             VillageClock.Add("approach", Approach.Tick);               // they stop for a player who walks up to them

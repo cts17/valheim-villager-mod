@@ -24,7 +24,8 @@ namespace Villagers
             Step("damage memory", DamageMemory.ResetWorld);
             Step("epic loot", EpicLootEffects.ResetWorld);
             Step("work log", WorkLog.ResetWorld);
-            Step("steward training", StewardJob.ResetWorld);
+            Step("wages paid", BailiffJob.ResetWorld);
+            Step("training", Training.ResetWorld);
             Step("bard music", BardMusic.ResetWorld);
             Step("blessings", Faith.ResetWorld);
             Step("followers' cards", FollowerHud.Reset);
@@ -61,6 +62,7 @@ namespace Villagers
             Step("beds kept", Kept.ResetWorld);
             Step("saga", Saga.ResetWorld);
             Step("tiers", Tiers.ResetWorld);
+            Step("renown", Renown.ResetWorld);
             Step("emotes", Emotes.ResetWorld);
             Step("chatter", Chatter.ResetWorld);
             Step("approach", Approach.ResetWorld);

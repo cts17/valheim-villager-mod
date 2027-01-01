@@ -98,6 +98,8 @@ namespace Villagers
             if (people.Count == 0) { why = "nobody lives here yet"; return false; }
             // strangers come to an Outpost or bigger, and only while it has work for one more.
             if (Tiers.Of(SettlementBanner.FindAtHome(home)) < Tiers.Outpost) { why = $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
+            int want = Renown.NewcomersWant(SettlementBanner.FindAtHome(home));
+            if (want > 0) { why = $"its renown is under {want}"; return false; }
             if (!Room(home, people.Count, out why)) return false;
             if (Petition.Pending(home)) { why = "a stranger is already here"; return false; }
             float happy = people.Average(v => Needs.Happiness(v));

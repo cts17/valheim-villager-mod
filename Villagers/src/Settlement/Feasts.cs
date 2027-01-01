@@ -71,6 +71,7 @@ namespace Villagers
             ZDO z = b.NView.GetZDO();
             z.Set(K_Day, day);
             z.Set(K_Boss, false);
+            Renown.FeastLaid(b);
         }
 
         // ---------- where ----------

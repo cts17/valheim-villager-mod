@@ -41,7 +41,7 @@ namespace Villagers
             bool theirs = ChestLabels.KeptByOther(c, p);
             page.Icon = piece != null ? piece.m_icon : VillagerIcons.Find("piece:piece_chest_wood");
             page.Title = "Chest";
-            page.Sub = sign != null ? sign.BuildingName.Length > 0 ? sign.BuildingName : RoleSign.RoleName(sign.CurrentRole) : "";
+            page.Sub = sign != null ? sign.BuildingName.Length > 0 ? sign.BuildingName : sign.KindName : "";
             List<string> labels = ChestLabels.Labels(c);
             ChestLabels.Who who = ChestLabels.WhoFor(c);
             if (m_pick != "who" && m_pick != Add && !labels.Contains(m_pick)) m_pick = "who";

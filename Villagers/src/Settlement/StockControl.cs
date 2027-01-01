@@ -95,22 +95,22 @@ namespace Villagers
         }
 
         /// <summary>The jobs the default crafts are for.</summary>
-        public static bool IsCrafter(Villager v) => v.Holds(Villager.JobType.Cook) || v.Holds(Villager.JobType.Brewer)
+        public static bool IsCrafter(Villager v) => v.Holds(Villager.JobType.Cook) || v.Holds(Villager.JobType.Brewer) || v.Holds(Villager.JobType.Apothecary)
             || v.Holds(Villager.JobType.Blacksmith) || v.Holds(Villager.JobType.Tanner) || v.Holds(Villager.JobType.Stoker);
 
         /// <summary>The stone of the settlement a crafter works at, or null when they aren't one or don't work at any.</summary>
         public static SettlementBanner CraftsAt(Villager v) =>
             v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.HasHome && IsCrafter(v) ? SettlementBanner.FindAtHome(v.HomePos) : null;
 
-        private static readonly RoleSign.Role[] s_craftLists = { RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery };
+        private static readonly RoleSign.Role[] s_craftLists = { RoleSign.Role.Tavern, RoleSign.Role.Apothecary, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery };
 
-        /// <summary>A player put this item on the Tavern's, Brewery's, Blacksmith's or Tannery's list.</summary>
+        /// <summary>A player put this item on the Tavern's, Apothecary's, Blacksmith's or Tannery's list.</summary>
         public static bool Listed(Settlement s, string prefab)
         {
             if (s == null || prefab == null) return false;
             foreach (RoleSign sign in s.Signs)
                 if (sign && sign.TargetsText.Length > 0 && Array.IndexOf(s_craftLists, sign.CurrentRole) >= 0 && sign.ListOrDefault().ContainsKey(prefab)) return true;
-            return !s.HasRole(RoleSign.Role.Brewery) && KeepLists.SignList(s, RoleSign.Role.Brewery).ContainsKey(prefab); // the meads on the Tavern's sign
+            return !s.HasRole(RoleSign.Role.Apothecary) && KeepLists.SignList(s, RoleSign.Role.Apothecary).ContainsKey(prefab); // the drinks on the Tavern's sign
         }
 
         /// <summary>Whether crafters here make this crafted item without being asked for it.</summary>

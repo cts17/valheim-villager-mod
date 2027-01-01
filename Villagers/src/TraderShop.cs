@@ -54,7 +54,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A trader trades only at their stall in the Market, during their shift as a trader. Outside it the
+        /// A trader trades only at their stall in the Market or at the Dock, during their shift as a trader. Outside it the
         /// shop is shut; away from the stall (walking there, storing coins) they send you to it.
         /// </summary>
         public static bool OpenNow(Villager v, Player p)
@@ -66,29 +66,52 @@ namespace Villagers
                     : "Open in the evening");
                 return false;
             }
-            // anywhere at the Market will do, not only the exact spot by the stall
-            if (!AtMarket(v))
+            // anywhere in the building will do, not only the exact spot by the stall
+            if (!AtShop(v))
             {
-                p?.Message(MessageHud.MessageType.Center, "Only at the Market");
+                p?.Message(MessageHud.MessageType.Center, ShopOf(v) is RoleSign shop ? $"Only at the {shop.KindName}" : "Only at the stall");
                 return false;
             }
             return true;
         }
 
         /// <summary>
-        /// The trader is at the market: at the stall, inside the Market building or within 12 m of its sign (or of
-        /// its seat); with no Market sign, within 12 m of where it stands to trade (the settlement stone).
+        /// The trader is at their shop: at the stall, inside the building or within 12 m of its sign (or of
+        /// their seat); with no Market or Dock, within 12 m of where it stands to trade (the settlement stone).
         /// </summary>
-        public static bool AtMarket(Villager v)
+        public static bool AtShop(Villager v)
         {
             if ((v.Status ?? "").StartsWith("open for trade")) return true;
             Vector3 me = v.transform.position;
             Chair seat = Seats.SeatOf(v);
             if (seat != null && Vector3.Distance(seat.transform.position, me) <= 12f) return true;
-            RoleSign market = Settlement.For(v.Center, v.Radius).SignOf(RoleSign.Role.Market);
-            if (market != null) return market.Covers(me) || Vector3.Distance(market.transform.position, me) <= 12f;
+            RoleSign shop = ShopOf(v);
+            if (shop != null) return shop.Covers(me) || Vector3.Distance(shop.transform.position, me) <= 12f;
             SettlementBanner b = SettlementBanner.FindAtHome(v.HomePos);
             return b != null && Vector3.Distance(b.transform.position, me) <= 12f;
+        }
+
+        /// <summary>
+        /// Where this trader keeps shop: the building their seat is in; else the traders here are shared out, the first to the
+        /// Market and the next to the Dock. Null with neither.
+        /// </summary>
+        public static RoleSign ShopOf(Villager v)
+        {
+            Chair seat = Seats.SeatOf(v);
+            RoleSign at = seat != null ? RoleSign.Owning(seat.transform.position) : null;
+            if (at != null && Houses.WorksIn(Villager.JobType.Trader, at.CurrentRole)) return at;
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            RoleSign market = s.SignOf(RoleSign.Role.Market), dock = s.SignOf(RoleSign.Role.Dock);
+            if (market == null || dock == null) return market != null ? market : dock;
+            int before = 0;
+            ZDOID me = v.Zdo.m_uid;
+            foreach (Villager o in Requests.Around(v.Center, v.Radius))
+            {
+                if (o == v || !o.Holds(Villager.JobType.Trader) || Seats.SeatOf(o) != null) continue;
+                ZDOID id = o.Zdo.m_uid;
+                if (id.UserID != me.UserID ? id.UserID < me.UserID : id.ID < me.ID) before++;
+            }
+            return before % 2 == 0 ? market : dock;
         }
 
         /// <summary>The game's own shop window (buying only; selling is by using an item on the trader).</summary>
@@ -432,10 +455,10 @@ namespace Villagers
             }
         }
 
-        /// <summary>The treasury: a chest in the Market, else a Storehouse chest that already holds coins, else any Storehouse chest.</summary>
+        /// <summary>The treasury: a chest in the Great Hall, else in the Market, else a Storehouse chest that already holds coins, else any Storehouse chest.</summary>
         public static Container Treasury(Settlement s)
         {
-            Container c = s.ChestsIn(RoleSign.Role.Market).FirstOrDefault(x => !ChestLabels.IsDropOff(x));
+            Container c = s.ChestsIn(RoleSign.Role.GreatHall).Concat(s.ChestsIn(RoleSign.Role.Market)).FirstOrDefault(x => !ChestLabels.IsDropOff(x));
             if (c != null) return c;
             List<Container> store = s.ChestsIn(RoleSign.Role.Storehouse).Where(x => !ChestLabels.IsDropOff(x)).ToList();
             return store.FirstOrDefault(x => x.GetInventory().CountItems("$item_coins") > 0) ?? store.FirstOrDefault();

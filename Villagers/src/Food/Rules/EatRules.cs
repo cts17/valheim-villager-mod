@@ -45,7 +45,7 @@ namespace Villagers
 
         /// <summary>
         /// The brewer's order, lowest first: what someone asked for, then the daily drink while that's low, then the rest. With a
-        /// Brewery list of a player's own, only what's asked for goes ahead.
+        /// list of drinks of a player's own, only what's asked for goes ahead.
         /// </summary>
         public static int BrewOrder(bool asked, bool list, bool lowDaily) => asked ? 0 : !list && lowDaily ? 1 : 2;
 

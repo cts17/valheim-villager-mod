@@ -58,6 +58,7 @@ namespace Villagers
             Roster.Register(); // the villager list
             YourTiers.Register(); // your highest settlement tier, for the jobs villagers will take
             Omens.Register();
+            Scouting.Register(); // what an Apothecary found, for the map
             Expedition.Register();
             ShipCourse.Register(); // a companion takes the helm
 #if VILLAGERS_TEST
@@ -66,6 +67,7 @@ namespace Villagers
             Kept.Register(); // the beds and chests of those who are away
             GuardCall.Register(); // workers in danger call the guards
             LevelAsk.Register(); // vlg_level, checked by the server
+            Renown.Register(); // vlg_renown, the same
             Pickup.Register(); // gear set aside for a villager who's gone
         }
     }

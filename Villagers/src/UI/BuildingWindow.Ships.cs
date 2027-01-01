@@ -189,11 +189,11 @@ namespace Villagers
         }
 
         /// <summary>Who sails her, or null after saying nobody's free.</summary>
-        private Villager PickSailor(Parts b, List<Villager> people)
+        private Villager PickSailor(Parts b, List<Villager> people, Villager.JobType first = Villager.JobType.Fisher)
         {
             List<Villager> free = people
                 .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v))
-                .OrderBy(v => v.MainJob == Villager.JobType.Fisher ? 0 : v.MainJob == Villager.JobType.Guard ? 2 : 1).ThenBy(v => v.VName).ToList();
+                .OrderBy(v => v.Holds(first) ? 0 : v.MainJob == Villager.JobType.Guard ? 2 : 1).ThenBy(v => v.VName).ToList();
             Villager who = free.Find(v => v.Zdo.m_uid == m_cargoWho) ?? free.FirstOrDefault();
             b.Cap("Who sails her");
             if (who == null) b.Text(UiKit.Col(KitLook.HexBad, "Nobody here is free"));

@@ -80,7 +80,7 @@ namespace Villagers
             ItemBody(b, f, at, place, stock);
         }
 
-        private string OnName => m_list == RoleSign.Role.Tavern ? "On the menu" : m_list == RoleSign.Role.Brewery ? "To brew" : Market ? "For sale" : Store ? "Wanted" : "Kept in stock";
+        private string OnName => m_list == RoleSign.Role.Tavern ? "On the menu" : m_list == RoleSign.Role.Apothecary ? "To brew" : Market ? "For sale" : Store ? "Wanted" : "Kept in stock";
 
         private string Nothing
         {
@@ -89,7 +89,7 @@ namespace Villagers
                 switch (m_list)
                 {
                     case RoleSign.Role.Tavern: return "No recipes yet";
-                    case RoleSign.Role.Brewery: return "No recipes yet";
+                    case RoleSign.Role.Apothecary: return "No recipes yet";
                     case RoleSign.Role.Market: return "Nothing to sell";
                     case RoleSign.Role.Storehouse: return "No goods yet";
                     default: return "No recipes yet";
@@ -104,7 +104,7 @@ namespace Villagers
                 switch (m_list)
                 {
                     case RoleSign.Role.Tavern: return "Only these get cooked. Empty: home dishes if Auto-craft is on";
-                    case RoleSign.Role.Brewery: return "Only these get brewed. Empty: beers if Auto-craft is on";
+                    case RoleSign.Role.Apothecary: return "Only these get brewed. Empty: beers if Auto-craft is on.\nCooks brew beer in the Tavern, Apothecaries brew meads here, Brewers brew both";
                     case RoleSign.Role.Market: return "Sold to players. Empty: sells the surplus";
                     case RoleSign.Role.Storehouse: return "How many to hold. Traders leave these alone";
                     default: return "Made after requests. Villagers swap up from here";
@@ -117,7 +117,7 @@ namespace Villagers
             switch (m_list)
             {
                 case RoleSign.Role.Tavern: return KeepLists.Menu(Me);
-                case RoleSign.Role.Brewery: return KeepLists.Meads(Me);
+                case RoleSign.Role.Apothecary: return KeepLists.Meads(Me);
                 case RoleSign.Role.Market: return KeepLists.MarketGoods(place, kept.Keys);
                 case RoleSign.Role.Storehouse:
                     return kept.Keys.Concat(all.Keys).Distinct(StringComparer.OrdinalIgnoreCase)
