@@ -86,7 +86,7 @@ namespace Villagers
             float bestD = float.MaxValue;
             foreach (Container c in chests)
             {
-                if (skip != null && skip(c)) continue;
+                if (ChestLabels.IsDropOff(c) || (skip != null && skip(c))) continue; // that's to be emptied, not filled
                 Inventory inv = c.GetInventory();
                 bool room = false;
                 int fit = ChestLabels.Fit(c, toStore);
@@ -366,6 +366,7 @@ namespace Villagers
             foreach (ItemDrop.ItemData it in carrying)
             {
                 if (allows != null && !allows(it)) continue;
+                DropOff.Unmark(it); // in a chest it's anyone's
                 ItemUtil.CurrentStackSize(it);
                 if (!chest.CanAddItem(it)) continue;
                 int stack = it.m_stack;

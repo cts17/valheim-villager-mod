@@ -60,6 +60,8 @@ namespace Villagers.Tests
             T.Eq(10, HomeMenu.ToMill(500, 0), "enough for bread");
             T.Eq(3, HomeMenu.ToMill(500, 7), "topped up");
             T.Eq(0, HomeMenu.ToMill(500, 60), "plenty of flour");
+            T.Eq(43, HomeMenu.ToMill(500, 7, 50), "more for ordered bread");
+            T.Eq(5, HomeMenu.ToMill(25, 0, 50), "still not the last of the rye");
             T.Eq(StockKind.Crop, StockRules.KindOf(HomeMenu.Rye, StockTrait.None), "a crop");
             T.Eq(StockKind.Crop, StockRules.KindOf(HomeMenu.Flour, StockTrait.None), "its flour too");
         }

@@ -122,7 +122,7 @@ namespace Villagers
             bool IsCoin(ItemDrop.ItemData it) => it.m_shared.m_name == Coins;
             if (V.Pack.CountItems(Coins) > 0) { if (HandleStore(dt, IsCoin, true)) return; }
             Settlement s = Here;
-            List<Container> treasury = s.ChestsIn(RoleSign.Role.Market);
+            List<Container> treasury = s.ChestsIn(RoleSign.Role.Market).Where(c => !ChestLabels.IsDropOff(c)).ToList();
             bool room = treasury.Any(c => c.GetInventory().HaveEmptySlot()
                 || c.GetInventory().GetAllItems().Any(i => i.m_shared.m_name == Coins && i.m_stack < i.m_shared.m_maxStackSize));
             if (room && VillagerConfig.StewardGathersCoins.Value)

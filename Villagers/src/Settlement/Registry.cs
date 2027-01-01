@@ -442,7 +442,7 @@ namespace Villagers
                 {
                     if (guests && b != null && b.CurrentRole == RoleSign.Role.Tavern) continue;
                     if (b != null && b.CurrentRole == RoleSign.Role.House) continue;
-                    if (b == null && workSigns) continue;
+                    if (b == null && workSigns && !ChestLabels.IsDropOff(c)) continue; // one of those counts wherever you put it
                 }
                 // A chest that is a villager's own is theirs, not the settlement's.
                 if (m_ownChests.Count > 0 && m_ownChests.Contains(Houses.IdOf(c))) continue;

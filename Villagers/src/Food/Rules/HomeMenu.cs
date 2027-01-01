@@ -56,9 +56,9 @@ namespace Villagers
 
         /// <summary>
         /// How much rye may go to the mill while nobody set an amount of flour: enough flour for two batches of bread, and never
-        /// the last of the rye, which is for porridge, beer and the next sowing.
+        /// the last of the rye, which is for porridge, beer and the next sowing. More when the breads players ordered take more.
         /// </summary>
-        public static int ToMill(int rye, int flour) => Math.Max(0, Math.Min(rye - RyeLeft, FlourKept - flour));
+        public static int ToMill(int rye, int flour, int ordered = 0) => Math.Max(0, Math.Min(rye - RyeLeft, Math.Max(FlourKept, ordered) - flour));
 
         private static readonly Dictionary<string, HomeDish> s_dishes = new Dictionary<string, HomeDish>(StringComparer.Ordinal);
         private static readonly Dictionary<string, HomeBeer> s_beers = new Dictionary<string, HomeBeer>(StringComparer.Ordinal);

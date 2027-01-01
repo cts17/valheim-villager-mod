@@ -27,7 +27,7 @@ namespace Villagers
             if (!sign.IsValid || ZNetScene.instance == null) return null;
             ZDOID id = ZdoLinks.Get(sign.Zdo, K_Chest);
             Container c = Net.Find<Container>(id);
-            return c != null && ChestUtil.IsUsableChest(c) && RoleSign.Owning(c.transform.position) == sign ? c : null;
+            return c != null && ChestUtil.IsUsableChest(c) && !ChestLabels.IsDropOff(c) && RoleSign.Owning(c.transform.position) == sign ? c : null;
         }
 
         public static bool IsChosen(RoleSign sign) => sign != null && Chosen(sign) != null;
@@ -41,7 +41,7 @@ namespace Villagers
             {
                 if (p == null) continue;
                 Container c = p.GetComponent<Container>();
-                if (c != null && ChestUtil.IsUsableChest(c) && !list.Contains(c)) list.Add(c);
+                if (c != null && ChestUtil.IsUsableChest(c) && !ChestLabels.IsDropOff(c) && !list.Contains(c)) list.Add(c);
             }
             return list.OrderBy(c => Vector3.Distance(c.transform.position, sign.transform.position)).ToList();
         }
@@ -196,6 +196,11 @@ namespace Villagers
             if (!ChestUtil.IsUsableChest(c))
             {
                 user?.Message(MessageHud.MessageType.Center, "Private or in use");
+                return true;
+            }
+            if (ChestLabels.IsDropOff(c))
+            {
+                user?.Message(MessageHud.MessageType.Center, "That's a drop-off chest");
                 return true;
             }
             sign.SetLink(K_Chest, Houses.IdOf(c));

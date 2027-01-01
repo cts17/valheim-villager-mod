@@ -246,7 +246,7 @@ namespace Villagers
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // called over
             if (V.KitBusy) return true; // fetching a role's gear kit
             if (V.CurrentMode == Villager.Mode.Work && TripOrders.BoardOf(V, out _)) return true; // told to go along on a trip
-            return V.CurrentMode != Villager.Mode.Work || (V.OnDuty(Villager.JobType.Guard) && !TripOrders.Leaving(V)); // off duty, a guard has evenings and nights like the rest
+            return V.CurrentMode != Villager.Mode.Work || (V.OnDuty(Villager.JobType.Guard) && !TripOrders.Leaving(V) && !CookJob.HasFoodOn(V)); // off duty, a guard has evenings and nights like the rest
         }
 
         public override bool Tick(float dt)

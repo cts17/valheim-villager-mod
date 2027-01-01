@@ -13,6 +13,7 @@ namespace Villagers
         {
             Step("window input block", UiKit.ResetBlocks);
             Step("chests", ChestUtil.ResetWorld);
+            Step("drop-off chests", DropOff.ResetWorld);
             Step("stock rules", StockControl.ResetWorld);
             Step("herd limits", HerdLimits.ResetWorld);
             Step("field counts", FieldCrops.ResetWorld);

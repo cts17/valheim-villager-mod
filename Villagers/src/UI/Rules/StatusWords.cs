@@ -18,6 +18,7 @@ namespace Villagers
             " (resting in the Tavern)", " (resting)",
             " (sitting)", " (resting)",
             " (tidying up)", " (tidying up)",
+            " (looking over the shop)", " (looking over the shop)",
             " (going to the Tavern)", "",
         };
 
@@ -136,6 +137,7 @@ namespace Villagers
             "something is in the way of the swing", "Swing blocked",
             "can't get to a chest with room", "No chest in reach",
             "bringing news to the tavern", "Bringing news",
+            "emptying the drop-off chest", "Sorting the drop-off",
             "no errands", "No errands",
             "settlement stone is gone", "No settlement",
             "swimming", "Swimming",
@@ -143,6 +145,9 @@ namespace Villagers
             "going to a seat aboard", "Boarding",
             "jumping aboard", "Boarding",
             "taking it easy", "Idling",
+            "tidying the shop", "Tidying the shop",
+            "taking stock", "Taking stock",
+            "doing the accounts", "Doing the accounts",
         };
 
         /// <summary>

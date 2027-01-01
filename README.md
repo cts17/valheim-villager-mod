@@ -296,7 +296,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Barracks, Smelter, Brewery, Dock, Religious site or Tannery.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.
 - **Shrine or church:** A Religious site can be a Nordic shrine or a church.
-- **Field and pen gates:** Fence in ground behind one of these gates to mark a crop field or an animal pen.
+- **Field and pen gates:** Fence in ground behind one of these gates to mark a crop field or an animal pen. The sign on the gate goes on the outside, showing the crop or animal you keep there.
 - **The Farm's own page:** See every field at a glance, set how many animals to keep, and choose what to compost.
 - **Compost:** Spare crops rot in a bin inside your Farm. Farmers spread the compost on the fields you choose, for a bigger harvest.
 - **Forest and fishing markers:** Place one to say where to fell and replant, or where to fish.
@@ -308,6 +308,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Shared chests:** Workers store what they gather in the settlement's chests, and take tools, food and materials from them.
 - **What goes in a chest:** Open a chest in your settlement, then choose up to four things that belong there.
 - **Private chests:** In the same place, keep a chest for you alone.
+- **Drop-off chests:** Empty your pack into one when you come home. Idle villagers put everything where it belongs.
 - **Guest chests:** Set aside a Tavern chest for a villager who sleeps there.
 - **Stock targets:** Say how much of something you want kept. A trader sells only what's left over.
 - **Gathering until it's full:** Workers bring in more of an item until every chest you've labelled for it is full. Without a labelled chest, they go on until no chest has room.
@@ -340,7 +341,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Brewer:** Brews the beers or meads you've picked, then taps the barrels.
 - **Blacksmith:** Smelts ore, makes, upgrades, mends and recycles gear, and keeps fires fuelled.
 - **Tanner:** Makes and mends leather gear and other workbench items.
-- **Trader:** Runs your Market stall by day, in the evening or both, from a seat you can choose.
+- **Trader:** Runs your Market stall by day, in the evening or both, from a seat you can choose. Between customers they tidy up, take stock or do the accounts.
 - **Guard:** Patrols by day, in the evening or at night, tops up lights and answers calls for help.
 - **Steward:** Heals residents, collects coins, pays wages, mends buildings and trains people.
 - **Priest:** Tends the Religious site, visits those who are grieving or unhappy, gives blessings and leads rites. Called a Godi at a shrine.
@@ -411,6 +412,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Finer dining tables:** A round one, a long one, black marble or runed frostwood. They hold more than the plain table.
 - **Meals from the menu only:** A switch on the Tavern's sign has workers eat only at the dining table, with only what you've ticked on the menu. Off by default.
 - **Spare time:** Idle villagers tidy, sit or wander, and can tell you why they have nothing to do.
+- **Busy hands:** Crafters hammer at the forge or stir the cauldron while they work. Out of orders, they look over their shop before going to rest.
 - **Chatter:** They greet you, chat with each other and comment on what happens.
 - **Answering emotes:** Wave, cheer or dance and they respond.
 - **Bard's songs:** The Bard plays the game's own music, adds comfort nearby and takes requests.
@@ -430,7 +432,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Looks and screens
 
-- **Job outfits:** Villagers dress for their work, while their real armor still protects them.
+- **Job outfits:** Each job has its own look, from the Hunter's green hood to the Blacksmith's sooty apron, while their real armor still protects them. `villagers.looks.yaml` changes any of them.
 - **New names:** Call anyone you've hired whatever you like, in their window.
 - **Custom looks:** Choose clothes, dyes, hair, beard, colours, shield and cape, with a live preview.
 - **Villager list and map pins:** Find anyone and see their job from a list or on the map.

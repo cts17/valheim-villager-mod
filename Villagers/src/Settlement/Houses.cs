@@ -309,7 +309,7 @@ namespace Villagers
             if (!inn && !IsHomeRole(home.CurrentRole)) return;
             Settlement s = Settlement.For(v.Center, v.Radius);
             Container chest = s.AllChests
-                .Where(c => c != null && ChestUtil.IsUsableChest(c) && (!inn || ChestLabels.IsGuest(c)) && RoleSign.Owning(c.transform.position) == home)
+                .Where(c => c != null && ChestUtil.IsUsableChest(c) && !ChestLabels.IsDropOff(c) && (!inn || ChestLabels.IsGuest(c)) && RoleSign.Owning(c.transform.position) == home)
                 .Where(c => { ZDOID id = IdOf(c); Villager o = OwnerOfChest(id); return (o == null || o == v) && Kept.ChestOf(id) == null; })
                 .OrderBy(c => Vector3.Distance(c.transform.position, bed.transform.position))
                 .FirstOrDefault();

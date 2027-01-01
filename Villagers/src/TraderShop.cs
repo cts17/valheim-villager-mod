@@ -435,9 +435,9 @@ namespace Villagers
         /// <summary>The treasury: a chest in the Market, else a Storehouse chest that already holds coins, else any Storehouse chest.</summary>
         public static Container Treasury(Settlement s)
         {
-            Container c = s.ChestsIn(RoleSign.Role.Market).FirstOrDefault();
+            Container c = s.ChestsIn(RoleSign.Role.Market).FirstOrDefault(x => !ChestLabels.IsDropOff(x));
             if (c != null) return c;
-            List<Container> store = s.ChestsIn(RoleSign.Role.Storehouse);
+            List<Container> store = s.ChestsIn(RoleSign.Role.Storehouse).Where(x => !ChestLabels.IsDropOff(x)).ToList();
             return store.FirstOrDefault(x => x.GetInventory().CountItems("$item_coins") > 0) ?? store.FirstOrDefault();
         }
 

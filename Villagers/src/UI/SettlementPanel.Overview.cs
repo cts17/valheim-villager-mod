@@ -343,7 +343,7 @@ namespace Villagers
                         f.Small("Tavern", () => Away(() => BuildingWindow.Open(tavern)));
                     }
                 });
-            List<Container> full = place.Chests().Where(c => c && c.GetInventory() != null && c.GetInventory().GetEmptySlots() == 0).ToList();
+            List<Container> full = place.Chests().Where(c => c && c.GetInventory() != null && c.GetInventory().GetEmptySlots() == 0 && !ChestLabels.IsDropOff(c)).ToList();
             if (full.Count > 0)
                 l.Add(new Issue
                 {

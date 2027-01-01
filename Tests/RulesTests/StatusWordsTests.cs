@@ -41,6 +41,7 @@ namespace Villagers.Tests
         {
             Is("nothing left to chop (resting in the Tavern)", "Nothing left to chop (resting)");
             Is("nothing left to chop (sitting)", "Nothing left to chop (resting)");
+            Is("no orders and nobody needs gear (looking over the shop)", "No orders and nobody needs gear (looking over the shop)");
             Is("nothing left to chop (going to the Tavern)", "Nothing left to chop");
             Is("no errands to run (and no Tavern to wait in) (sitting)", "No errands (resting)");
             Is("waiting at the Tavern for errands (resting in the Tavern)", "Waiting for errands (resting)");

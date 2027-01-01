@@ -6,12 +6,13 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The field a field gate opens onto: the ground fenced in on one side of the gate.
+    /// The field a field gate opens onto: the ground fenced in behind the gate. Its sign (GateSign) hangs on the outside, so
+    /// a gate between two fields belongs to the one behind its sign.
     ///
-    /// The ground is checked in half-metre squares, spreading out from just in front of and just behind the gate, until it
-    /// meets a building piece (fence, stakes, wall... anything you built, except crops). A side that runs out past
-    /// FieldGateMaxSize from the gate isn't closed. The closed side is the field (the smaller one, if both are). The gate's
-    /// own doorway always counts as fence, open or shut. Worked out a little each frame when the gate loads, and again
+    /// The ground is checked in half-metre squares, spreading out from just behind the gate, until it
+    /// meets a building piece (fence, stakes, wall... anything you built, except crops). When it runs out past
+    /// FieldGateMaxSize from the gate, it isn't closed. The doorway of a field or pen gate, this one or another, always
+    /// counts as fence, open or shut. Worked out a little each frame when the gate loads, and again
     /// when the pieces around it change; every game works it out for itself, from what it has loaded.
     /// </summary>
     internal class FenceField
@@ -112,25 +113,26 @@ namespace Villagers
             if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
             f.Normalize();
 
-            var sides = new List<HashSet<long>>();
-            bool tooBig = false;
-            for (int side = -1; side <= 1; side += 2)
+            // the sign is on the gate's forward side: the field is behind it
+            m_gates = AreaMarker.All.FindAll(m => m && m != m_gate && m.m_fenced && Vector3.Distance(m.transform.position, at) < MaxSize * 1.5f + 3f);
+            var behind = new Box<HashSet<long>>();
+            IEnumerator fill = Fill(at - f, behind);
+            while (fill.MoveNext()) yield return null;
+            if (m_gate == null) yield break;
+            HashSet<long> pick = behind.Value;
+            bool turned = false;
+            if (pick == null) // only to say what's wrong: is it fenced in on the sign's side?
             {
-                var result = new Box<HashSet<long>>();
-                IEnumerator fill = Fill(at + f * (side * 1.0f), result);
+                var front = new Box<HashSet<long>>();
+                fill = Fill(at + f, front);
                 while (fill.MoveNext()) yield return null;
                 if (m_gate == null) yield break;
-                if (result.Value != null) sides.Add(result.Value);
-                else if (result.TooBig) tooBig = true;
+                turned = front.Value != null;
             }
-
-            HashSet<long> pick = null;
-            foreach (HashSet<long> s in sides)
-                if (pick == null || s.Count < pick.Count) pick = s;
             m_cells = pick ?? new HashSet<long>();
             Closed = pick != null && pick.Count >= 4;
-            Why = Closed ? "" : tooBig || sides.Count == 0
-                ? $"the fence isn't closed on either side of the gate (or the field is over {MaxSize:0} m across)"
+            Why = Closed ? "" : turned ? "the gate is the wrong way round, its sign goes on the outside"
+                : pick == null ? $"the fence isn't closed behind the gate, on the side without the sign (or the field is over {MaxSize:0} m across)"
                 : "the fenced-in ground is too small to plant";
             Reach = 2f;
             MinX = MinZ = int.MaxValue; MaxX = MaxZ = int.MinValue;
@@ -186,8 +188,8 @@ namespace Villagers
         {
             Vector3 c = CellCentre(x, z);
             Transform g = m_gate.transform;
-            Vector3 local = g.InverseTransformPoint(new Vector3(c.x, g.position.y, c.z));
-            if (Mathf.Abs(local.x) <= m_gate.m_gateHalf + 0.1f && Mathf.Abs(local.z) <= 0.4f) return true;
+            if (InDoorway(m_gate, c)) return true;
+            foreach (AreaMarker m in m_gates) if (m && InDoorway(m, c)) return true;
 
             float y = g.position.y;
             if (ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(c, out float h)) y = h;
@@ -199,10 +201,21 @@ namespace Villagers
                 Collider col = s_hits[i];
                 if (col == null || col.transform.IsChildOf(g)) continue;
                 Piece p = col.GetComponentInParent<Piece>();
-                if (p == null || Ignored(p)) continue;
+                if (p == null || Ignored(p) || IsGate(p)) continue; // an open one swings out over the field
                 return true;
             }
             return false;
+        }
+
+        private List<AreaMarker> m_gates = new List<AreaMarker>(); // the other gates near, while checking
+
+        private static bool IsGate(Piece p) => p.TryGetComponent(out AreaMarker m) && m.m_fenced;
+
+        private static bool InDoorway(AreaMarker gate, Vector3 c)
+        {
+            Transform t = gate.transform;
+            Vector3 local = t.InverseTransformPoint(new Vector3(c.x, t.position.y, c.z));
+            return Mathf.Abs(local.x) <= gate.m_gateHalf + 0.1f && Mathf.Abs(local.z) <= 0.4f;
         }
 
         // ---------- the Zones map ----------

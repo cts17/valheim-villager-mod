@@ -263,6 +263,7 @@ namespace Villagers
             Go g = GoTo(m_station, m_station.transform.position, 2f, dt);
             if (g == Go.GaveUp) { m_station = null; Claims.Release(V); return; }
             if (g != Go.Arrived) return;
+            V.HandMove();
             if (m_station.GetStatus() == Fermenter.Status.Ready)
             {
                 m_station.m_nview.InvokeRPC("RPC_Tap");
@@ -285,6 +286,7 @@ namespace Villagers
             Go g = GoTo(m_station, m_station.transform.position, 2f, dt);
             if (g == Go.GaveUp) { m_station = null; Claims.Release(V); return; }
             if (g != Go.Arrived) return;
+            V.HandMove();
             if (m_station.GetStatus() == Fermenter.Status.Empty)
             {
                 m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab.GetStableHashCode(), false); // the game takes the prefab hash and a flag, not the name

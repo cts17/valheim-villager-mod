@@ -11,13 +11,16 @@ namespace Villagers
     /// Tavern, Shift+E goes on to set it aside for guests: a chest for a villager who sleeps there (Houses.PairChest).
     /// Opening the chest shows all of it in a panel beside it (ChestPanel).
     ///
-    /// Kept on the chest (vlg_labels: prefab names, comma-separated; vlg_mine: the player's id; vlg_guests).
+    /// In that panel it can also be made a drop-off chest, which workers empty into the others (DropOff).
+    ///
+    /// Kept on the chest (vlg_labels: prefab names, comma-separated; vlg_mine: the player's id; vlg_guests; vlg_dropoff).
     /// </summary>
     internal static class ChestLabels
     {
         internal static readonly int K_Labels = "vlg_labels".GetStableHashCode();
         internal static readonly int K_Mine = "vlg_mine".GetStableHashCode();
         internal static readonly int K_Guests = "vlg_guests".GetStableHashCode();
+        internal static readonly int K_DropOff = "vlg_dropoff".GetStableHashCode();
         public const int Max = 4;
 
         public static bool On => VillagerConfig.ChestLabels == null || VillagerConfig.ChestLabels.Value;
@@ -30,6 +33,7 @@ namespace Villagers
 
         public static List<string> Labels(Container c)
         {
+            if (IsDropOff(c)) return s_none; // anything goes in there
             ZDO z = Zdo(c);
             string t = z != null ? z.GetString(K_Labels, "") : "";
             if (t.Length == 0) return s_none;
@@ -57,6 +61,13 @@ namespace Villagers
             return z != null && z.GetBool(K_Guests, false);
         }
 
+        /// <summary>You leave things in it, and workers put them away in the other chests (DropOff).</summary>
+        public static bool IsDropOff(Container c)
+        {
+            ZDO z = On ? Zdo(c) : null;
+            return z != null && z.GetBool(K_DropOff, false);
+        }
+
         private static bool InTavern(Container c)
         {
             RoleSign s = RoleSign.Owning(c.transform.position);
@@ -67,7 +78,7 @@ namespace Villagers
         public static string SoleKind(Container c)
         {
             Inventory inv = c != null ? c.GetInventory() : null;
-            if (inv == null || inv.NrOfItems() == 0 || Labels(c).Count > 0) return null;
+            if (inv == null || inv.NrOfItems() == 0 || IsDropOff(c) || Labels(c).Count > 0) return null;
             string kind = null;
             foreach (ItemDrop.ItemData it in inv.GetAllItems())
             {
@@ -129,10 +140,19 @@ namespace Villagers
 
         // ---------- from the panel beside the chest, while you have it open ----------
 
-        internal enum Who { Everyone, Me, Guest }
+        internal enum Who { Everyone, Me, Guest, DropOff }
 
-        internal static Who WhoFor(Container c) => IsKept(c) ? Who.Me : InTavern(c) && IsGuest(c) ? Who.Guest : Who.Everyone;
+        internal static Who WhoFor(Container c) => IsKept(c) ? Who.Me : IsDropOff(c) ? Who.DropOff : InTavern(c) && IsGuest(c) ? Who.Guest : Who.Everyone;
         internal static bool MayHaveGuest(Container c) => InTavern(c);
+
+        /// <summary>Not in a House, nor a villager's own: workers don't go in those.</summary>
+        internal static bool MayDropOff(Container c)
+        {
+            RoleSign s = RoleSign.Owning(c.transform.position);
+            if (s != null && s.CurrentRole == RoleSign.Role.House) return false;
+            ZDOID id = Houses.IdOf(c);
+            return Houses.OwnerOfChest(id) == null && Kept.ChestOf(id) == null;
+        }
 
         /// <summary>Kept by another player, so only they can change it.</summary>
         internal static bool KeptByOther(Container c, Player p)
@@ -151,9 +171,10 @@ namespace Villagers
 
         internal static void SetWho(Container c, Player p, Who who)
         {
-            if (!MayChange(c, p) || (who == Who.Guest && !InTavern(c))) return;
+            if (!MayChange(c, p) || (who == Who.Guest && !InTavern(c)) || (who == Who.DropOff && !MayDropOff(c))) return;
             Zdo(c).Set(K_Mine, who == Who.Me ? p.GetPlayerID() : 0L);
             Zdo(c).Set(K_Guests, who == Who.Guest);
+            Zdo(c).Set(K_DropOff, who == Who.DropOff);
         }
 
         /// <summary>Puts a label on or takes it off. False when there's no room for another.</summary>
@@ -174,6 +195,7 @@ namespace Villagers
         {
             if (!Labellable(c) || it == null) return false;
             if (!PrivateArea.CheckAccess(c.transform.position)) return true; // behind a ward that doesn't let you: nothing happens
+            if (IsDropOff(c)) { p.Message(MessageHud.MessageType.Center, "A drop-off chest takes anything"); return true; }
             if (!ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             string n = ItemUtil.PrefabName(it);
             var l = new List<string>(Labels(c));
@@ -202,6 +224,12 @@ namespace Villagers
             }
             if (!ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             ZDO z = Zdo(c);
+            if (IsDropOff(c))
+            {
+                z.Set(K_DropOff, false);
+                p.Message(MessageHud.MessageType.Center, "For everyone");
+                return true;
+            }
             bool kept = keeper != 0L;
             // shared, kept for you, and in a Tavern for guests, then shared again
             bool wasGuests = InTavern(c) && IsGuest(c), guests = kept && InTavern(c);
@@ -217,9 +245,15 @@ namespace Villagers
         {
             if (!Labellable(c)) return "";
             var sb = new System.Text.StringBuilder();
-            bool tavern = InTavern(c), guest = tavern && IsGuest(c);
+            bool tavern = InTavern(c), guest = tavern && IsGuest(c), drop = IsDropOff(c);
             bool kept = IsKept(c), yours = kept && Player.m_localPlayer != null && Zdo(c).GetLong(K_Mine, 0L) == Player.m_localPlayer.GetPlayerID();
             if (kept) sb.Append(yours ? "\n<color=#ffaa55>Yours</color>" : "\n<color=#ffaa55>Someone else's</color>");
+            else if (drop)
+            {
+                sb.Append("\n<color=#ffaa55>Drop-off</color>");
+                List<string> stuck = DropOff.Stuck(c);
+                if (stuck.Count > 0) sb.Append("\nNo room for ").Append(stuck.Count > 3 ? stuck.Count + " items" : string.Join(", ", stuck.ConvertAll(UiKit.ItemName)));
+            }
             else if (guest) sb.Append("\n<color=#ffaa55>For a guest</color>");
             else
             {
@@ -237,7 +271,7 @@ namespace Villagers
                 }
             }
             if (!MissingPieces.IsDrawer(c) && (yours || !kept)) // a drawer's Shift+E edits its sign
-                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? (tavern ? "For a guest" : "For everyone") : guest ? "For everyone" : "For me");
+                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? (tavern ? "For a guest" : "For everyone") : guest || drop ? "For everyone" : "For me");
             return sb.ToString();
         }
     }

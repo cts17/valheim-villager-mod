@@ -36,6 +36,14 @@ namespace Villagers
                 StopIdleLife();
                 return;
             }
+            // what they carry from a drop-off chest is put away before anything else, but someone hurt can't wait for that
+            if ((ChecksSlowly || !Sorts) && !TripOrders.Leaving(V) && PutAway(dt))
+            {
+                m_restUntil = V.IdleSince = -1f;
+                m_lastProgress = Time.time;
+                JobReport.Working(V);
+                return;
+            }
             // idle: resting (in the Tavern) until it's time to look for work again
             if (Time.time < m_restUntil)
             {
@@ -68,8 +76,10 @@ namespace Villagers
             m_restUntil = -1f;
             StopIdleLife();
             DropRequest();
+            DropSort();
             Claims.Release(V);
             V.StopMoving();
+            V.HandsOff();
         }
 
         /// <summary>Something got done (a hit landed, an item picked up, stored, fetched or delivered).</summary>
@@ -108,6 +118,7 @@ namespace Villagers
             m_lastProgress = Time.time; // not stuck, but no work done either (see StoreWhenIdle)
             if (StoreGoods(dt)) return;  // what a job was carrying when it was cut short
             if (ReturnLoans(dt)) return; // borrowed tools go back after a while with nothing to do
+            if (SortTick(dt)) { V.IdleSince = -1f; return; } // the drop-off chests
             // idle for a while: rest, and look for work again only now and then
             float every = VillagerConfig.IdleCheckSeconds.Value;
             if (ChecksSlowly && every > 0f && Time.time - V.IdleSince >= VillagerConfig.IdleStartSeconds.Value)
@@ -120,6 +131,14 @@ namespace Villagers
 
         /// <summary>False for jobs that must notice work at once (healers, traders): they never rest between looks.</summary>
         protected virtual bool ChecksSlowly => true;
+
+        /// <summary>Something turned up while they rested: they look for work again at once.</summary>
+        protected void WakeUp()
+        {
+            m_restUntil = -1f;
+            V.IdleSince = -1f;
+            StopIdleLife();
+        }
 
         private float m_restUntil = -1f;
         private string m_restWhy = "";
@@ -203,6 +222,8 @@ namespace Villagers
 
         protected enum Go { Moving, Arrived, GaveUp }
         private TripClock m_trip;
+        /// <summary>They've been elsewhere since: the next GoTo is a walk of its own, even to the same thing.</summary>
+        protected void NewTrip() => m_trip.On = false;
         private Vector3 m_goPos;
 
         /// <summary>The highest tool tier among unbroken pack items that match, or -1 when there are none.</summary>

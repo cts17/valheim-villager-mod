@@ -58,6 +58,7 @@ namespace Villagers
             W(ChestLabels.Who.Everyone, VillagerIcons.TabVillagers, "Everyone", true, "Filled first with what you choose");
             W(ChestLabels.Who.Me, "ui:mapicon_player_32|HelmetLeather", "Me", true, "Villagers stay out");
             W(ChestLabels.Who.Guest, VillagerIcons.Bed, "Guest", ChestLabels.MayHaveGuest(c), "For a Tavern guest");
+            W(ChestLabels.Who.DropOff, "piece:piece_chest|piece:piece_chest_wood", "Drop-off", ChestLabels.MayDropOff(c), "Empty your pack here. Idle villagers put it away");
 
             bool all = who == ChestLabels.Who.Everyone;
             if (all)
@@ -77,6 +78,14 @@ namespace Villagers
                 b.Head(UiKit.ItemIcon(l), UiKit.ItemName(l), "Allowed");
                 b.More("Goes here first. Nothing else goes in");
                 f.Big("Remove", () => { ChestLabels.SetLabel(c, p, l, false); m_pick = Add; });
+            }
+            else if (who == ChestLabels.Who.DropOff)
+            {
+                b.Head(VillagerIcons.Find("piece:piece_chest|piece:piece_chest_wood"), "Drop-off", "Sorted for you");
+                b.More("Things go to the chests chosen for them first, then to ones that hold some already. Close this chest so they can start");
+                List<string> stuck = DropOff.Stuck(c);
+                if (stuck.Count > 0) b.Cap("No room for");
+                foreach (string x in stuck) b.Cell(UiKit.ItemIcon(x), "", false, null).Hover = UiKit.ItemName(x);
             }
             else
             {

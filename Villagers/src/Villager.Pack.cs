@@ -250,6 +250,7 @@ namespace Villagers
         internal void EquipBest()
         {
             if (!m_nview.IsOwner() || !PackReady) return;
+            if (!InCombat && DropOff.HasGear(this)) return; // from a drop-off chest, on its way to another: dressed after that
             List<ItemDrop.ItemData> items = Pack.GetAllItems();
             // the weapon that fits their fighting role (bow for archers, staff for mages, melee for the rest).
             if (!HoldingJobTool)

@@ -48,6 +48,7 @@ namespace Villagers
                 new TombLayer(v),     // getting their things back from their tombstone
                 new DockLayer(v),     // goods from a ship's hold, into the chests
                 new OrdersLayer(v),
+                new CookFireLayer(v), // done food comes off the fire before anything else
                 new NeedsLayer(v),
                 new TrainingLayer(v), // their turn at the Barracks' training yard, rain or shine
                 new RoutineLayer(v),

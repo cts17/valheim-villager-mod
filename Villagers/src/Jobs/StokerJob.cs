@@ -158,6 +158,7 @@ namespace Villagers
             if (g == Go.GaveUp) { Ignore(m_task.Station, 60f); m_task = null; Claims.Release(V); return; } // not straight back to it
             if (g != Go.Arrived) return;
 
+            V.HandMove();
             ZNetView nview = m_task.Station.GetComponent<ZNetView>();
             foreach (Load l in m_task.Loads)
             {
@@ -224,6 +225,7 @@ namespace Villagers
                 foreach (Smelter.ItemConversion conv in s.m_conversion)
                     if (conv.m_to) m_outputs.Add(conv.m_to.gameObject.name);
 
+            CookOrders orders = null; // flour for bread and pies players ordered, worked out if a mill wants grain
             var why = new List<string>();
             if (smelters.Count == 0) why.Add(here.HasRole(RoleSign.Role.Smelter) ? "no smelter or kiln inside a Smelter building" : "no smelter or kiln here");
 
@@ -258,15 +260,18 @@ namespace Villagers
                         string name = conv.m_from.m_itemData.m_shared.m_name;
                         if (task.Carries(name)) continue;
                         string makes = conv.m_to ? conv.m_to.gameObject.name : "";
-                        if (conv.m_to && !StockControl.MayMake(here, makes)) { off = L(conv.m_to.m_itemData.m_shared.m_name); continue; }
+                        bool usual = !conv.m_to || StockControl.MayMake(here, makes);
+                        if (conv.m_to && s.m_fuelItem == null && orders == null) orders = CookOrders.For(here, V);
+                        int ordered = orders != null ? orders.Total(makes) : 0;
+                        if (!usual && ordered <= 0) { off = L(conv.m_to.m_itemData.m_shared.m_name); continue; }
                         coming.TryGetValue(makes, out int onWay);
-                        int more = StockControl.Room(here, makes);
+                        int more = usual ? StockControl.Room(here, makes) : orders.Short(makes); // no more than the dishes take
                         if (more <= onWay) { enough = conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : ""; continue; }
                         int have = Available(name);
                         if (conv.m_from.gameObject.name == HomeMenu.Rye && StockControl.Max(here, makes) < 0)
                         {
                             here.Stock().TryGetValue(makes, out int flour);
-                            have = Mathf.Min(have, HomeMenu.ToMill(have, flour + onWay));
+                            have = Mathf.Min(have, HomeMenu.ToMill(have, flour + onWay, ordered));
                             if (have <= 0) continue; // the rest is for porridge, beer or sowing
                         }
                         if (have > 0)
@@ -278,7 +283,7 @@ namespace Villagers
                         }
                         else if (inputs.Count < 4) inputs.Add(L(name));
                     }
-                    if (oreLow && room == oreRoom && inputs.Count == 0 && enough.Length > 0) why.Add($"the chests hold the most {enough} the Stock tab allows");
+                    if (oreLow && room == oreRoom && inputs.Count == 0 && enough.Length > 0) why.Add($"there's enough {enough}");
                     if (oreLow && room == oreRoom && inputs.Count == 0 && enough.Length == 0 && off.Length > 0) why.Add($"{off} is off on the Stock tab");
                     if (oreLow && room == oreRoom && inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
                 }

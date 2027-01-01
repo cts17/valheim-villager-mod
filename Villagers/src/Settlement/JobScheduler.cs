@@ -48,17 +48,24 @@ namespace Villagers
             bool winter = own == Villager.JobType.Farmer && Seasons.Winter;
             if (m_current == own)
                 return (winter || idle) && !Resting(help.Value)
-                    ? SwitchTo(help.Value, winter ? "winter: nothing to farm" : $"{Villager.JobName(own)} had nothing to do")
+                    ? SwitchTo(help.Value, winter ? "winter: nothing to farm" : $"{Villager.JobName(own)} had nothing to do", !winter)
                     : own;
-            if (idle) return SwitchTo(own, $"nothing to help the {Villager.JobName(help.Value)} with");
+            if (idle) return SwitchTo(own, $"nothing to help the {Villager.JobName(help.Value)} with", true);
             if (winter || Resting(own) || Time.time - m_since < VillagerConfig.JobHoldSeconds.Value) return m_current;
             return SwitchTo(own, "back to their own work");
         }
 
         private bool Resting(Villager.JobType j) => m_rest.TryGetValue(j, out float until) && Time.time < until;
 
-        private Villager.JobType SwitchTo(Villager.JobType j, string why)
+        private Villager.JobType SwitchTo(Villager.JobType j, string why, bool idle = false)
         {
+            // a cook doesn't walk away from food on the fire. Waiting for it isn't having nothing to do; when it's time for
+            // another job, nothing more goes on.
+            if (m_current == Villager.JobType.Cook && j != m_current && CookJob.HasFoodOn(V))
+            {
+                if (!idle) V.AtTheFire.LastOnes();
+                return m_current;
+            }
             m_current = j;
             m_since = Time.time;
             m_why = why;

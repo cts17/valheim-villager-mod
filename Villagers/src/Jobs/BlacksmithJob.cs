@@ -56,6 +56,20 @@ namespace Villagers
         private static readonly RoleSign.Role[] s_tannerWhere = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith };
         /// <summary>The buildings whose stations this crafter uses: the Tanner's Tannery first.</summary>
         private RoleSign.Role[] s_where => Type == Villager.JobType.Tanner ? s_tannerWhere : s_smithWhere;
+
+        protected override IEnumerable<CraftingStation> ShopStations()
+        {
+            RoleSign.Role[] where = s_where;
+            bool built = where.Any(r => Here.HasRole(r));
+            string kind = Type == Villager.JobType.Tanner ? "workbench" : "forge"; // the black forge too
+            return Here.PiecesWith<CraftingStation>().Where(s =>
+            {
+                if (!s || !s.m_name.Contains(kind)) return false;
+                RoleSign b = built ? Here.BuildingAt(s.transform.position) : null;
+                return !built || (b != null && where.Contains(b.CurrentRole));
+            });
+        }
+
         private readonly HashSet<string> m_orders = new HashSet<string>();   // made for an order: store them
         private Villager m_deliverTo;
         private string m_deliverItem;
@@ -73,6 +87,9 @@ namespace Villagers
         private Recipe m_fitRecipe;
         private float m_fitSince;
         private CraftingStation m_fitAt;
+        private float m_fitAsked = -1f; // when the game that runs them was asked to fit it, or -1
+        private int m_fitHad;           // how many of the item at the old quality they had then
+        private const float AnswerSeconds = 10f;
         private readonly HashSet<string> m_leftover = new HashSet<string>(); // materials of an upgrade that didn't happen: store them
         // gear made for a villager, on its way to the pickup chest
         private Container m_pickupChest;
@@ -196,7 +213,7 @@ namespace Villagers
             V.SetStatus($"recycling {Loc.Of(it.m_shared.m_name)}");
             Go g = GoTo(m_recycleAt, m_recycleAt.transform.position, 2.5f, dt);
             if (g == Go.GaveUp) { Ignore(m_recycleAt, 60f); m_recycleAt = null; Armory.Unmark(it); m_orders.Add(ItemUtil.PrefabName(it)); return; }
-            if (g != Go.Arrived) return;
+            if (g != Go.Arrived || !Worked(m_recycleAt, 3f)) return;
             m_recycleAt = null;
             List<Recycler.Yield> back = Recycler.YieldOf(it, V.OwnerId, out _, out string why);
             if (back == null) { Armory.Unmark(it); m_orders.Add(ItemUtil.PrefabName(it)); return; }
@@ -225,8 +242,8 @@ namespace Villagers
         // ---------- repairs ----------
 
         /// <summary>
-        /// Who waits for a mend or an approved upgrade that can't be done now, since another player's game runs them: only the
-        /// game that runs a villager may change what's in their pack. "" for nobody. Looked at every 10 s.
+        /// Who waits for a mend or an approved upgrade that can't be done now, since another player's game runs them
+        /// (see Net.WorksWith; one run by a dedicated server is served). "" for nobody. Looked at every 10 s.
         /// </summary>
         private string CantServe()
         {
@@ -236,14 +253,14 @@ namespace Villagers
             var who = new List<string>();
             foreach (Villager o in Villager.Instances)
             {
-                if (!o || o == V || !o.IsValid || o.IsRunHere || o.CurrentMode != Villager.Mode.Work) continue;
+                if (!o || o == V || !o.IsValid || Net.WorksWith(o.Zdo) || o.CurrentMode != Villager.Mode.Work) continue;
                 if (Vector3.Distance(o.Center, V.Center) > 1f || Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                 Inventory pack = VillagerConfig.BlacksmithRepairs.Value ? o.PackObject?.Inventory : null;
                 if (pack != null && pack.GetAllItems().Any(RepairUtil.IsBroken)) who.Add(o.VName);
             }
             if (VillagerConfig.BlacksmithUpgrades.Value)
                 foreach (VillagerRequest q in Requests.Ranked(V.Center, V.Radius, RequestKind.Gear))
-                    if (q.From && q.From != V && q.From.IsValid && !q.From.IsRunHere && !who.Contains(q.From.VName)
+                    if (q.From && q.From != V && q.From.IsValid && !Net.WorksWith(q.From.Zdo) && !who.Contains(q.From.VName)
                         && ApprovalRules.IsUpgrade(q.What) && Requests.MayMakeFor(Here, q)) who.Add(q.From.VName);
             if (who.Count == 0) return "";
             string names = who.Count <= 3 ? string.Join(", ", who) : $"{who[0]}, {who[1]} and {who.Count - 2} more";
@@ -251,6 +268,15 @@ namespace Villagers
         }
         private string m_cantServe = "";
         private float m_cantServeAt;
+
+        /// <summary>What a worker carries, to see what this crafter can do for them: null while a player has the pack open, or
+        /// when another player's game runs them. Only to read: the game that runs them changes it.</summary>
+        private static Inventory PackOf(Villager o)
+        {
+            if (o.IsRunHere) return o.PackReady ? o.Pack : null;
+            VillagerPack pack = Net.WorksWith(o.Zdo) ? o.PackObject : null;
+            return pack != null && !pack.IsOpen ? pack.Inventory : null;
+        }
 
         /// <summary>Someone who'd come when called now: at work, not in bed or off for the evening.</summary>
         private static bool Comes(Villager o) => o.CurrentMode == Villager.Mode.Work && o.Phase == Routine.Phase.Work;
@@ -267,9 +293,11 @@ namespace Villagers
                 Settlement s = Here;
                 foreach (Villager o in Villager.Instances)
                 {
-                    if (!o || o == V || !o.IsValid || !o.IsRunHere || !Comes(o) || IsIgnored(o)) continue;
+                    if (!o || o == V || !o.IsValid || !Comes(o) || IsIgnored(o)) continue;
                     if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
-                    foreach (ItemDrop.ItemData it in o.Pack.GetAllItems())
+                    Inventory pack = PackOf(o);
+                    if (pack == null) continue;
+                    foreach (ItemDrop.ItemData it in pack.GetAllItems())
                     {
                         if (!RepairUtil.IsBroken(it)) continue; // only fully broken gear
                         // a station of this crafter's that mends it, in its own building first
@@ -307,6 +335,8 @@ namespace Villagers
                 V.m_ai.LookAt(m_visit.transform.position + Vector3.up * 1.4f);
                 return true;
             }
+            V.SetStatus($"mending {m_visit.VName}'s gear");
+            if (!Worked(m_visitAt, 3f)) return true;
             // The other villager's pack belongs to whoever runs that villager, so ask them to do it.
             m_visit.RequestRepairBroken(V.Center, V.Radius);
             m_visitAt.m_repairItemDoneEffects.Create(m_visitAt.transform.position, Quaternion.identity);
@@ -609,9 +639,10 @@ namespace Villagers
                 if (q.What.StartsWith("upgrade:"))
                 {
                     if (!approved) { m_unapproved++; continue; }
-                    if (!VillagerConfig.BlacksmithUpgrades.Value || !o.IsRunHere || !o.PackReady) continue;
+                    Inventory pack = VillagerConfig.BlacksmithUpgrades.Value ? PackOf(o) : null;
+                    if (pack == null) continue;
                     string prefab = q.What.Substring(8);
-                    ItemDrop.ItemData it = o.Pack.GetAllItems().Where(x => ItemUtil.PrefabName(x) == prefab && x.m_quality < x.m_shared.m_maxQuality)
+                    ItemDrop.ItemData it = pack.GetAllItems().Where(x => ItemUtil.PrefabName(x) == prefab && x.m_quality < x.m_shared.m_maxQuality)
                         .OrderByDescending(x => x.m_equipped).ThenBy(x => x.m_quality).FirstOrDefault();
                     // done already, and not asked about again yet: the approval was for that step
                     if (it != null && Requests.NeedsApproval(s, q) && q.Why != ApprovalRules.UpgradeWhy(it.m_quality)) continue;
@@ -678,7 +709,7 @@ namespace Villagers
             || it.m_shared.m_skillType == Skills.SkillType.Axes || it.m_shared.m_skillType == Skills.SkillType.Pickaxes;
 
         /// <summary>
-        /// The best upgrade to do now: for a worker this game runs, on an item they wear or hold (or a work tool in their pack),
+        /// The best upgrade to do now: for a worker this game or the server runs, on an item they wear or hold (or a work tool in their pack),
         /// below its top quality, whose recipe their owner knows, with a station of the needed level and the materials in the
         /// chests. Worn items first, then the lowest quality, then the cheapest.
         /// </summary>
@@ -693,13 +724,15 @@ namespace Villagers
 
             foreach (Villager o in Villager.Instances)
             {
-                if (!o || !o.IsValid || !o.IsRunHere || !o.PackReady) continue;
+                if (!o || !o.IsValid) continue;
                 if (o != V && (!Comes(o) || IsIgnored(o))) continue; // a worker comes to the station for it
                 if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                 ZDOID id = o.Zdo.m_uid;
                 if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
 
-                foreach (ItemDrop.ItemData it in o.Pack.GetAllItems())
+                Inventory pack = PackOf(o);
+                if (pack == null) continue;
+                foreach (ItemDrop.ItemData it in pack.GetAllItems())
                 {
                     if (!it.m_equipped && !IsTool(it)) continue;
                     if (it.m_quality >= it.m_shared.m_maxQuality) continue;
@@ -740,7 +773,7 @@ namespace Villagers
                 Recipe = recipe, Station = station, Quality = from + 1, Why = "upgrading " + what,
                 Worked = () =>
                 {
-                    m_fitTo = owner; m_fitItem = prefab; m_fitQuality = from; m_fitRecipe = recipe; m_fitSince = Time.time; m_fitAt = station;
+                    m_fitTo = owner; m_fitItem = prefab; m_fitQuality = from; m_fitRecipe = recipe; m_fitSince = Time.time; m_fitAt = station; m_fitAsked = -1f;
                     foreach (Piece.Requirement q in recipe.m_resources)
                         if (q != null && q.m_resItem) m_leftover.Add(q.m_resItem.m_itemData.m_shared.m_name);
                 }
@@ -748,14 +781,14 @@ namespace Villagers
         }
 
         /// <summary>At the station: calls the worker over and fits the upgrade worked there once they're beside it.
-        /// The materials are used up then, not before.</summary>
+        /// The materials are used up then, not before. When another game runs the worker, that game fits it.</summary>
         private void Fit(float dt)
         {
             Villager o = m_fitTo;
+            if (m_fitAsked >= 0f) { AwaitFit(o); return; }
             int next = m_fitQuality + 1;
-            ItemDrop.ItemData item = o && o.IsValid && o.IsRunHere && o.PackReady
-                ? o.Pack.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == m_fitItem && it.m_quality == m_fitQuality)
-                : null;
+            Inventory pack = o && o.IsValid ? PackOf(o) : null;
+            ItemDrop.ItemData item = pack?.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == m_fitItem && it.m_quality == m_fitQuality);
             bool late = Time.time - m_fitSince > CallSeconds;
             if (item == null || m_fitRecipe == null || late || CraftUtil.Missing(m_fitRecipe, V.Pack, out _, next) != null)
             {
@@ -782,14 +815,46 @@ namespace Villagers
                     V.m_ai.LookAt(o.transform.position + Vector3.up * 1.4f);
                     return;
                 }
+                if (!o.IsRunHere)
+                {
+                    m_fitAsked = Time.time;
+                    m_fitHad = AtOldQuality(pack);
+                    SmithyCall.AskFit(o, m_fitItem, m_fitQuality, V.VName);
+                    return;
+                }
                 SmithyCall.Done(o);
             }
 
-            CraftUtil.Consume(m_fitRecipe, V.Pack, next);
-            item.m_quality = next;
-            item.m_durability = item.GetMaxDurability();
-            o.Pack.Changed();
-            o.SetStatus($"{V.VName} upgraded my {name}");
+            if (SmithyCall.Fit(o, m_fitItem, m_fitQuality, V.VName)) FitDone();
+            else KeepLeftovers();
+        }
+
+        private int AtOldQuality(Inventory pack) =>
+            pack.GetAllItems().Count(it => ItemUtil.PrefabName(it) == m_fitItem && it.m_quality == m_fitQuality);
+
+        /// <summary>Asked the game that runs them to fit it: waits for its answer before the materials are used up. When none
+        /// comes, their pack tells whether it was done.</summary>
+        private void AwaitFit(Villager o)
+        {
+            bool there = o && o.IsValid;
+            bool? done = there ? SmithyCall.Fitted(o, m_fitItem, m_fitQuality) : false;
+            if (done == null)
+            {
+                V.StopMoving();
+                if (Time.time - m_fitAsked < AnswerSeconds) return;
+                Inventory pack = o.PackObject?.Inventory;
+                done = pack != null && AtOldQuality(pack) < m_fitHad;
+            }
+            if (done.Value) { SmithyCall.Done(o); FitDone(); return; }
+            if (there) Ignore(o, 60f);
+            KeepLeftovers();
+        }
+
+        /// <summary>It's fitted: the materials are used up.</summary>
+        private void FitDone()
+        {
+            CraftUtil.Consume(m_fitRecipe, V.Pack, m_fitQuality + 1);
+            m_fitAsked = -1f;
             m_fitTo = null;
             m_fitRecipe = null;
             m_leftover.Clear();
@@ -800,6 +865,7 @@ namespace Villagers
         private void KeepLeftovers()
         {
             if (m_fitTo) SmithyCall.Done(m_fitTo);
+            m_fitAsked = -1f;
             m_fitTo = null;
             m_fitRecipe = null;
         }

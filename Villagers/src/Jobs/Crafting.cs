@@ -464,6 +464,7 @@ namespace Villagers
         {
             if (m_craft != null && m_craft.Station) Claims.Release(V);
             m_craft = null;
+            V.HandsOff();
             m_craftChest = null;
             m_craftStarted = -1f;
             m_craftPlanAt = Time.time + retryIn;
@@ -527,7 +528,7 @@ namespace Villagers
 
             // 3. Work at it for a few seconds, then make it.
             if (m_craftStarted < 0f) m_craftStarted = Time.time;
-            if (st) V.m_ai.LookAt(st.transform.position);
+            if (st) { V.m_ai.LookAt(st.transform.position); V.WorkAt(st); }
             V.SetStatus(m_craft.Worked != null ? $"working on {m_craft.Why}" : $"making {CraftUtil.Name(m_craft.Recipe)}");
             if (st) Claims.Claim(V, st);
             if (Time.time - m_craftStarted < LevelPerks.CraftSeconds(V)) return true; // quicker with level

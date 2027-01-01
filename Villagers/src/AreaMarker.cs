@@ -11,8 +11,8 @@ namespace Villagers
     /// A marker post you build inside a settlement to give a job an area: a forest marker for the woodcutter to cut and
     /// replant trees, and markers for fishing, hunting, mining and pens. E opens its window (AreaWindow), and a seed used on a
     /// forest marker chooses what grows there.
-    /// Fields are made with the field gate (m_fenced): the game's fence gate, whose field is the ground fenced in on one
-    /// side of it (FenceField) instead of a circle. It opens like any gate; Shift+E opens its window.
+    /// Fields are made with the field gate (m_fenced): the game's fence gate, whose field is the ground fenced in
+    /// behind it (FenceField) instead of a circle; the sign on it is on the outside (GateSign). It opens like any gate; Shift+E opens its window.
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
@@ -172,9 +172,9 @@ namespace Villagers
                 "Woodcutters fell, replant inside it.");
             Register(FishingPrefab, Kind.Fishing, "Fishing marker",
                 "Put it on a shore. Fishers use only marked shores.");
-            RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field. Use a seed on it to choose the crop.");
+            RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field. The side with the sign goes on the outside. Use a seed on it to choose the crop.");
             // pens for the herder
-            RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen. Herders tend the animals inside.");
+            RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen. The side with the sign goes on the outside. Herders tend the animals inside.");
         }
 
         /// <summary>The field gate and the pen gate: the game's fence gate with a marker on it.</summary>
@@ -188,6 +188,7 @@ namespace Villagers
             marker.m_kind = kind;
             marker.m_fenced = true;
             if (PieceKit.MeshBounds(go.transform, go, out Bounds b)) marker.m_gateHalf = Mathf.Max(0.5f, b.extents.x);
+            GateSign.AddTo(go);
             var config = new PieceConfig
             {
                 Name = name,

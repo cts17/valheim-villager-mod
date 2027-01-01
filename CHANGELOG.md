@@ -1,5 +1,55 @@
 # Changelog
 
+## 1.7.0
+
+Everyone needs this version, including a dedicated server.
+
+**Check your field and pen gates after updating.** They now have an outside, so some of yours will face the wrong way. See Gates below.
+
+**Drop-off chests**
+
+- **A place to empty your pack.** Open a chest in your settlement, then choose Drop-off. Empty your pack into it when you come home. Villagers with nothing to do carry it all to the chests it belongs in, the Bard between errands too. Make as many as you like.
+- **Where it goes.** First to a chest you chose for that item, then to one that already holds it, then to the Storehouse. After that, any chest with room will do.
+- **When nothing has room.** The item stays in the drop-off. The chest tells you which ones those are.
+- **Still within reach.** Workers can take what they need straight from a drop-off chest, but they don't bring their own haul there. Gear in it is sorted like the rest, so someone may end up wearing it. Keep what's yours in a chest set to Me.
+
+**Gates**
+
+- **Gates have an outside.** A field or pen gate now has a small sign on one side. The ground behind the sign is its field or pen, always. Two fields with a gate between them each keep their own crop: turn the sign towards the first field, so the gate belongs to the second.
+- **The sign shows what's inside.** It has a picture of the crop you chose, or of whatever grows there most. A pen shows the animal you have most of.
+- **Check your old gates.** Some will have their sign on the inside. Take those down, then build them the other way round. Look at the gate to see if its fence is closed, or at the Map tab to see which ground it took.
+- **Open gates don't mix fields.** A field or pen gate counts as fence even while it stands open.
+
+**The Trader**
+
+- **Traders look after their shop.** Between customers they no longer stand in one spot all day. They straighten the goods, take stock at the chests, sit down to do the accounts, or wait at the stall. Walk up to one and they stop to serve you. The shop stays open throughout.
+- **Give them something to do.** Item stands, tables, shelves, chests or a chair in the Market are what they use.
+- **From the shop to the Trader's own panel.** The trade window has a Villager panel button on every tab, for whoever hired them. It used to be a small Open button on the Stall tab alone.
+
+**The Cook**
+
+- **Order a dish, get all of it.** A bread, pie or stew you order now also gets its flour milled, its dough made, its meat cooked. You no longer order each part by itself. An item you turned off on the Stock tab stays off.
+- **It says what's missing.** When you haven't learned the recipe for something on the list, the Cook tells you.
+- **The Cook burns less food.** Finished food now comes off the fire before anything else the Cook is doing: resting, storing, setting tables, cooking at the cauldron. They used to rest up to a minute while meat was on.
+- **Nobody walks away from the fire.** A Cook whose shift ends waits for what's already cooking, then goes. The same goes for one about to help with another job.
+- **No more coal when you come home.** Food your Cook had on keeps while you're away or while the night flies by. Your own food burns as it always did.
+
+**Crafters at work**
+
+- **Crafters use their hands.** The Blacksmith, Tanner, Cook or Brewer now works a station the way you do, instead of standing in front of it. Mending or recycling takes them a few seconds.
+- **So do those at a fire.** You see them reach out to put food on, take it off, set a table, feed a smelter or fill a fermenter.
+- **A last look round.** When a Blacksmith, Tanner or Cook runs out of work, they now and then look over their station plus a chest or two before going to rest. New orders come first.
+- **Upgrades reach villagers the server runs.** A Blacksmith or Tanner refused them, as if the server were another player. Now they upgrade their gear, or mend it when it's broken. It also works the other way round, when the server runs the crafter. Villagers run by another player's game still wait until that player is further off.
+
+**New job outfits**
+
+- **Every job has a look of its own.** All 16 outfits are redesigned, out of the game's own clothes or armor, mostly in their own colours. Nine pieces are dyed, down from 18, all in quiet shades. They're for looks only, as before.
+- **Red shirts, green hoods.** Woodcutters wear a red check tunic with a fur cap. Hunters have taken over the Woodcutters' old green hood, green shirt and leather bib, now with a deer hide over the shoulders. Blacksmiths have a sooty leather apron with a headband. Animal keepers wear a shaggy lox jacket. Fishers have the Fishing Hat.
+- **Field, forest and hall.** Farmers wear russet homespun with pale trim under their straw hat. Gatherers wear a red headscarf with the green harvest clothes. Stewards wear a dark blue quilted coat with gold studs, a navy cap and a wine-red cape.
+- **Tunic or dress goes by who wears it.** Men get the tunic, women the dress. It was drawn by lot before.
+- **Your own looks stay.** Anything you picked in the Looks window comes first, as before. In `villagers.looks.yaml`, each job still in its old outfit gets the new one the first time this version runs. A job you changed stays yours. The file from before is kept as `villagers.looks.old.yaml`.
+- **For your own file:** put `man` or `woman` after a piece to say who wears it, as in `ArmorTunic4 man | ArmorDress4 woman`.
+
 ## 1.6.2
 
 Everyone needs this version, including a dedicated server.

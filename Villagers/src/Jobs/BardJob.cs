@@ -150,7 +150,7 @@ namespace Villagers
 
         private static bool HasRoomFor(Container c, string shared, List<ItemDrop.ItemData> carrying)
         {
-            if (!ChestUtil.IsUsableChest(c) || (ChestLabels.On && ChestLabels.Fit(c, carrying) < 0)) return false;
+            if (!ChestUtil.IsUsableChest(c) || ChestLabels.IsDropOff(c) || (ChestLabels.On && ChestLabels.Fit(c, carrying) < 0)) return false;
             Inventory inv = c.GetInventory();
             return inv.HaveEmptySlot() || inv.GetAllItems().Any(it => it.m_shared.m_name == shared && it.m_stack < it.m_shared.m_maxStackSize);
         }
@@ -162,7 +162,7 @@ namespace Villagers
             // 1. Materials in
             foreach (Supplies.Want w in Supplies.For(V.Center))
             {
-                List<Container> inside = s.ChestsIn(w.Role).Where(ChestUtil.IsUsableChest).ToList();
+                List<Container> inside = s.ChestsIn(w.Role).Where(c => ChestUtil.IsUsableChest(c) && !ChestLabels.IsDropOff(c)).ToList();
                 if (inside.Count == 0) continue;
                 int there = inside.Sum(c => c.GetInventory().CountItems(w.Shared));
                 if (there >= Supplies.Enough) continue;
@@ -186,7 +186,7 @@ namespace Villagers
             if (store.Count == 0) return false;
             foreach (RoleSign.Role role in Makers)
             {
-                List<Container> inside = s.ChestsIn(role).Where(ChestUtil.IsUsableChest).ToList();
+                List<Container> inside = s.ChestsIn(role).Where(c => ChestUtil.IsUsableChest(c) && !ChestLabels.IsDropOff(c)).ToList();
                 if (inside.Count == 0 || inside.Any(c => c.GetInventory().HaveEmptySlot())) continue;
                 var counts = new Dictionary<string, int>();
                 var samples = new Dictionary<string, ItemDrop.ItemData>();

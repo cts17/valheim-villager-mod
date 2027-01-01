@@ -90,7 +90,7 @@ namespace Villagers
 
         /// <summary>Food in their pack they'd eat now.</summary>
         public bool MayEatFromPack(ItemDrop.ItemData it) =>
-            ItemUtil.IsFood(it) && MealRules.FromPack(TableOnly, TableOnly && QuickSlots.Has(m_v, it));
+            ItemUtil.IsFood(it) && !DropOff.NotTheirs(m_v, it) && MealRules.FromPack(TableOnly, TableOnly && QuickSlots.Has(m_v, it));
 
         /// <summary>A worker: a food lasts them a day, and one kind of home dish will do for all three slots.</summary>
         private bool Works => m_v.CurrentMode == Villager.Mode.Work;

@@ -4,13 +4,15 @@ namespace Villagers
 {
     /// <summary>
     /// Sits at its seat in the Market, or stands at the Market sign or banner, and sells to anyone who presses E on them.
+    /// Between customers they look after the shop (ShopLife).
     /// Coins other players pay end up in the villager's pack, and this job carries them to a chest.
     /// </summary>
-    internal class TraderJob : VillagerJob
+    internal partial class TraderJob : VillagerJob
     {
         public TraderJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Trader;
         protected override bool ChecksSlowly => false; // keeps to its stall
+        protected override bool Sorts => false;
 
         private static bool IsCoins(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == "Coins";
 
@@ -33,6 +35,7 @@ namespace Villagers
             if (spot == null) spot = Settlement.For(V.Center, V.Radius).SignOf(RoleSign.Role.Market); // no LINQ
             if (spot == null) spot = SettlementBanner.FindAtHome(V.HomePos);
             Vector3 stand = seat != null ? seat.transform.position : spot ? spot.transform.position + spot.transform.forward * 2f : V.Center;
+            if (ShopLife(stand, dt)) { NewTrip(); return; }
             bool seated = seat != null && V.m_pose.On == seat;
             if (!seated && GoTo(spot, stand, seat != null ? 1.3f : 1.5f, dt) == Go.Moving)
             {
@@ -48,6 +51,7 @@ namespace Villagers
             V.SetStatus("open for trade");
             Player near = Player.GetClosestPlayer(V.transform.position, 6f);
             if (near != null) V.m_ai.LookAt(near.GetHeadPoint());
+            else WaitAbout(spot ? spot.transform.forward : V.transform.forward);
         }
     }
 }

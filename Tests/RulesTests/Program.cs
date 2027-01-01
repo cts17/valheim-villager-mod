@@ -38,12 +38,14 @@ namespace Villagers.Tests
             PartyRulesTests.Register(tests);
             DownRulesTests.Register(tests);
             RaiseRulesTests.Register(tests);
+            LookRulesTests.Register(tests);
             ErrandRulesTests.Register(tests);
             JoinRulesTests.Register(tests);
             PayRulesTests.Register(tests);
             QuestRulesTests.Register(tests);
             MarketRulesTests.Register(tests);
             StockRulesTests.Register(tests);
+            OrderRulesTests.Register(tests);
             ApproachRulesTests.Register(tests);
             CampRulesTests.Register(tests);
             SowRulesTests.Register(tests);
@@ -74,6 +76,9 @@ namespace Villagers.Tests
             BerthRulesTests.Register(tests);
             TrophyRulesTests.Register(tests);
             TrainingRulesTests.Register(tests);
+            FireRulesTests.Register(tests);
+            DropOffRulesTests.Register(tests);
+            ShopRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

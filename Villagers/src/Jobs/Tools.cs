@@ -157,7 +157,7 @@ namespace Villagers
 
             if (m_returnChest == null || !ChestUtil.IsUsableChest(m_returnChest))
             {
-                List<Container> chests = Here.Chests().Where(c => !IsIgnored(c)).ToList();
+                List<Container> chests = Here.Chests().Where(c => !IsIgnored(c) && !ChestLabels.IsDropOff(c)).ToList();
                 m_returnChest = chests.Where(c => Vector3.Distance(c.transform.position, loan.From) < 0.5f && c.GetInventory().CanAddItem(item)).FirstOrDefault()
                     ?? chests.Where(c => c.GetInventory().CanAddItem(item)).OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position)).FirstOrDefault();
                 if (m_returnChest == null) return false; // nowhere to put it: keep it for now

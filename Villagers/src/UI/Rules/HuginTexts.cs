@@ -59,7 +59,7 @@ namespace Villagers
             new Tip { Key = "vlg_sign", Topic = "Building signs", Text =
                 "A sign tells villagers what a building is for. Press *{use}* on it to choose: a *House* to sleep in, a *Tavern* to eat in, a *Blacksmith* to mend gear in.\n\nWorkers use the stations, chests, and beds inside. Some signs also hold the list of what gets made there." },
             new Tip { Key = "vlg_chest", Topic = "Settlement chests", Text =
-                "Workers store what they gather in these chests, then craft from them. Open one to choose who it's for or what goes in.\n\nKeep a chest *for yourself* if you'd rather they left it alone." },
+                "Workers store what they gather in these chests, then craft from them. Open one to choose who it's for or what goes in.\n\nKeep one *for yourself*, or make it a *drop-off* they empty into the others." },
             new Tip { Key = "vlg_chestlabel", Topic = "What goes in a chest", Text =
                 "Workers now bring that item here first. Nothing else goes in.\n\nOnce every chest chosen for it is *full*, they stop gathering it. Build another if you want more." },
 
@@ -77,11 +77,11 @@ namespace Villagers
 
             // ---------- work ----------
             new Tip { Key = "vlg_fieldgate", Topic = "The field gate", Text =
-                "Close a fence with this gate to make a *field*. A Farmer plants it, weeds it, and brings in the harvest.\n\nPress *{alt} + {use}* on the gate to choose what grows. Using a seed on it works too." },
+                "Close a fence with this gate to make a *field*. The sign goes on the outside. A Farmer plants it, weeds it, and brings in the harvest.\n\nPress *{alt} + {use}* on the gate to choose what grows. Using a seed on it works too." },
             new Tip { Key = "vlg_farm", Topic = "The Farm", Text =
                 "Press *{use}* on a Farm's sign to see its *fields*, its *animals*, and its *compost*.\n\nBuild a compost bin in there, then choose which crops may rot. Farmers spread the compost on fields that use it, for a bigger harvest." },
             new Tip { Key = "vlg_pen", Topic = "Keeping animals", Text =
-                "Lead your tamed animals in here, then shut them in. A *Herder* feeds them so they breed. With a butcher knife, the Herder turns the extra ones into meat.\n\nThey always leave you enough to breed from." },
+                "Close a fence with this gate, its sign on the outside. Lead your tamed animals in, then shut it. A *Herder* feeds them so they breed. With a butcher knife, the Herder turns the extra ones into meat.\n\nThey always leave you enough to breed from." },
             new Tip { Key = "vlg_forest", Topic = "A forest of your own", Text =
                 "Woodcutters fell the grown trees around this marker, then plant new ones in their place.\n\nPress *{use}* on it to choose which trees grow, or how far the forest reaches." },
             new Tip { Key = "vlg_fishing", Topic = "Fishing grounds", Text =

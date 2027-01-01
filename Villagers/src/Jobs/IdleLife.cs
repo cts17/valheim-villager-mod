@@ -29,10 +29,11 @@ namespace Villagers
         internal static void ResetIdle() => s_said.Clear();
 
         /// <summary>
-        /// Nothing to do: once idle for IdleStartSeconds, to the Tavern to sit (IdleTavern), else the idle life near the job.
+        /// Nothing to do: now and then a look round the shop (HandWork). Once idle for IdleStartSeconds, to the Tavern to sit (IdleTavern), else the idle life near the job.
         /// </summary>
         private void Rest(float dt, string reason)
         {
+            if (ShopRound(dt, reason)) return;
             if (VillagerConfig.IdleTavern.Value && V.IdleSince >= 0f && Time.time - V.IdleSince >= VillagerConfig.IdleStartSeconds.Value
                 && TavernTick(dt, reason)) return;
             IdleLife(dt, reason);
@@ -132,6 +133,7 @@ namespace Villagers
         /// <summary>Work again (or the job is left): stand up and forget the idle spot.</summary>
         private void StopIdleLife()
         {
+            if (!RoundIsWork) DropRound();
             m_tavernAt = null;
             if (!m_haveAnchor && m_chair == null) return;
             ReleaseChair();

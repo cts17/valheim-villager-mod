@@ -63,6 +63,24 @@ namespace Villagers
                 && ZDOMan.instance.IsInPeerActiveArea(z.GetPosition(), owner);
         }
 
+        /// <summary>
+        /// Whether a villager run by this game may do something for (or to) one run by whoever owns this object: always when
+        /// that's this game too, and when either of the two is a dedicated server. Never between two players' games; a host
+        /// counts as a player.
+        /// </summary>
+        public static bool WorksWith(ZDO z)
+        {
+            if (z == null || ZNet.instance == null) return false;
+            long owner = z.GetOwner();
+            if (owner == 0L) return false;
+            if (owner == MyUid) return true;
+            if (IsServer) return ZNet.instance.IsDedicated() && RunsThere(z);
+            if (owner != ServerUid) return false;
+            foreach (ZNet.PlayerInfo info in ZNet.instance.GetPlayerList())
+                if (info.m_characterID.UserID == owner) return false; // a player hosts this world
+            return true;
+        }
+
         // ---------- is a place really all here? ----------
 
         private sealed class ZoneState

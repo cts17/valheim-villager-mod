@@ -466,7 +466,7 @@ namespace Villagers
                 "Once every FeastEveryDays days, or after a boss falls, the cook makes one of the game's Feasts and sets it on a dining table in the Tavern. Workers eat from it that evening and stay cheered for three days.");
             FeastEveryDays = Admin(cfg, "10 - Needs, routine and levels", "FeastEveryDays", 7, "Days between feasts (2 to 30).");
             ChestLabels = Admin(cfg, "04 - Settlement", "ChestLabels", true,
-                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else, and stop gathering an item once every chest labelled for it is full. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone. In a Tavern, Shift+E again sets it aside for guests: each one goes to a villager who sleeps there.");
+                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else, and stop gathering an item once every chest labelled for it is full. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone. In a Tavern, Shift+E again sets it aside for guests: each one goes to a villager who sleeps there. In the panel beside an open chest you can also make it a drop-off chest, which villagers with nothing to do empty into the others.");
             BardCarries = Admin(cfg, "06 - Work, single jobs", "BardCarries", true,
                 "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
             HuginTips = cfg.Bind("01 - General", "HuginTips", true,
@@ -1190,7 +1190,7 @@ namespace Villagers
                 "Farmers keep this many of each seed for replanting what they harvest, and only plant new field spots with the rest.");
 
             IdleLife = Admin(cfg, c28, "IdleLife", true,
-                "A worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. Off = they wait near home.");
+                "A worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. A trader looks after the shop between customers, while a cook, blacksmith or tanner now and then looks over theirs before resting. Off = they wait near home, or at the stall.");
             IdleStartSeconds = Admin(cfg, c28, "IdleStartSeconds", 10f,
                 "Seconds a worker waits with nothing to do before its idle life starts.");
             IdleTavern = Admin(cfg, c28, "IdleTavern", true,

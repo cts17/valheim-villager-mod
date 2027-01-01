@@ -39,17 +39,39 @@ namespace Villagers
             return c;
         }
 
+        /// <summary>What stands in the field most, or null. Counted when asked.</summary>
+        public static PlantInfo Most(AreaMarker m)
+        {
+            var count = new Dictionary<PlantInfo, int>();
+            void Add(PlantInfo i) { if (i == null || i.IsTree) return; count.TryGetValue(i, out int n); count[i] = n + 1; }
+            Vector3 at = m.transform.position;
+            float r = m.Radius + 1f;
+            foreach (Plant p in Scan.Of<Plant>(at, r, true))
+                if (p && m.Covers(p.transform.position)) Add(CropOf(p.m_grownPrefabs));
+            foreach (Pickable p in Scan.Of<Pickable>(at, r, true))
+                if (p && !p.m_picked && m.Covers(p.transform.position)) Add(PlantTable.ByGrown(Utils.GetPrefabName(p.gameObject)));
+            PlantInfo most = null;
+            foreach (KeyValuePair<PlantInfo, int> k in count) if (most == null || k.Value > count[most]) most = k.Key;
+            return most;
+        }
+
+        private static PlantInfo CropOf(GameObject[] grown)
+        {
+            if (grown == null) return null;
+            foreach (GameObject g in grown)
+            {
+                PlantInfo i = g ? PlantTable.ByGrown(g.name) : null;
+                if (i != null) return i;
+            }
+            return null;
+        }
+
         private static int s_frame = -1;
 
         private static bool IsCrop(GameObject[] grown)
         {
-            if (grown == null) return false;
-            foreach (GameObject g in grown)
-            {
-                PlantInfo i = g ? PlantTable.ByGrown(g.name) : null;
-                if (i != null) return !i.IsTree;
-            }
-            return false;
+            PlantInfo i = CropOf(grown);
+            return i != null && !i.IsTree;
         }
 
         /// <summary>The field gates of a settlement, also those switched off or with an open fence, nearest its stone first.</summary>

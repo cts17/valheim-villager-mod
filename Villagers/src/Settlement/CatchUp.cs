@@ -290,7 +290,7 @@ namespace Villagers
             foreach (Container c in chests)
             {
                 if (left <= 0) break;
-                if (!ChestUtil.Claim(c, wait: false)) continue;
+                if (ChestLabels.IsDropOff(c) || !ChestUtil.Claim(c, wait: false)) continue;
                 Inventory inv = c.GetInventory();
                 while (left > 0)
                 {

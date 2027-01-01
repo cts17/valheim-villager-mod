@@ -23,7 +23,7 @@ namespace Villagers
         internal static readonly int K_Job = "vlg_job".GetStableHashCode();
         internal static readonly int K_HasHome = "vlg_hashome".GetStableHashCode();
         internal static readonly int K_Home = "vlg_home".GetStableHashCode();
-        private static readonly int K_Model = "vlg_model".GetStableHashCode();
+        internal static readonly int K_Model = "vlg_model".GetStableHashCode();
         internal static readonly int K_Hair = "vlg_hair".GetStableHashCode();
         internal static readonly int K_Beard = "vlg_beard".GetStableHashCode();
         internal static readonly int K_Skin = "vlg_skin".GetStableHashCode();
@@ -56,6 +56,8 @@ namespace Villagers
         internal int m_bedLost;          // looks in a row that found no use for its bed (Houses)
 
         private VillagerJob m_job;
+        /// <summary>The cook's job, while that's the one they're at.</summary>
+        internal CookJob AtTheFire => m_job as CookJob;
         internal FoodErrand m_foodErrand;
         internal PickupErrand m_pickupErrand;
         internal RequestErrand m_requestErrand;
@@ -243,6 +245,7 @@ namespace Villagers
             m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now));
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_RepairBroken", RPC_RepairBroken);
+            SmithyCall.Register(this); // a smith another game runs calls them over, or fits an upgrade
             m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
             m_nview.Register<long, long>("VLG_SetSeat", RPC_SetSeat);
             m_nview.Register<string, string>("VLG_TraderSold", RPC_TraderSold);
@@ -392,6 +395,7 @@ namespace Villagers
                 m_brain.Reset();
                 m_scheduler.Reset();
                 m_pose.ClearStale();
+                HandsTaken();
                 ApplyLooks();
                 EquipBest();
                 ApplyModeToAI();
@@ -399,6 +403,7 @@ namespace Villagers
                 CheckRaised();
             }
             if (m_humanoid.IsDead()) return;
+            HandsTick();
             TrackFall();
 
             m_packCheck -= Time.deltaTime;

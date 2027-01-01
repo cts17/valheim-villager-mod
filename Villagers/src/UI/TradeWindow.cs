@@ -81,6 +81,8 @@ namespace Villagers
             else if (m_tab == Tab.Sell) SellTab(page, p);
             else StallTab(page, p);
             page.PickId = Pick ?? "";
+            // under the list on every tab: the shop is what E opens, so this is the way to the rest
+            if (owner) page.LeftFoot.Small("Villager panel\nOrders, gear, shifts, and pack", () => { Villager v = m_v; Close(); v.OpenOwnPanel(p); });
         }
 
         // ---------- Buy ----------
@@ -283,7 +285,6 @@ namespace Villagers
                 if (open.Count > 8) b.Text($"+{open.Count - 8}", true);
             }
             if (open.Count < all.Count) { b.Fact("Still to come", (all.Count - open.Count).ToString()); b.More(TraderBiomes.FullNote(at)); }
-            page.Foot.Small("Open", () => { Villager v = m_v; Close(); v.OpenOwnPanel(p); });
         }
 
         /// <summary>The trophy of a biome's boss. The Deep North has none yet, and shows the last one.</summary>
