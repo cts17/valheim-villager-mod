@@ -1,0 +1,52 @@
+# The smallest village that builds one by one: npcv_place growing clear
+# A fire and a hut. It wants beds for six, then a field, then a longhouse. Each takes a little wood and is up in a minute and a half.
+# Nobody lives here, so it works with any version of Villagers. Everything is explained in meadows.village.
+
+name "Test Hamlet"
+radius 22
+days 0.03
+inworld no
+
+need beds say "There aren't enough beds."
+need food say "There's nothing to eat."
+need kitchen say "They cook in the rain."
+
+plot north at 0 11 turn 180 size 7
+plot west at -9.5 7 turn 135 size 7
+plot south at 0 -12 turn 0 size 13 for longhouse
+plot east at 13 2 turn 270 size 12 for field
+
+stage "Found"
+build fire at 0 0
+build hut at -8 -1 turn 90
+
+stage "Houses"
+want beds 6
+
+stage "Village"
+want food 1
+want kitchen 1
+food 5
+
+building hut
+gives beds 2
+most 0
+
+building house
+gives beds 3
+bring Wood 10
+days 0.05
+
+building field
+gives food 1
+bring Wood 10
+days 0.05
+most 1
+ground cultivated
+
+building longhouse
+gives kitchen 1
+gives beds 4
+bring Wood 20
+days 0.05
+most 1

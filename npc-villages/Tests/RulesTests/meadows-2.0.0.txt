@@ -1,0 +1,559 @@
+# A village, line by line. Edit it as you like, then type npcv_reload in the console (or restart the server).
+# The mod never writes over this file. Delete it to get the mod's own back.
+#
+# Places are in metres from the village's middle: first to the right (x), then to the front (z).
+# turn: degrees clockwise, seen from above. Without it, a building's front looks to the village's front.
+# Lines that belong to the village itself (need, plot, text and so on) come first, before the first stage.
+# The buildings are the files in blueprints/. The ones there now are bare stand-ins: put your own over them, under the same name.
+
+name "Meadow Camp"          # a placeholder
+knownfor "bread and honey"
+biome Meadows
+tier 0                      # whose levels and gear its people have: 0 Meadows, 1 Black Forest, 2 Swamp ...
+radius 28                   # nobody else builds within this; 30 at most
+days 1                      # from the last delivery until the next stage goes up
+post at 3 -3
+inworld yes                 # new worlds get some of these
+
+feast CookedDeerMeat 5      # what a feast takes, all at once; without these lines there are none
+feast Honey 5
+feastfrom 2                 # from the second stage on
+raidminutes 5               # how long raiders keep trying
+raidloot 150                # how much they can take: one a second for each of them within 10 m of the middle
+routedays 2                 # one trip of the supply route; half a day more for each kilometre
+
+# What's said at some moments. {village} is its name. The others: request_new, errand_done, errand_failed, raid_over.
+# ---- how it grows: one building at a time ----
+# need <name>: something the village can be short of. each: so much for every person who lives there. say: the elder's words for it.
+# Further down, "building" says what each building gives, and "want" in a stage how much of a need it takes to get there.
+# The village looks for its worst shortage (the same way short: the first in this list), and picks the building that helps most.
+need beds each 1 say "There are more of us than beds."
+need food each 0.5 say "We live on what we find. We need a field of our own."
+need kitchen say "We cook in the rain, and eat it cold."
+need safety say "Anyone can walk in here at night."
+need gathering say "There's no roof big enough for all of us."
+need stores say "The harvest rots where it lies. We need a barn."
+need tools say "Our smith works on his knees in the mud."
+need arms say "Our guards sleep in the straw, and their spears stand in the rain."
+
+# plot <name>: a place for one building. In the game: stand there, look where its front should look, and type npcv_plot <name>.
+# size: how many metres across a building on it can be (npcv_save says how big yours is; that's from corner to corner).
+# for ...: kept for those. Without it any building that fits may come there. around: it goes round everything else.
+plot south at 0 -13 turn 0 size 13 for longhouse
+plot meadow at -13.5 -10.5 turn 0 size 14 for field
+plot ring at 0 0 turn 0 size 55 around for palisade
+plot lookout at 7 20 turn 0 size 6 for watchtower
+plot green at -13 14 turn 135 size 17 for hall
+plot gate at 0 12 turn 180 size 9 for barn workshop barracks
+plot east at 13 13 turn 225 size 12
+plot well at 10 -15 turn 90 size 7
+plot dawn at 20 4 turn 270 size 10
+plot dusk at -20 3 turn 90 size 9
+plot corner at 17 -13 turn 315 size 7
+
+# was <name> <building> <plot>: only for villages from before 0.6.0. What stands there under that name counts as one of these.
+was longhouse longhouse south
+was field field meadow
+was palisade palisade ring
+was watchtower watchtower lookout
+was hall hall green
+was house house east
+was refuge house well
+was barn barn gate
+was workshop workshop gate
+was barracks barracks gate
+
+text raid_coming "Smoke on the hills. Raiders are coming for {village}!"
+text raid_won "{village} held! They put a share aside for you"
+text raid_lost "The raiders got away with some of {village}'s things"
+text feast "There's a feast in {village}!"
+
+# ---- the first stage is the village as it's found ----
+stage "Struggling"
+build fire at 0 0
+build hut as first_hut at -12 3 turn 90 worn
+build hut as second_hut at 12 3 turn 270 worn
+build storehouse at 12 -7 turn 270 worn
+person elder elder at 2 2
+person first villager at -6 3
+person second villager at 6 3
+person cook villager at -2 -4 range 4
+
+# "build" in a stage: there as soon as the stage begins, at that spot, without being asked for. The camp you find is made that way.
+# want <need> <number>: the stage begins once the village has that much of it, and what's asked for here (food, bring, clear).
+
+stage "Fed"
+want food 2
+want kitchen 1
+food 30                     # meals: one cooked boar meat is one, better food counts for more
+mend first_hut
+mend second_hut
+mend storehouse
+person trader trader at 5 -7 range 2
+person farmer villager at -11 -8
+person fisherman villager at 16 -4      # only comes when there is a shore near enough
+sell Bread 1 25 daily 5
+sell Honey 1 12 daily 10
+sell CarrotSeeds 3 20
+share CookedMeat 3
+share Honey 2
+raid Greyling 5             # who comes from this stage on, for one player; more come for more players
+
+stage "Safe"
+want safety 3
+bring DeerHide 20
+clear Greyling 4
+clear Greydwarf 2
+person gate_guard guard at -3 23
+person tower_guard guard at 5 17
+sell ArrowFlint 20 15
+sell DeerStew 1 30 daily 3
+share CookedMeat 5
+share Honey 3
+share Coins 25
+raid Greyling 3
+raid Greydwarf 4
+routepay CookedMeat 5       # the supply route: what each trip takes from the crate at your home
+routeget Wood 20            # and what it brings
+routeget Resin 10
+
+stage "Thriving"
+want gathering 1
+food 60
+bring Bronze 20
+person smith villager at 10 10
+person hunter villager at -9 10
+move elder at -7 8
+sell BronzeNails 20 40 daily 5
+share CookedMeat 8
+share Honey 5
+share Coins 50
+raid Greydwarf 6
+raid Greydwarf_Shaman 1
+offer hunter                # one of them may go with a player, once. Only used with the setting Paths off
+
+# ---- at the last stage a player picks one of these, for good. Each is one more stage, with the same kinds of lines ----
+path farming
+title "A farming village"
+say "Fields as far as the palisade lets us, and enough honey for everyone who comes by."
+want stores 2
+bring CarrotSeeds 20
+person beekeeper villager at -4 8
+person miller villager at 5 8
+sell Carrot 5 10
+sell CarrotSoup 1 20 daily 5
+sell QueensJam 1 15 daily 5
+share CarrotSoup 4
+share Honey 6
+share Coins 50
+routepay Wood 30
+routeget Honey 6
+routeget Carrot 15
+offer beekeeper
+
+path crafting
+title "A village of smiths"
+say "Our smith has taught half the village by now. Give us metal, and we'll give you something better back."
+want tools 1
+bring Bronze 10
+bring Coal 40
+person tanner villager at -4 8
+person apprentice villager at 5 8
+sell BronzeNails 20 30 daily 10
+sell LeatherScraps 10 15
+sell DeerHide 5 25
+share BronzeNails 15
+share LeatherScraps 10
+share Coins 50
+routepay CookedMeat 8
+routeget BronzeNails 10
+routeget LeatherScraps 8
+offer apprentice
+
+path fighting
+title "A stronghold"
+say "We've been robbed often enough. Arm us, and nobody will try it twice."
+bring SwordBronze 2
+bring ShieldBronzeBuckler 2
+food 20
+want arms 1
+person captain guard at -4 8
+person recruit guard at 5 8
+sell ArrowBronze 20 25
+sell MeadHealthMinor 1 30 daily 5
+share ArrowBronze 20
+share CookedMeat 8
+share Coins 60
+routepay CookedMeat 8
+routeget ArrowFlint 20
+routeget ArrowBronze 10
+offer recruit
+
+# ---- the buildings it adds by itself. Each is made once, as a file in blueprints/, and can stand on any plot it fits.
+#      file: another file than the one with its name; more of them take turns, so not every house looks the same.
+#            sink 0.3 after it: 30 cm deeper
+#      gives <need> <number>; bring: what it takes; days: how long they work on it; most: no more than so many in one village
+#      (0: it never adds one itself; it only says what the ones in the "build" lines give); from: not before they're on their
+#      way to that stage or path; ground: dirt, cultivated, paved or none ----
+building hut
+gives beds 2
+most 0
+
+building storehouse
+gives stores 1
+most 0
+
+building field
+gives food 8
+bring Wood 30
+days 0.3
+most 1
+ground cultivated
+
+building longhouse
+gives kitchen 1
+gives beds 4
+bring Wood 70
+bring Resin 10
+days 0.6
+most 1
+
+building house              # as many as it takes: when more people come to live there than there are beds
+gives beds 3
+bring Wood 40
+bring Stone 10
+days 0.4
+
+building palisade
+from Safe
+gives safety 2
+bring Wood 60
+bring Stone 40
+days 0.8
+most 1
+ground none
+
+building watchtower
+from Safe
+gives safety 1
+bring Wood 30
+bring Stone 20
+days 0.3
+most 1
+
+building hall
+from Thriving
+gives gathering 1
+bring RoundLog 40           # core wood
+bring Stone 30
+days 1
+most 1
+
+building barn
+from farming
+gives stores 2
+bring RoundLog 20
+days 0.5
+most 1
+
+building workshop
+from crafting
+gives tools 1
+bring RoundLog 20
+bring Stone 20
+days 0.5
+most 1
+
+building barracks
+from fighting
+gives arms 1
+gives beds 2
+bring RoundLog 20
+days 0.5
+most 1
+
+# ---- who works. worker <person>: kind field, cook, fish or build. By day they are seen at it; the real work goes by the clock.
+#      makes: what each share gets extra, as long as they are alive and there. It is for whoever comes by, and never counts for
+#      the next stage. sell: in the shop as long as they are there.
+#      field: in <the building with the field>. If its file holds crops, they grow where they stand in it. Else rows of crop ...
+#      are laid out inside its fence. grows: days from sowing to harvest.
+#      cook: in <building>, more than one if you like: the last one that stands and has a cauldron, a cooking station or a fire.
+#      fish: far: how many metres from the middle to look for a shore, 80 at most. No shore, no fisherman
+#      build: works on whatever is going up, by day ----
+worker first
+kind build
+
+worker second
+kind build
+
+worker farmer
+kind field
+in field
+crop sapling_carrot
+grows 1.5
+makes Carrot 2
+
+worker cook
+kind cook
+in fire
+in longhouse
+makes DeerStew 1
+
+worker fisherman
+kind fish
+far 60
+makes FishRaw 3
+sell FishRaw 3 15 daily 5
+sell FishCooked 1 10 daily 5
+
+# ---- what the elder asks you. Every answer should cost something: goods (needs), a share that waits (loseshares), time
+#      (wait, in days), goodwill (below 0), or raiders (raid, in so many days). It can also bring something: gain, goodwill,
+#      build, person; and for good: share (in every share from then on), sell (in the shop from then on). away <who> <days>:
+#      that person leaves for a while, and a trader's shop is closed until someone's back. takes <days>: what it brings is there
+#      only then, and later "..." is said when it is. again yes: it may come back. New ones and ones that were there before take
+#      turns, never the same twice in a row. about <who>: not while that person is away. winter yes: only in a hard winter ----
+request refugees
+from Fed
+say "Six people stand at the gate. Their village burned down, and there's snow coming. We can't feed them on what we have."
+choice "Take them in. I'll bring food"
+needs CookedMeat 15
+wait 0.5
+goodwill 2
+person refugee villager at 7 -11
+after "They cry when they hear it. One of them stays for good, and needs a bed"
+choice "They have to move on"
+goodwill -2
+after "Nobody says much that evening"
+
+request caught_raider
+from Safe
+say "We caught one of the raiders, a boy really. The guards want him gone for good. He says he can tell us where the others are."
+choice "Let him go"
+raid 1
+goodwill 1
+after "He runs without looking back"
+choice "Keep him here, and feed him"
+needs CookedMeat 10
+loseshares 1
+gain Coins 40
+after "He talks. What his friends had buried is yours"
+
+request empty_stores
+from Fed
+again yes
+say "Something got into the storehouse. We can get by, but it'll be thin for a while."
+choice "I'll fill it up again"
+needs CookedMeat 10
+needs Honey 3
+goodwill 1
+after "The storehouse is full, and so are they"
+choice "Then eat what you set aside for me"
+loseshares 1
+after "They're glad you see it that way"
+choice "You'll manage"
+wait 1
+goodwill -1
+
+request sick_trader
+from Safe
+again yes
+about trader
+say "Our trader has a fever. A mead would help. Or rest, but then nobody minds the shop and the work."
+choice "I have a mead here"
+needs MeadHealthMinor 2
+goodwill 1
+after "By evening they're haggling again"
+choice "Let them rest"
+wait 0.5
+after "It takes a while, but they get better"
+
+request old_field
+from Fed
+say "The old field is worn out. We could leave it be for a while and eat what we have, or you could find us bones to dig in."
+choice "Let it rest. Live on the shares until then"
+loseshares 2
+takes 3
+share Carrot 6
+later "The rested field is green again. From now on there are more carrots in every share"
+after "It'll be lean for some days, but it's the right thing to do"
+choice "I'll bring you bones"
+needs BoneFragments 20
+share Carrot 3
+after "They dig them in the same day. There'll be a few more carrots in every share"
+
+request peddler
+from Fed
+again yes
+say "A peddler came by, robbed of everything but his boots. He asks for coins to start over, and swears he'll pay you back with something on top."
+choice "Give him the coins"
+needs Coins 60
+takes 3
+gain Coins 60
+gain Amber 4
+later "The peddler came by again. He paid what he owed, and he left something on top"
+after "He shakes your hand for a little too long"
+choice "Send him off"
+raid 1.5
+after "He leaves the way he came. He had a good look at the storehouse first"
+
+request new_trader
+from Safe
+about trader
+say "Our trader wants to go home to the coast. There's a cousin who could have the stall, and who deals in amber and arrows, but it's three days before they're here."
+choice "Let them go. The cousin is welcome"
+away trader 3
+takes 3
+sell Amber 1 20 daily 5
+sell ArrowFire 20 30 daily 2
+later "The cousin is here, and the stall is open again, with amber and fire arrows"
+after "They pack that same evening. The stall stays closed until the cousin comes"
+choice "Stay. I'll make it worth your while"
+needs Coins 80
+after "They count it twice, and unpack"
+
+request neighbours
+from Safe
+again yes
+about gate_guard
+say "The people down the river are being robbed every other night. They ask for our guards, both of them, for two days. Word gets round fast when a gate stands open."
+choice "Send the guards"
+away gate_guard 2
+away tower_guard 2
+raid 1
+takes 2
+gain Coins 60
+gain DeerHide 6
+later "It's quiet down the river. They sent two of their own to stand guard here, and something for you"
+after "They go before dark. The gate looks bigger without them"
+choice "We can't spare them"
+loseshares 1
+after "They understand. The food you had coming goes down the river instead"
+
+# These two only come in a hard winter: with Villagers 1.11.0, its setting SettlementWinter and the Seasons mod (winter yes).
+request cold_hearth
+from Fed
+winter yes
+again yes
+say "The woodpile is down to bark, and spring is a long way off. Can you spare us some wood?"
+choice "I'll bring you firewood"
+needs Wood 60
+goodwill 1
+after "There's smoke from every roof again"
+choice "Burn what you set aside for me"
+loseshares 1
+after "It isn't much of a fire, but it's a fire"
+choice "We have our own hearths to feed"
+wait 0.5
+goodwill -2
+after "They nod. That night they all sleep in one house"
+
+request thin_soup
+from Fed
+winter yes
+again yes
+say "The fields are white, and the cook has been watering the soup for days. Is there anything to eat at your place?"
+choice "Here, eat"
+needs CookedMeat 12
+goodwill 1
+after "Nobody speaks until the bowls are empty"
+choice "Eat what you set aside for me"
+loseshares 1
+after "They're glad you see it that way"
+choice "We've barely enough ourselves"
+wait 0.5
+goodwill -2
+after "The elder says they understand. The children don't"
+
+# ---- errands: kind find (someone waits out there and then goes home alone), escort (they walk with you to the village),
+#      stolen (drive the thieves off and carry it back), search (count: so many things lie about), deliver (seconds: to get it
+#      there from when someone takes it, without running), guard (seconds: to hold it, waves: how often foe ... come), beacons
+#      (count: so many fires round the village, seconds: how long each burns). thing and place: what it's called. night yes: only
+#      after dark. far: metres from the middle, 100 at most. They take turns the way requests do ----
+errand lost_scout
+kind find
+from Fed
+say "Our scout went out for deer yesterday and hasn't come back. Would you go and look?"
+far 85
+person scout villager at -6 -4
+foe Greyling 3
+gain Coins 30
+goodwill 1
+after "The scout is safe. There's something set aside for you"
+
+errand settler
+kind escort
+from Safe
+say "A woman and her cart are stuck out there, afraid of the road. She'd live here if someone walked with her."
+far 85
+person settler villager at 5 -4
+foe Greydwarf 2
+gain Coins 50
+goodwill 2
+after "She's here! There's something set aside for you"
+
+errand stolen_seed
+kind stolen
+from Fed
+again yes
+say "They took our seed corn in the night. Without it there's no harvest."
+thing "the seed corn"
+far 80
+foe Greyling 4
+gain Honey 5
+gain Coins 20
+goodwill 1
+after "The seed corn is back! There's something set aside for you"
+
+errand spilled_herbs
+kind search
+from Fed
+again yes
+say "Our herb gatherer ran from greylings and dropped one bundle after the other. A month of healing lies out there in the grass."
+thing "a bundle of herbs"
+count 5
+far 70
+foe Greyling 2
+gain MeadHealthMinor 2
+gain Honey 3
+after "That's all of the herbs! There's something set aside for you"
+
+errand hot_stew
+kind deliver
+from Safe
+again yes
+say "The woodcutters are out there with nothing warm in them. Will you take the stew? It's full to the brim, so no running."
+thing "the pot of stew"
+place "the woodcutters' fire"
+seconds 60
+far 85
+foe Greyling 2
+gain RoundLog 10
+gain Coins 15
+after "Still hot! The woodcutters put something aside for you"
+
+errand old_graves
+kind guard
+from Safe
+say "Our dead lie out there. Something digs there, and we want it to stop. Stand by them until whatever comes has had enough."
+place "the old graves"
+seconds 120
+waves 3
+far 80
+foe Greydwarf 2
+gain Coins 60
+after "Nothing digs there any more. There's something set aside for you"
+
+errand signal_fires
+kind beacons
+from Thriving
+again yes
+say "There are fires round the village from before our time. When all of them burn at once, the next village knows we're still here."
+place "the signal fires"
+count 3
+seconds 90
+night yes
+far 60
+foe Greyling 2
+gain Coins 30
+gain Honey 4
+after "All of them burn, and far off there's an answer! There's something set aside for you"

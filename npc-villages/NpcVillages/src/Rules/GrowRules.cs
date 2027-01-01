@@ -20,9 +20,9 @@ namespace NpcVillages
 
         /// <summary>Everything that stands or is finished, whoever or whatever brought it, of one kind.</summary>
         private static IEnumerable<BuildingDef> Standing(VillageDef d, VillageState s) =>
-            Builds(d, s).Where(b => b.Of.Length > 0).Select(b => d.Building(b.Of)).Where(b => b != null);
+            AllBuilds(d, s).Where(b => b.Of.Length > 0).Select(b => d.Building(b.Of)).Where(b => b != null);
 
-        public static int Has(VillageDef d, VillageState s, string need) => Standing(d, s).Sum(b => b.GivesOf(need));
+        public static int Has(VillageDef d, VillageState s, string need) => AllBuilds(d, s).Where(b => b.Of.Length > 0).Sum(b => d.Building(b.Of)?.GivesOf(need, b.Level) ?? 0);
 
         /// <summary>For its people, and for the stage it's on its way to. (A stage's own number counts from then on, until a later one names another.)</summary>
         public static int Wants(VillageDef d, VillageState s, NeedDef need)
@@ -54,16 +54,21 @@ namespace NpcVillages
         public static bool Free(VillageState s, PlotDef p) => s.Site.Plot != p.Name && !s.Taken.Contains(p.Name) && !s.Added.Exists(a => a.Plot == p.Name);
 
         /// <summary>
-        /// Where one more of these would go, and with which of its files. Plots kept for it go first, then the smallest it fits on
-        /// (so a hut doesn't take the hall's place), then the one nearest the middle. False when there's none.
+        /// Where one more of these would go, and with which of its files: those of its lowest level, in turn. Plots kept for it go
+        /// first, then those its best level fits on too, then the smallest it fits on (so a hut doesn't take the hall's place), then
+        /// the one nearest the middle. False when there's none.
         /// </summary>
         public static bool Place(VillageDef d, VillageState s, BuildingDef b, out Placed at, string plot = "")
         {
             at = new Placed();
             int had = Standing(d, s).Count(x => x == b);
-            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
+            List<FileDef> there = b.Files.Where(f => f.Reach >= 0f).ToList();
+            if (there.Count == 0) return false;
+            int low = there.Min(f => f.Level);
+            float most = there.GroupBy(f => f.Level).Max(g => g.Min(f => f.Reach)) * 2f;
+            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size + 0.25f >= most ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
             {
-                List<FileDef> fit = b.Files.Where(f => Fits(f, p)).ToList();
+                List<FileDef> fit = there.Where(f => f.Level == low && Fits(f, p)).ToList();
                 if (fit.Count == 0) continue;
                 at = new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = fit[had % fit.Count].Name };
                 return true;
@@ -86,11 +91,11 @@ namespace NpcVillages
             return false;
         }
 
-        /// <summary>It lacks nothing more that it could build for, and nothing is on its way.</summary>
-        public static bool Grown(VillageDef d, VillageState s) => !d.Grows || (!s.HasSite && !Choose(d, s, out _, out _));
+        /// <summary>It lacks nothing more that it could build for, and nothing is on its way. (Making one better holds nothing up.)</summary>
+        public static bool Grown(VillageDef d, VillageState s) => !d.Grows || ((!s.HasSite || s.Raising) && !Choose(d, s, out _, out _));
 
         /// <summary>What it's short of and can't build for: no building, or no plot left for one.</summary>
-        public static List<Lack> Stuck(VillageDef d, VillageState s) => s.HasSite || Choose(d, s, out _, out _) ? new List<Lack>() : Lacks(d, s);
+        public static List<Lack> Stuck(VillageDef d, VillageState s) => (s.HasSite && !s.Raising) || Choose(d, s, out _, out _) ? new List<Lack>() : Lacks(d, s);
 
         // ---- The building that's next ----
 
@@ -100,13 +105,13 @@ namespace NpcVillages
         public static bool WhySite(VillageDef d, VillageState s, out Lack why)
         {
             BuildingDef b = SiteOf(d, s);
-            why = b == null ? new Lack() : Lacks(d, s).Find(l => b.GivesOf(l.Need.Name) > 0);
+            why = b == null || s.Raising ? new Lack() : Lacks(d, s).Find(l => b.GivesOf(l.Need.Name) > 0);
             return why.Need != null;
         }
 
         /// <summary>What the next building still takes. Empty when there's none, or work on it has begun.</summary>
         public static List<Need> SiteNeeds(VillageDef d, VillageState s) => s.Building || !(SiteOf(d, s) is BuildingDef b) ? new List<Need>()
-            : b.Asks.Select(a => new Need { Prefab = a.Prefab, Of = a.Count, Have = s.Stock.TryGetValue(a.Prefab, out int n) ? Math.Min(n, a.Count) : 0 }).ToList();
+            : b.AsksOf(s.SiteLevel).Select(a => new Need { Prefab = a.Prefab, Of = a.Count, Have = s.Stock.TryGetValue(a.Prefab, out int n) ? Math.Min(n, a.Count) : 0 }).ToList();
 
         /// <summary>All of it is there. (Also from when work begins.)</summary>
         public static bool SiteMet(VillageDef d, VillageState s) => s.HasSite && SiteNeeds(d, s).All(n => n.Met);
@@ -120,7 +125,7 @@ namespace NpcVillages
             BuildingDef b = d.Building(a.Kind ?? "");
             PlotDef p = d.Plot(a.Plot ?? "");
             if (b == null || p == null) return null;
-            return new BuildDef { Id = a.Id, File = a.File, Of = b.Name, X = p.X, Z = p.Z, Turn = p.Turn, Sink = b.Files.Find(f => f.Name == a.File)?.Sink ?? 0f, Ground = b.Ground, Around = p.Around };
+            return new BuildDef { Id = a.Id, File = a.File, Of = b.Name, X = p.X, Z = p.Z, Turn = p.Turn, Size = p.Size, Sink = b.Files.Find(f => f.Name == a.File)?.Sink ?? 0f, Level = b.Files.Find(f => f.Name == a.File)?.Level ?? 1, Ground = b.Ground, Around = p.Around };
         }
 
         private static IEnumerable<BuildDef> AddedBuilds(VillageDef d, VillageState s) => s.Added.Select(a => AsBuild(d, a)).Where(b => b != null);
@@ -128,15 +133,31 @@ namespace NpcVillages
         private static void Finish(VillageState s)
         {
             Placed done = s.Site;
-            s.Added.RemoveAll(a => a.Id == done.Id);
-            s.Added.Add(done);
+            if (s.Raising)
+            {
+                s.Better[done.Id] = new Raised { Level = s.SiteLevel, File = done.File };
+                s.Built.Remove(done.Id); // whatever isn't as it should be yet is put right when someone's there
+            }
+            else
+            {
+                s.Added.RemoveAll(a => a.Id == done.Id);
+                s.Added.Add(done);
+            }
+            Drop(s);
+        }
+
+        /// <summary>No building is next any more.</summary>
+        private static void Drop(VillageState s)
+        {
             s.Site = new Placed();
+            s.SiteLevel = 0;
             s.SiteFrom = s.SiteTo = 0;
         }
 
-        private static void Aim(VillageState s, Placed at)
+        private static void Aim(VillageState s, Placed at, int level = 0)
         {
             s.Site = at;
+            s.SiteLevel = level;
             s.SiteFrom = s.SiteTo = 0;
             s.SiteNo++;
         }
@@ -153,10 +174,10 @@ namespace NpcVillages
             if (!d.Grows) return false;
             bool changed = TakeOver(d, s);
             BuildingDef b = SiteOf(d, s);
-            if (s.HasSite && AsBuild(d, s.Site) == null) { s.Site = new Placed(); s.SiteFrom = s.SiteTo = 0; changed = true; } // not in the file any more; what was brought stays
+            if (s.HasSite && SiteBuild(d, s) == null) { Drop(s); changed = true; } // not in the file any more; what was brought stays
             if (s.Building)
             {
-                double most = b.Days * day;
+                double most = b.DaysOf(s.SiteLevel) * day;
                 if (s.SiteTo > now + most + MostDelay * day) { s.SiteFrom = now; s.SiteTo = now + most; changed = true; } // a clock that ran back
                 if (now < s.SiteTo) return changed;
                 Finish(s);
@@ -166,27 +187,31 @@ namespace NpcVillages
             if (inTheWay == null) return changed;
             for (int i = 0; i <= d.Plots.Count; i++)
             {
+                // something it needs comes before something it would like; what was brought stays theirs
+                if (s.Raising && Choose(d, s, out _, out _)) { Drop(s); changed = true; }
                 bool had = s.HasSite;
                 if (!had)
                 {
-                    if (!Choose(d, s, out Placed next, out _)) return changed;
-                    Aim(s, next);
+                    int level = 0;
+                    if (!Choose(d, s, out Placed next, out _) && !ChooseBetter(d, s, out next, out level)) return changed;
+                    Aim(s, next, level);
                 }
                 else if (!SiteMet(d, s)) return changed;
                 changed = true;
                 which = s.Site;
-                if (inTheWay(AsBuild(d, s.Site)) != null)
+                if (inTheWay(SiteBuild(d, s)) != null)
                 {
                     // someone else's things stand there: another plot, and what was brought stays theirs
-                    s.Taken.Add(s.Site.Plot);
-                    s.Site = new Placed();
+                    s.Taken.Add(s.Raising ? Spot(s.Site.Id) : s.Site.Plot);
+                    Drop(s);
                     continue;
                 }
                 if (!had) { what = "picked"; return true; }
                 b = SiteOf(d, s);
-                foreach (Goods g in b.Asks) s.Stock[g.Prefab] = Math.Max(0, (s.Stock.TryGetValue(g.Prefab, out int n) ? n : 0) - g.Count);
+                foreach (Goods g in b.AsksOf(s.SiteLevel)) s.Stock[g.Prefab] = Math.Max(0, (s.Stock.TryGetValue(g.Prefab, out int n) ? n : 0) - g.Count);
                 s.SiteFrom = Math.Max(now, 1e-3);
-                s.SiteTo = Math.Max(1e-3, now + b.Days * day * Quicker(s));
+                s.SiteTo = Math.Max(1e-3, now + b.DaysOf(s.SiteLevel) * day * Quicker(s));
+                if (s.Raising) s.Built.Remove(s.Site.Id); // nobody works in it until it's up again
                 what = "begun";
                 return true;
             }
@@ -199,10 +224,15 @@ namespace NpcVillages
         {
             if (!d.Grows) return false;
             TakeOver(d, s);
-            if (!s.HasSite)
+            if (!s.Building && (!s.HasSite || s.Raising))
             {
-                if (!Choose(d, s, out Placed next, out _)) return false;
-                Aim(s, next);
+                if (Choose(d, s, out Placed next, out _)) Aim(s, next);
+                else if (Next(d, s) != null) return false; // its next stage comes before making anything better
+                else if (!s.HasSite)
+                {
+                    if (!ChooseBetter(d, s, out next, out int level)) return false;
+                    Aim(s, next, level);
+                }
             }
             Finish(s);
             return true;
@@ -226,8 +256,9 @@ namespace NpcVillages
             if (plot.Length > 0 && p == null) return $"There's no plot {plot}. There's {string.Join(", ", d.Plots.Select(x => x.Name))}.";
             TakeOver(d, s);
             Placed was = s.Site;
-            s.Site = new Placed();
-            if (!Place(d, s, b, out Placed at, p?.Name ?? "")) { s.Site = was; return p == null ? $"No free plot is big enough for a {b.Name}, or kept for one." : $"Plot {p.Name} is taken, too small for a {b.Name}, or kept for something else."; }
+            int level = s.SiteLevel;
+            Drop(s);
+            if (!Place(d, s, b, out Placed at, p?.Name ?? "")) { s.Site = was; s.SiteLevel = level; return p == null ? $"No free plot is big enough for a {b.Name}, or kept for one." : $"Plot {p.Name} is taken, too small for a {b.Name}, or kept for something else."; }
             Aim(s, at);
             s.SiteFrom = Math.Max(now, 1e-3);
             s.SiteTo = s.SiteFrom + seconds;

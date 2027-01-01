@@ -60,13 +60,13 @@ namespace NpcVillages
             if (m_job != null || Time.time < m_buildAt || !m_state.Ground || !m_settled) return;
             m_buildAt = Time.time + 5f;
             if (m_filesSeen != VillageFiles.Version) { m_filesSeen = VillageFiles.Version; m_noFile.Clear(); m_blocked.Clear(); }
-            if (!m_checked) { m_checked = true; LookOver(d); }
+            if (!m_checked) { m_checked = true; ClearLeft(); LookOver(d); }
             foreach (BuildDef b in VillageRules.Builds(d, m_state))
             {
                 if (m_state.Built.Contains(b.Id)) continue;
                 Blueprint plan = VillageFiles.Building(b.File);
                 if (plan == null) { m_noFile.Add(b.Id); continue; }
-                if (Begin(b, plan)) return; // one at a time, in the order of the file
+                if (Begin(b, plan)) { if (m_job == null) m_buildAt = Time.time + 2f; return; } // one at a time, in the order of the file
             }
             foreach (string id in VillageRules.Mends(d, m_state))
                 if (!m_state.Mended.Contains(id) && m_state.Built.Contains(id) && Mend(id)) { m_state.Mended.Add(id); Save(); }
@@ -111,8 +111,9 @@ namespace NpcVillages
             List<ZDO> stands = Pieces(PartRules.Id(b.Id));
             // its file was changed while it was going up: what stands of the old one goes first
             List<ZDO> old = stands.Where(z => z.GetInt(K_Version, 0) != plan.Hash).ToList();
-            stands.RemoveAll(old.Contains);
-            old.RemoveAll(HoldsThings); // a chest with things in it stays where it is
+            stands.RemoveAll(z => z.GetInt(K_Version, 0) != plan.Hash);
+            LeaveChests(old);
+            old = old.Take(MostAtOnce).ToList(); // (the rest next time: a big one all in one frame would be felt)
             foreach (ZDO z in old) World.Destroy(z);
             if (old.Count > 0) return null;
             foreach (int i in PartRules.Doubles(stands.Select(z => z.GetInt(K_Part, 0)).ToList())) if (!HoldsThings(stands[i])) World.Destroy(stands[i]);
@@ -273,6 +274,7 @@ namespace NpcVillages
             m_job = null;
             m_site = null; // counted afresh, once what's taken down here is really gone
             m_siteAt = Time.time + 2f;
+            foreach (BuildDef b in VillageRules.AllBuilds(Def, m_state).Where(b => id.Length == 0 || b.Id == id).ToList()) VillageRules.Renew(Def, m_state, b.Id);
             foreach (ZDO z in Pieces(id.Length == 0 ? 0 : PartRules.Id(id)))
             {
                 if (HoldsThings(z)) continue;

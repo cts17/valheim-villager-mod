@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0
+
+Not played yet either. Made from 2.0.0: the fixes of 2.0.1 aren't in it and have to be merged.
+
+- **Three levels for every building.** A village that lacks nothing makes its buildings better, one at a time: to level 2 from Safe on, to level 3 from Thriving on. They take the old one down and put the better one up in the same place. It never holds up a stage or a building the village needs.
+- **Just name the files** `house_1`, `house_2`, `house_3`. Missing levels are skipped. `house_2_stone` is another look for level 2.
+- Huts and the storehouse get better too, in old villages as well. Every building that stands already counts as level 1.
+- New commands: `npcv_upgrade <building> [level]` and `npcv_levels`. `npcv_status` shows each building's level. `npcv_skip` does upgrades too, once the village is at its last stage.
+- `npcv_rebuild` puts your own file in place of a stand-in that isn't used any more.
+- A chest with things in it, in a building that's taken down, stays and is cleared away once it's empty.
+- Taking down a big building is spread out: 300 pieces at a time.
+- `growing`, the small test village, has three plain cabins to see it with.
+- For village files: `level` in a stage and in a building, `file ... level 2`, and `size` in a `build` line.
+
 ## 2.0.0
 
 NPC Villages is numbered 2.x from here on, to keep it apart from Villagers 1.x. This is the version first handed out as 0.6.0; nothing else changed. Not played yet either.

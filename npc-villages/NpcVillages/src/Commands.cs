@@ -46,6 +46,8 @@ namespace NpcVillages
             yield return new Command("npcv_fill", "The nearest village gets everything it asks for now; the time it takes still counts", (p, a) => On(p, m => m.Command((d, s) => VillageRules.Fill(d, s, World.Now, World.Day)) ? "It has everything it asked for. npcv_skip also skips the wait." : "It asks for nothing."));
             yield return new Command("npcv_skip", "The nearest village is one step further now: its next building stands, or its next stage begins. Usage: npcv_skip, or npcv_skip stage for all the way to the next stage", (p, a) => On(p, m => Skip(m, a.Length > 0 && a[0].Equals("stage", StringComparison.OrdinalIgnoreCase))), () => new List<string> { "stage" });
             yield return new Command("npcv_build", "The nearest village builds this now, needed or not, and is done in a minute. Usage: npcv_build <building> [plot]", (p, a) => On(p, m => Build(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Where(b => b.Most > 0).Select(b => b.Name)).Distinct().ToList());
+            yield return new Command("npcv_upgrade", "The nearest village makes one of its buildings better now, whatever its stage, and is done in a minute. Usage: npcv_upgrade <building> [level]; npcv_upgrade house 1 takes it back", (p, a) => On(p, m => Upgrade(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Select(b => b.Name)).Distinct().ToList());
+            yield return new Command("npcv_levels", "Which building files there are for each level in the nearest village's kind, how big they are, and where they don't fit", (p, a) => On(p, m => string.Join("\n", VillageRules.LevelWords(m.Def, m.State, VillageFiles.Measured(m.Def)))));
             yield return new Command("npcv_plot", "Marks a place for one building where you stand, its front the way you look, and writes it into the village's file. Usage: npcv_plot <name> [metres across] [for <building> ...], or npcv_plot remove <name>", Plot);
             yield return new Command("npcv_plots", "Shows the plots of the nearest village on the ground, or hides them again", (p, a) => On(p, Plots));
             yield return new Command("npcv_speed", "Measures for half a minute what the game's rain and support checks on village buildings cost here", (p, a) => On(p, m => m.Measure()));
@@ -109,15 +111,16 @@ namespace NpcVillages
             if (d.Grows)
             {
                 l.Add("Short of: " + (VillageRules.Lacks(d, s).Count == 0 ? "nothing" : string.Join(", ", VillageRules.Lacks(d, s).Select(x => $"{x.Need.Name} ({x.Have} of {x.Want})"))));
-                if (s.HasSite) l.Add($"Next building: {s.Site.Kind} on plot {s.Site.Plot}, from {s.Site.File}.blueprint: " + (s.Building ? $"{VillageRules.SitePart(s, World.Now) * 100:0}% done, {m.Pieces(PartRules.Id(s.Site.Id)).Count} pieces stand, {Math.Max(0, (s.SiteTo - World.Now) / World.Day):0.00} days left"
+                if (s.HasSite) l.Add($"{(s.Raising ? $"Making better, to level {s.SiteLevel}: {s.Site.Id}" : $"Next building: {s.Site.Kind} on plot {s.Site.Plot}")}, from {s.Site.File}.blueprint: " + (s.Building ? $"{VillageRules.SitePart(s, World.Now) * 100:0}% done, {m.Pieces(PartRules.Id(s.Site.Id)).Count} pieces stand, {Math.Max(0, (s.SiteTo - World.Now) / World.Day):0.00} days left"
                     : string.Join(", ", VillageRules.SiteNeeds(d, s).Select(n => $"{n.Prefab} {n.Have}/{n.Of}"))));
+                l.Add($"Its buildings can reach level {VillageRules.OpenLevel(d, s)} now");
                 l.Add($"Free plots: {string.Join(", ", d.Plots.Where(p => VillageRules.Free(s, p)).Select(p => $"{p.Name} ({p.Size:0.#} m{(p.For.Count > 0 ? ", for " + string.Join(" or ", p.For) : "")})").DefaultIfEmpty("none"))}");
             }
             foreach (BuildDef b in VillageRules.Builds(d, s))
             {
                 Blueprint plan = VillageFiles.Building(b.File);
                 int stands = m.Pieces(PartRules.Id(b.Id)).Count;
-                l.Add($"  {b.Id}: {(plan == null ? $"no {b.File}.blueprint" : s.Built.Contains(b.Id) ? $"stands ({stands} pieces)" : $"{stands} of {plan.Parts.Count} pieces")}");
+                l.Add($"  {b.Id}{(b.Of.Length > 0 ? $" (level {b.Level}, {b.File})" : "")}: {(plan == null ? $"no {b.File}.blueprint" : s.Built.Contains(b.Id) ? $"stands ({stands} pieces)" : $"{stands} of {plan.Parts.Count} pieces")}");
             }
             if (m.News.Length > 0) l.Add(m.News);
             l.Add(VillagersLink.Present ? $"People: {string.Join(", ", VillageRules.People(d, s).Select(p => p.Slot + (s.Gone.ContainsKey(p.Slot) ? " (gone)" : s.Made.Contains(p.Slot) ? "" : " (not here yet)")))}" : "No people: that takes Villagers 1.7.0");
@@ -188,15 +191,16 @@ namespace NpcVillages
             float sink = -Blueprint.Foot(parts.Select(x => x.Pos)).Y;
             Blueprint b = Blueprint.Read(text);
             string num(float v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-            return $"Saved {parts.Count} pieces as {name}.blueprint, {num(Mathf.Ceil(b.Reach * 20f) / 10f)} m across: that's the size its plot needs.{kept}\nIn a .village file, under its \"building\": file {name}{(Mathf.Abs(sink) > 0.02f ? $" sink {num(sink)}" : "")}\nThen npcv_reload, and npcv_rebuild {name} where it stands already.";
+            return $"Saved {parts.Count} pieces as {name}.blueprint, {num(Mathf.Ceil(b.Reach * 20f) / 10f)} m across: that's the size its plot needs.{kept}\nIn a .village file, under its \"building\" (not needed for a name like house_2): file {name}{(Mathf.Abs(sink) > 0.02f ? $" sink {num(sink)}" : "")}\nThen npcv_reload, and npcv_rebuild {name} where it stands already.";
         }
 
         private static string Skip(VillageMarker m, bool stage)
         {
-            string building = m.State.HasSite ? m.State.Site.Kind : "";
             int mark = m.State.Mark;
+            string before = m.State.Save();
             if (!m.Command(stage ? (Func<VillageDef, VillageState, bool>)VillageRules.SkipStage : VillageRules.Skip)) return VillageRules.MayPick(m.Def, m.State) ? "Nothing more to build. It waits for someone to pick what it becomes." : "It's at its last stage, and lacks nothing it could build for.";
-            return m.State.Mark != mark ? $"It's now {VillageRules.Now(m.Def, m.State).Name}." : $"The {(building.Length > 0 ? building : m.State.Added.Last().Kind)} goes up in a few seconds, on plot {m.State.Added.Last().Plot}.";
+            return m.State.Mark != mark ? $"It's now {VillageRules.Now(m.Def, m.State).Name}." : m.State.Better.Any(x => !before.Contains($"{x.Key}:{x.Value.Level}:")) ? "One of its buildings is a better one in a few seconds: npcv_status says which."
+                : $"The {m.State.Added.Last().Kind} goes up in a few seconds, on plot {m.State.Added.Last().Plot}.";
         }
 
         private static string Build(VillageMarker m, string[] a)
@@ -206,6 +210,16 @@ namespace NpcVillages
             string wrong = null;
             m.Command((d, s) => (wrong = VillageRules.Begin(d, s, a[0], a.Length > 1 ? a[1] : "", World.Now, 60.0)) == null);
             return wrong ?? $"They start on it: {m.State.Site.File}.blueprint on plot {m.State.Site.Plot}, done in a minute.";
+        }
+
+        private static string Upgrade(VillageMarker m, string[] a)
+        {
+            if (a.Length == 0) return $"Which? There's {string.Join(", ", VillageRules.AllBuilds(m.Def, m.State).Where(b => b.Of.Length > 0).Select(b => $"{b.Id} (level {b.Level})"))}.";
+            int level = 0;
+            if (a.Length > 1 && (!int.TryParse(a[1], out level) || level < 1 || level > VillageDef.MostLevel)) return $"A level is 1 to {VillageDef.MostLevel}.";
+            string wrong = null;
+            m.Command((d, s) => (wrong = VillageRules.Raise(d, s, a[0], level, World.Now, 60.0)) == null);
+            return wrong ?? $"They take down the {m.State.Site.Id} and put up {m.State.Site.File}.blueprint in its place, done in a minute. Chests with things in them stay.";
         }
 
         private static string Plot(Player p, string[] a) => On(p, m =>
@@ -253,7 +267,7 @@ namespace NpcVillages
             string wrong = VillageFiles.SetPlot(d.Kind, plot.Name, plot);
             if (wrong != null) return wrong;
             PlotMarks.Show(m);
-            List<string> fits = m.Def.Buildings.Where(b => b.Most > 0 && VillageRules.MayStand(b, plot) && b.Files.Exists(f => VillageRules.Fits(f, plot))).Select(b => b.Name).ToList();
+            List<string> fits = m.Def.Buildings.Where(b => b.Most > 0 && VillageRules.MayStand(b, plot) && b.Files.Exists(f => VillageRules.Fits(f, plot))).Select(b => $"{b.Name} (level {string.Join(", ", b.Files.Where(f => VillageRules.Fits(f, plot)).Select(f => f.Level).Distinct().OrderBy(n => n))})").ToList();
             return $"In {d.Kind}.village: {PlotRules.Line(plot)}\nWhat fits: {(fits.Count > 0 ? string.Join(", ", fits) : "nothing yet, it's too small")}." + (was != null && m.State.Added.Find(x => x.Plot == plot.Name).Id is string stands ? $" The {VillageMarker.Words(stands)} that's there moves with npcv_rebuild {stands}." : "");
         });
 

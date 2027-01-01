@@ -1,6 +1,6 @@
 # NPC Villages (working name)
 
-A Valheim mod that adds small villages you help grow. You find a struggling camp. It works out what it lacks most, asks you for what that one building takes, and builds it before your eyes. There are four stages: Struggling, Fed, Safe, Thriving. In return it sells to you, sets shares aside, and in the end one of its people may join you. Along the way it's raided, asks you hard questions, sends you out on errands, trades with your home, and becomes a farming village, a village of smiths or a stronghold: you pick which.
+A Valheim mod that adds small villages you help grow. You find a struggling camp. It works out what it lacks most, asks you for what that one building takes, and builds it before your eyes. Later it makes those buildings better, two times over. There are four stages: Struggling, Fed, Safe, Thriving. In return it sells to you, sets shares aside, and in the end one of its people may join you. Along the way it's raided, asks you hard questions, sends you out on errands, trades with your home, and becomes a farming village, a village of smiths or a stronghold: you pick which.
 
 It needs [Villagers](https://github.com/cts17/valheim-villager-mod) and Jötunn. The people in a village come from Villagers 1.7.0, and what you do for a village counts for your settlement's reputation from 1.11.0; with an older Villagers the villages still grow, but nobody lives in them.
 
@@ -29,11 +29,11 @@ Everything a village is made of lies in `BepInEx/config/NpcVillages` after the f
 
 **To replace a stand-in, put your file in `blueprints/` under the same name:**
 
-| File | Used for | Built | Biggest, corner to corner |
+| File (or `_1`, `_2`, `_3`: see below) | Used for | Built | Biggest, corner to corner |
 |---|---|---|---|
 | `fire.blueprint` | the fire in the middle | there from the start | small |
-| `hut.blueprint` | both huts | there from the start | 5 m |
-| `storehouse.blueprint` | the storehouse | there from the start | 5 m |
+| `hut.blueprint` | both huts | there from the start | 5 m (6 m for one of the two) |
+| `storehouse.blueprint` | the storehouse | there from the start | 8.5 m |
 | `field.blueprint` | the fenced field | on the way to Fed | 14 m |
 | `longhouse.blueprint` | where they cook and eat, with some beds | on the way to Fed | 13 m |
 | `house.blueprint` | beds: as many houses as it takes | whenever it's crowded | 9 m to fit on 3 plots, 7 m for all 5 |
@@ -46,7 +46,16 @@ Everything a village is made of lies in `BepInEx/config/NpcVillages` after the f
 
 Each is made once and can stand on several plots. The sizes are those of the plots in `meadows.village`: mark bigger ones and they go up. `npcv_save` says how big yours is. A building 8 m long and 4 m deep is 9 m from corner to corner. (`refuge.blueprint` is only used by village files from before 0.6.0.)
 
-**Different looks for one building:** `file house` and `file old_house` under `building house`: they take turns.
+**Three levels of a building:** name them `house_1.blueprint`, `house_2.blueprint` and `house_3.blueprint`. That's all: they're found by their names, and nothing has to be written anywhere. The same goes for every building in the list but the fire.
+
+- **Gaps are fine.** With only `house_1` and `house_2`, houses stop at level 2 until there's a `house_3`. With only `house_1` and `house_3`, they skip a level. A building without any such files stays as it is.
+- **The stand-in goes away by itself:** the plain `house.blueprint` is only used as long as there's no `house_1`. Houses that stand already change with `npcv_rebuild house`, or when they get their next level.
+- **More looks:** `house_1_stone`, `house_2_stone`, `house_1_turf` and so on. New houses take turns; one that gets better keeps its look if there's a file for it, else the next level's files take turns.
+- **Size:** make the plot big enough for the biggest level from the start. A new building prefers a plot all its levels fit on. Where the next level doesn't fit, the building stays as it is. `npcv_levels` lists every file with its size, and which of them don't fit where.
+- **Front:** save every level with its front facing north, or the house turns round when it gets better.
+- **Beds and crops:** how many people a level has room for is the `gives beds` line in `meadows.village`, not the beds in your file.
+
+**Other names for a building's files:** `file cabin` and `file villa level 2` under `building house`.
 
 **The file** is the `.blueprint` text format that PlanBuild and Infinity Hammer save. (`.vbuild` isn't read.)
 
@@ -89,6 +98,19 @@ They cut down trees and bushes on a plot themselves before they start. Where a p
 
 **Needs, buildings and plots are lines in the village file,** all explained in `meadows.village`; `growing.village` is the shortest example. Names of needs are yours to make up. A `build` line in a stage still works as it always did: that building is simply there when the stage begins, all at once, at its own spot.
 
+## How a building gets better
+
+1. **A stage opens the next level.** Every building starts at its lowest level. From Safe on they can get to level 2, from Thriving on to level 3. (`level 2` in a stage changes that.)
+2. **Only when nothing else is missing** does the village ask for a better building, and the next stage never waits for it. When it does come to lack something, a new building goes first. What you brought is kept and counts for that one too, where it's the same thing.
+3. **The lowest goes first,** then the one that has stood longest, one at a time. The window says which, and asks for its goods as for a new one.
+4. **They take the old one down,** roof first, in the first fifth of the time. Then the better one goes up in the same place, from the ground. It takes as long as building a new one.
+
+While it's down: its people stay and its beds still count, so nobody leaves and no extra house is asked for. The cook goes to the fire in the middle, the farmer waits for the field. A chest with things in it stays where it stands, and is cleared away once it's empty and the work is done. Nothing of the old building is kept for the new one.
+
+What a level takes and gives is in `meadows.village`: a level 2 house takes 15 core wood and 20 stone and sleeps 4, a level 3 house takes 25 fine wood and 10 bronze nails and sleeps 5. Where a file says nothing, level 2 takes twice what the building itself does, and level 3 three times.
+
+Something a player built too close to it: the village leaves that building be and takes the next one.
+
 ## What happens in a village
 
 All of it is written in `meadows.village`, texts and amounts too, and explained there line by line. Each has its own setting. The small test village has none of it.
@@ -122,6 +144,8 @@ Press F5; you have to be an admin or the host.
 | `npcv_fill` | it gets everything it asks for |
 | `npcv_skip` | one step on: the next building stands, or the next stage begins. `npcv_skip stage` goes all the way to the next stage |
 | `npcv_build <building> [plot]` | they build that now, needed or not, for nothing, and are done in a minute |
+| `npcv_upgrade <building> [level]` | they make that one better now, for nothing and at any stage, and are done in a minute. `npcv_upgrade house 1` takes it back |
+| `npcv_levels` | which files there are for each level, how big they are, and where one doesn't fit |
 | `npcv_plot <name> [metres] [for <building> ...]` | marks a plot where you stand, in the village's file; `npcv_plot remove <name>` takes one out (host or single player) |
 | `npcv_plots` | shows the plots on the ground, or hides them |
 | `npcv_speed` | measures for half a minute what the game's checks on village buildings cost, and how many pieces went up in one frame |

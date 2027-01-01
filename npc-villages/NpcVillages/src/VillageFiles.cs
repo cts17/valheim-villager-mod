@@ -121,6 +121,7 @@ namespace NpcVillages
                 VillageDef d = VillageDef.Read(kind, t.Value);
                 foreach (string p in d.Problems) Plugin.Log.LogWarning($"{t.Key}: {p}");
                 if (!d.Valid) continue;
+                d.Find(texts.Keys.Where(x => x.EndsWith(".blueprint", StringComparison.OrdinalIgnoreCase)).Select(x => x.Substring(0, x.Length - 10)));
                 d.Scale(amounts);
                 d.Days *= wait;
                 foreach (BuildingDef b in d.Buildings) b.Days *= wait;
@@ -147,6 +148,9 @@ namespace NpcVillages
             Reload();
             return null;
         }
+
+        /// <summary>What's wrong with the sizes of a kind's building files, in words.</summary>
+        public static List<string> Measured(VillageDef d) => d.Measure(name => Building(name)?.Reach);
 
         // ---- to those who join ----
 

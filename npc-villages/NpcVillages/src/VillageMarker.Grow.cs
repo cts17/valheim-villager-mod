@@ -20,8 +20,12 @@ namespace NpcVillages
             public int No, Files;
             public BuildDef Def;
             public Blueprint Plan;
+            public List<ZDO> Old;     // the building that was here, from the ground up, as far as it still stands
+            public int OldAll;        // how many pieces that had, by its file
+            public bool Bare;         // nothing was done to the ground yet
             public List<int> Order;   // of its pieces, in the order they go up
             public HashSet<int> Stands;
+            public readonly Queue<ZDO> Away = new Queue<ZDO>(); // pieces of the old one that go now
             public int Upto;          // how many of that order were due when last looked at
             public readonly Queue<int> Ready = new Queue<int>();
             public readonly List<int> Held = new List<int>(); // someone stands there
@@ -40,19 +44,21 @@ namespace NpcVillages
         {
             if (!d.Grows || !m_state.Ground) return;
             if (m_state.Taken.Count > 0 && Time.time > m_takenAt) { m_state.Taken.Clear(); m_takenAt = Time.time + 60f; }
+            bool raises = m_state.Raising;
             bool save = VillageRules.Grow(d, m_state, World.Now, World.Day, m_settled && AllStands(d) ? (Func<BuildDef, string>)PlayersThings : null, out string what, out Placed which);
             if (save) Save();
             if (m_state.Taken.Count == 0) m_takenAt = Time.time + 60f;
             if (what == "picked")
             {
                 bool why = VillageRules.WhySite(d, m_state, out Lack lack);
-                Messages.News(Centre, $"{d.Name} wants to build {A(which.Kind)}" + (why && lack.Need.Say.Length > 0 ? $": \"{lack.Need.Say}\"" : ""));
+                if (m_state.Raising) Messages.News(Centre, $"{d.Name} would like to make its {Words(which.Kind)} better");
+                else Messages.News(Centre, $"{d.Name} wants to build {A(which.Kind)}" + (why && lack.Need.Say.Length > 0 ? $": \"{lack.Need.Say}\"" : ""));
             }
-            else if (what == "begun") Messages.News(Centre, $"{d.Name} has started on {A(which.Kind)}");
+            else if (what == "begun") Messages.News(Centre, raises ? $"{d.Name} takes down its {Words(which.Kind)}, for a better one" : $"{d.Name} has started on {A(which.Kind)}");
             else if (what == "done")
             {
-                Plugin.Log.LogInfo($"{d.Name} ({Id}): {which.Id} is done");
-                Messages.News(Centre, $"{d.Name} has a new {Words(which.Kind)}");
+                Plugin.Log.LogInfo($"{d.Name} ({Id}): {which.Id} is done ({which.File})");
+                Messages.News(Centre, raises ? $"{d.Name} has a better {Words(which.Kind)}" : $"{d.Name} has a new {Words(which.Kind)}");
                 m_buildAt = 0f; // what's still missing of it goes up at once
             }
             if (!m_settled) return;
@@ -62,6 +68,53 @@ namespace NpcVillages
             SiteSecond();
         }
 
+        // ---- making one better: the old one comes down first (RaiseRules) ----
+
+        private const string LeftOver = "npcv left"; // chests of a building that's gone, kept for what's in them
+        private const int MostAtOnce = 300;
+
+        /// <summary>What still stands of the building as it was, from the ground up. Chests with things in them aren't part of it any more.</summary>
+        private List<ZDO> OldPieces(BuildDef b, Blueprint plan)
+        {
+            List<ZDO> old = Pieces(PartRules.Id(b.Id)).Where(z => z.GetInt(K_Version, 0) != plan.Hash).OrderBy(z => z.GetInt(K_Part, 0)).ToList();
+            LeaveChests(old);
+            return old;
+        }
+
+        /// <summary>A chest with things in it stays where it stands when its building goes. It's nobody's then, and is taken away once it's empty.</summary>
+        private static void LeaveChests(List<ZDO> pieces)
+        {
+            foreach (ZDO z in pieces.Where(HoldsThings).ToList())
+            {
+                z.SetOwner(ZDOMan.GetSessionID());
+                z.Set(K_Building, PartRules.Id(LeftOver));
+                pieces.Remove(z);
+            }
+        }
+
+        private void ClearLeft()
+        {
+            foreach (ZDO z in Pieces(PartRules.Id(LeftOver))) if (!HoldsThings(z)) World.Destroy(z);
+        }
+
+        /// <summary>Takes the old one down as far as it should be by now, the roof first. True as long as some of it is there.</summary>
+        private static bool ComeDown(SiteWork w, double part)
+        {
+            if (w.Old.Count == 0) return w.Away.Count > 0;
+            // by the numbers the pieces have, so it comes out the same in whichever game goes on with it
+            int left = RaiseRules.Left(Mathf.Max(w.Old[w.Old.Count - 1].GetInt(K_Part, 0), w.OldAll), part);
+            while (w.Old.Count > 0 && w.Old[w.Old.Count - 1].GetInt(K_Part, 0) > left)
+            {
+                ZDO z = w.Old[w.Old.Count - 1];
+                w.Old.RemoveAt(w.Old.Count - 1);
+                if (!z.IsValid()) continue;
+                var one = new List<ZDO> { z };
+                LeaveChests(one); // someone may have put something in it just now
+                if (one.Count > 0) w.Away.Enqueue(z);
+            }
+            return true;
+        }
+
         private string PlayersThings(BuildDef b)
         {
             Blueprint plan = VillageFiles.Building(b.File);
@@ -69,28 +122,29 @@ namespace NpcVillages
         }
 
         /// <summary>For the window: why it isn't building though it's short of something.</summary>
-        private string NoPlot(VillageDef d) => d != null && d.Grows && !m_state.HasSite && m_state.Taken.Count > 0 && VillageRules.Lacks(d, m_state).Count > 0
-            ? $"They'd like to build, but something a player built stands on the plot \"{Words(m_state.Taken.First())}\"" : "";
+        private string NoPlot(VillageDef d)
+        {
+            if (d == null || !d.Grows || m_state.HasSite) return "";
+            string better = m_state.Taken.FirstOrDefault(t => t.StartsWith("^")), plot = m_state.Taken.FirstOrDefault(t => !t.StartsWith("^"));
+            if (VillageRules.Lacks(d, m_state).Count > 0) return plot != null ? $"They'd like to build, but something a player built stands on the plot \"{Words(plot)}\"" : "";
+            return better != null ? $"They'd like to make the {Words(better.Substring(1))} better, but something a player built stands too close to it" : "";
+        }
 
         private bool BeginSite(VillageDef d)
         {
             m_site = null;
             if (Time.time < m_siteAt) return false;
-            BuildDef b = VillageRules.AsBuild(d, m_state.Site);
+            BuildDef b = VillageRules.SiteBuild(d, m_state);
             Blueprint plan = b != null ? VillageFiles.Building(b.File) : null;
             if (plan == null) return false;
-            HashSet<int> stands = Count(b, plan);
+            List<ZDO> old = m_state.Raising ? OldPieces(b, plan) : new List<ZDO>();
+            HashSet<int> stands = old.Count > 0 ? new HashSet<int>() : Count(b, plan);
             if (stands == null) { m_siteAt = Time.time + 2f; return false; } // counted afresh then
-            if (stands.Count == 0)
-            {
-                ClearSpot(b, plan);
-                Ground.Paint(PlotSpot(b, new P3()), plan.Reach, b.Ground);
-            }
             List<ZDO> props = Pieces(PartRules.Id(SiteProps));
             foreach (ZDO z in props.Where(z => z.GetInt(K_Version, 0) != m_state.SiteNo)) World.Destroy(z);
             m_site = new SiteWork
             {
-                No = m_state.SiteNo, Files = VillageFiles.Version, Def = b, Plan = plan, Stands = stands,
+                No = m_state.SiteNo, Files = VillageFiles.Version, Def = b, Plan = plan, Stands = stands, Old = old, OldAll = old.Count > 0 ? VillageFiles.Building(VillageRules.AllBuilds(d, m_state).Find(x => x.Id == b.Id).File)?.Parts.Count ?? 0 : 0, Bare = stands.Count == 0,
                 Order = SiteRules.Order(plan, Inside).Where(i => Prefab(plan.Parts[i].Prefab, b.File) != null).ToList(),
                 Props = SiteRules.Props(plan, b.Around),
                 PropsStand = new HashSet<int>(props.Where(z => z.GetInt(K_Version, 0) == m_state.SiteNo).Select(z => z.GetInt(K_Part, 0) - 1)),
@@ -109,9 +163,16 @@ namespace NpcVillages
         {
             SiteWork w = m_site;
             double part = VillageRules.SitePart(m_state, World.Now);
+            bool coming = m_state.Raising && ComeDown(w, part); // (the poles stand from the start)
             foreach (int i in w.Held) w.Ready.Enqueue(i);
             w.Held.Clear();
-            for (int due = SiteRules.Due(w.Order.Count, part); w.Upto < due; w.Upto++)
+            if (!coming && w.Bare)
+            {
+                w.Bare = false;
+                ClearSpot(w.Def, w.Plan);
+                Ground.Paint(PlotSpot(w.Def, new P3()), w.Plan.Reach, w.Def.Ground);
+            }
+            for (int due = coming ? 0 : SiteRules.Due(w.Order.Count, m_state.Raising ? RaiseRules.Up(part) : part); w.Upto < due; w.Upto++)
                 if (!w.Stands.Contains(w.Order[w.Upto])) w.Ready.Enqueue(w.Order[w.Upto]);
             for (int i = 0; i < w.Props.Count; i++)
             {
@@ -135,6 +196,7 @@ namespace NpcVillages
         {
             SiteWork w = m_site;
             if (w == null) return;
+            while (w.Away.Count > 0 && MayPlace) World.Destroy(w.Away.Dequeue());
             while (w.Ready.Count > 0 && MayPlace)
             {
                 int i = w.Ready.Dequeue();
@@ -156,6 +218,7 @@ namespace NpcVillages
         {
             m_site = null;
             m_siteClean = true;
+            ClearLeft();
             foreach (ZDO z in Pieces(PartRules.Id(SiteProps))) World.Destroy(z);
         }
 

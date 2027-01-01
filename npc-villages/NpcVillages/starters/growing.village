@@ -1,5 +1,7 @@
 # The smallest village that builds one by one: npcv_place growing clear
 # A fire and a hut. It wants beds for six, then a field, then a longhouse. Each takes a little wood and is up in a minute and a half.
+# After that it makes its houses better: cabin_1 becomes cabin_2, and that cabin_3. These three are plain boxes, only for this test;
+# your own house_1, house_2 and house_3 take turns with them once they are in blueprints/.
 # Nobody lives here, so it works with any version of Villagers. Everything is explained in meadows.village.
 
 name "Test Hamlet"
@@ -11,8 +13,8 @@ need beds say "There aren't enough beds."
 need food say "There's nothing to eat."
 need kitchen say "They cook in the rain."
 
-plot north at 0 11 turn 180 size 7
-plot west at -9.5 7 turn 135 size 7
+plot north at 0 13 turn 180 size 10
+plot west at -11 7 turn 135 size 10
 plot south at 0 -12 turn 0 size 13 for longhouse
 plot east at 13 2 turn 270 size 12 for field
 
@@ -33,6 +35,9 @@ gives beds 2
 most 0
 
 building house
+file cabin_1
+file cabin_2 level 2
+file cabin_3 level 3
 gives beds 3
 bring Wood 10
 days 0.05

@@ -350,7 +350,7 @@ namespace NpcVillages
         {
             WorkerDef w = d.Workers.Find(x => x.Kind == WorkKind.Field);
             BuildDef b = w != null && State.Ground ? VillageRules.WorkPlace(d, State, w) : null;
-            string of = b == null ? "" : $"{VillageFiles.Version}:{b.Id}:{State.GroundY}";
+            string of = b == null ? "" : $"{VillageFiles.Version}:{b.Id}:{b.File}:{State.GroundY}";
             if (of == m_plantsOf) return m_plants;
             m_plantsOf = of;
             m_plants = new List<Plant0>();
