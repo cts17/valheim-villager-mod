@@ -162,6 +162,7 @@ namespace Villagers
             b.Fact("Pieces", f.Total.ToString("N0"), f.Total > PlanText.Most ? KitLook.Bad : (Color?)null);
             b.Fact("Size", $"{f.Width + 2f:0} by {f.Depth + 2f:0} m, {f.Height + 1f:0} m high");
             if (f.Creator.Length > 0) b.Fact("By", f.Creator);
+            if (f.Shipped) b.More("Comes with Villagers. To change it, keep your own copy under the same file name in " + PlanFiles.OwnFolder);
             int left = s.Out.Values.Sum();
             if (left > 0) { b.Fact("Left out", $"{left:N0} pieces", KitLook.Needs); b.More("Left out: " + string.Join(", ", s.Out.OrderByDescending(x => x.Value).Select(x => $"{x.Value:N0} {x.Key}"))); }
             if (s.Locked > 0) b.Text(UiKit.Col(KitLook.HexNeeds, $"{s.Locked:N0} pieces wait until you know {List(s.Unknown, 4)}"));

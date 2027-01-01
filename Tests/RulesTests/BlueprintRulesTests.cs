@@ -278,6 +278,28 @@ namespace Villagers.Tests
                 T.True(at.Count < 260, $"not too many ({at.Count})");
             });
 
+            Add("blueprints that come with the mod", () =>
+            {
+                const string dll = "C:\\G\\profiles\\Farm\\BepInEx\\plugins\\Cody-Villagers\\Villagers.dll";
+                string mod = PlanFolders.Of(dll);
+                T.Eq("C:/G/profiles/Farm/BepInEx/plugins/Cody-Villagers", mod, "the dll's folder");
+                T.True(PlanFolders.LooseToo(mod, "C:\\G\\profiles\\Farm\\BepInEx\\plugins\\"), "a folder of its own: loose files are the mod's");
+                T.True(!PlanFolders.LooseToo("C:/G/BepInEx/plugins", "c:\\G\\BepInEx\\plugins"), "among all other mods: they aren't");
+                T.True(!PlanFolders.LooseToo("", "C:/x"), "no place known");
+
+                string kept = PlanFolders.Within(mod + "/Blueprints", mod.Replace('/', '\\') + "\\Blueprints\\Tavern\\The_Sleeping_Lox.blueprint");
+                T.Eq("Blueprints/Tavern/The_Sleeping_Lox.blueprint", kept, "from the folder on");
+                var none = new Dictionary<string, int>();
+                T.Eq(1, PlanTypes.Guess(-1, kept, "The Sleeping Lox", "", "", none), "its folder is its kind");
+                T.Eq(PlanTypes.Other, PlanTypes.Guess(-1, PlanFolders.Within(mod, mod + "/The_Sleeping_Lox.blueprint"), "The Sleeping Lox", "", "", none), "the profile's name isn't");
+                T.Eq(4, PlanTypes.Guess(-1, PlanFolders.Within("D:\\My\\Farms\\", "D:\\My\\Farms\\x.blueprint"), "", "", "", none), "the folder that's looked in counts");
+
+                PlanFound F(string path, long n, bool shipped) => new PlanFound { Path = path, Name = path.Substring(path.LastIndexOf('/') + 1), Length = n, Shipped = shipped };
+                List<PlanFound> s = PlanFolders.Shown(new List<PlanFound> { F("m/Lox.blueprint", 90, true), F("m/Keels.blueprint", 50, true), F("loose/keels.blueprint", 50, true),
+                    F("a/lox.blueprint", 100, false), F("b/Lox.blueprint", 100, false), F("c/Lox.blueprint", 120, false) });
+                T.Eq("a/lox.blueprint c/Lox.blueprint m/Keels.blueprint", string.Join(" ", s.Select(x => x.Path)), "the player's own goes first, each once");
+            });
+
             // the player's own files: VLG_PLANS=folder dotnet run
             string folder = Environment.GetEnvironmentVariable("VLG_PLANS");
             if (!string.IsNullOrEmpty(folder))

@@ -1,0 +1,2 @@
+The blueprints in this folder come with Villagers. An update replaces the whole folder, so don't keep your own here.
+Put yours in BepInEx/config/Villagers/Blueprints. One with the same file name as one of these is used in its place.

@@ -12,6 +12,7 @@ Everyone needs this version, including a dedicated server. It's a test version o
 - **Villagers build it piece by piece.** They take the material out of the settlement's chests, carry it over and put the pieces up from the ground, walls and roof first, then doors, then furniture. The Stock tab's minimums stay in the chests.
 - **Who builds.** Anyone with nothing to do lends a hand. Or pick a crew, who leave their own work for it until it's finished. Companions can be sent too, also far from home.
 - **Your files.** Blueprints from PlanBuild or Infinity Hammer (`.blueprint`) and BuildShare (`.vbuild`) are found by themselves in your profile's `Blueprints` folder, the game's, PlanBuild's and `BepInEx/config/Villagers/Blueprints`. Only whoever places a building needs its file.
+- **Blueprints that come with the mod.** Villagers also reads the `Blueprints` folder beside `Villagers.dll`. Your own file with the same name goes first, and your files and the kinds you chose stay when the mod updates.
 - **The kind of a file** comes from its folder (one called Taverns, say), its name or what stands in it. Change it in the window with Kind, and it's remembered.
 - **Nothing ahead of your time.** Pieces made of something you haven't found yet wait until you have. Pieces from mods you don't have, crops, wards, ships and groundwork are left out. The window says how many.
 - **Nothing falls down halfway.** Once it's finished, what the game wouldn't hold up is kept up.

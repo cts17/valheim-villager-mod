@@ -11,19 +11,21 @@ namespace Villagers
     /// <summary>A building file on this PC, as the list shows it. Its pieces' places are only read when it's picked.</summary>
     internal sealed class PlanFile
     {
-        public string Path, File, Name = "", Creator = "", Description = "", Category = "";
+        public string Path, Within, File, Name = "", Creator = "", Description = "", Category = "";
         public long Stamp;
         public int Total;
         public float Width, Depth, Height;
         public Dictionary<string, int> Pieces = new Dictionary<string, int>();
         /// <summary>A building sign's kind by number, or PlanTypes.Other.</summary>
         public int Type = PlanTypes.Other;
+        /// <summary>It came with the mod.</summary>
+        public bool Shipped;
         public string Id => Path;
     }
 
     /// <summary>
     /// The building files on this PC, from Villagers' own folder, the profile's Blueprints folder, the folders PlanBuild is set to
-    /// and the game's own. They're read on a thread of their own, so a few hundred of them don't hold up the game; files that
+    /// and the game's own, and those that come with the mod (PlanFolders). They're read on a thread of their own, so a few hundred of them don't hold up the game; files that
     /// haven't changed aren't read again. Only who places a building needs its file: the others get it with the sign or board.
     /// </summary>
     internal static class PlanFiles
@@ -55,7 +57,7 @@ namespace Villagers
                     s_files = fresh;
                     Sort();
                     if (s_problem.Length > 0) Plugin.Log.LogWarning("Villagers: blueprints: " + s_problem);
-                    if (more) Plugin.Log.LogInfo($"Villagers: {s_files.Count} blueprints found");
+                    if (more) Plugin.Log.LogInfo($"Villagers: {s_files.Count} blueprints found, {s_files.Count(f => f.Shipped)} of them come with the mod");
                 }
                 if (!s_busy && Time.realtimeSinceStartup - s_lookedAt > 60f) Look();
                 return s_files;
@@ -74,6 +76,13 @@ namespace Villagers
             yield return System.IO.Path.Combine(Paths.ConfigPath, "PlanBuild", "blueprints");
             foreach (string f in PlanBuild()) yield return f;
             foreach (string f in (VillagerConfig.BlueprintFolders.Value ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)) yield return Full(f.Trim());
+        }
+
+        /// <summary>The folder Villagers.dll is in, or "".</summary>
+        private static string ModFolder()
+        {
+            try { return PlanFolders.Of(Plugin.Instance.Info.Location); }
+            catch { return ""; }
         }
 
         private static string Full(string f)
@@ -105,7 +114,7 @@ namespace Villagers
         // the game's own folders, when someone has the whole game folder searched
         private static readonly string[] s_skip = { "valheim_Data", "valheim_server_Data", "MonoBleedingEdge", "BepInEx", "doorstop_libs", "unstripped_corlib", "dotnet", "plugins", "cache", ".git" };
 
-        private static void Gather(string folder, int deep, Dictionary<string, FileInfo> into)
+        private static void Gather(string folder, int deep, string root, bool shipped, Dictionary<string, PlanFound> into)
         {
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder) || into.Count > 5000) return;
             try
@@ -113,11 +122,14 @@ namespace Villagers
                 foreach (string f in Directory.GetFiles(folder))
                 {
                     string ext = System.IO.Path.GetExtension(f).ToLowerInvariant();
-                    if (ext == ".blueprint" || ext == ".vbuild") into[System.IO.Path.GetFullPath(f)] = new FileInfo(f);
+                    if (ext == ".blueprint" || ext == ".vbuild") {
+                        string path = System.IO.Path.GetFullPath(f);
+                        if (!into.ContainsKey(path) || shipped) into[path] = new PlanFound { Path = path, Name = System.IO.Path.GetFileName(f), Within = PlanFolders.Within(root, f), Length = new FileInfo(f).Length, Shipped = shipped };
+                    }
                 }
                 if (deep <= 0) return;
                 foreach (string d in Directory.GetDirectories(folder))
-                    if (!s_skip.Contains(System.IO.Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)) Gather(d, deep - 1, into);
+                    if (!s_skip.Contains(System.IO.Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)) Gather(d, deep - 1, root, shipped, into);
             }
             catch (Exception e) { s_problem = $"couldn't look in {folder}: {e.Message}"; }
         }
@@ -132,28 +144,34 @@ namespace Villagers
             s_read = s_toRead = 0;
             s_problem = "";
             try { Directory.CreateDirectory(OwnFolder); } catch { }
+            string mod = ModFolder(), plugins = Paths.PluginPath;
             List<string> folders = Folders().Where(f => !string.IsNullOrEmpty(f)).Distinct().ToList();
             Dictionary<string, PlanFile> known = s_files.ToDictionary(f => f.Path, f => f);
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try
                 {
-                    var found = new Dictionary<string, FileInfo>();
-                    foreach (string f in folders) Gather(f, 5, found);
-                    s_toRead = found.Count;
+                    var found = new Dictionary<string, PlanFound>();
+                    foreach (string f in folders) Gather(f, 5, f, false, found);
+                    if (mod.Length > 0)
+                    {
+                        string own = mod + "/" + PlanFolders.Blueprints;
+                        Gather(own, 5, own, true, found);
+                        if (PlanFolders.LooseToo(mod, plugins)) Gather(mod, 0, mod, true, found);
+                    }
+                    List<PlanFound> shown = PlanFolders.Shown(found.Values.ToList());
+                    s_toRead = shown.Count;
                     var list = new List<PlanFile>();
-                    var seen = new HashSet<string>(); // the same file in two folders is shown once
-                    foreach (KeyValuePair<string, FileInfo> kv in found)
+                    foreach (PlanFound f in shown)
                     {
                         s_read++;
                         try
                         {
-                            long stamp = kv.Value.LastWriteTimeUtc.Ticks ^ kv.Value.Length;
-                            if (!seen.Add(kv.Value.Name.ToLowerInvariant() + "|" + kv.Value.Length)) continue;
-                            if (!known.TryGetValue(kv.Key, out PlanFile p) || p.Stamp != stamp) p = Head(kv.Key, stamp);
+                            long stamp = File.GetLastWriteTimeUtc(f.Path).Ticks ^ f.Length;
+                            if (!known.TryGetValue(f.Path, out PlanFile p) || p.Stamp != stamp || p.Within != f.Within || p.Shipped != f.Shipped) p = Head(f, stamp);
                             if (p.Total > 0) list.Add(p);
                         }
-                        catch (Exception e) { s_problem = $"couldn't read {kv.Key}: {e.Message}"; }
+                        catch (Exception e) { s_problem = $"couldn't read {f.Path}: {e.Message}"; }
                     }
                     lock (s_lock) s_fresh = list;
                 }
@@ -162,13 +180,14 @@ namespace Villagers
             });
         }
 
-        private static PlanFile Head(string path, long stamp)
+        private static PlanFile Head(PlanFound f, long stamp)
         {
+            string path = f.Path;
             BuildPlan b = PlanText.Read(File.ReadAllText(path), path.EndsWith(".vbuild", StringComparison.OrdinalIgnoreCase));
             string file = System.IO.Path.GetFileName(path);
             return new PlanFile
             {
-                Path = path, File = file, Stamp = stamp, Total = b.Total, Creator = b.Creator, Description = b.Description, Category = b.Category,
+                Path = path, Within = f.Within, Shipped = f.Shipped, File = file, Stamp = stamp, Total = b.Total, Creator = b.Creator, Description = b.Description, Category = b.Category,
                 Name = (b.Name.Length > 0 ? b.Name : System.IO.Path.GetFileNameWithoutExtension(path)).Replace('_', ' ').Trim(),
                 Width = b.Width, Depth = b.Depth, Height = b.Height, Pieces = PlanText.Count(b.Parts),
             };
@@ -201,7 +220,7 @@ namespace Villagers
         private static void Sort()
         {
             foreach (PlanFile f in s_files)
-                f.Type = PlanTypes.Guess(Choices.TryGetValue(f.File, out int c) ? c : -1, f.Path, f.Name, f.Category, f.Description, f.Pieces);
+                f.Type = PlanTypes.Guess(Choices.TryGetValue(f.File, out int c) ? c : -1, f.Within, f.Name, f.Category, f.Description, f.Pieces);
             // a building's other versions (furnished, or the shell) are of its kind too
             foreach (IGrouping<string, PlanFile> g in s_files.GroupBy(f => PlanTypes.Base(f.Name)))
             {

@@ -906,7 +906,7 @@ namespace Villagers
                 "Once a blueprint is finished, pieces the game wouldn't hold up fall down. Off: they're kept up. While it's being built nothing falls either way.");
             BlueprintsLevelGround = cfg.Bind(bp, "BlueprintsLevelGround", true, "(This PC) \"Level the ground\" is ticked when you pick a blueprint. Never for a Dock.");
             BlueprintFolders = cfg.Bind(bp, "BlueprintFolders", "",
-                "(This PC) More folders to look for .blueprint and .vbuild files in, separated by semicolons. Your profile's and the game's Blueprints folders, BepInEx/config/Villagers/Blueprints and the folders PlanBuild is set to are always looked in.");
+                "(This PC) More folders to look for .blueprint and .vbuild files in, separated by semicolons. Your profile's and the game's Blueprints folders, BepInEx/config/Villagers/Blueprints and the folders PlanBuild is set to are always looked in, and so are the blueprints that come with the mod.");
             HerderMin = Admin(cfg, c23, "HerderMin", 2, "Herders never butcher an animal kind below this many (counting young ones). A Farm's Animals tab can set it for one settlement.");
             HerderMax = Admin(cfg, c23, "HerderMax", 10,
                 "Herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower). A Farm's Animals tab can set fewer for one settlement, never more.");

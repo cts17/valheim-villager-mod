@@ -81,11 +81,15 @@
     </Reference>
   </ItemGroup>
 
-  <!-- With DeployDir set (in Environment.props or -p:DeployDir=...), each build copies Villagers.dll there,
+  <!-- With DeployDir set (in Environment.props or -p:DeployDir=...), each build copies Villagers.dll and the blueprints that come with the mod there,
        for example into your Gale or r2modman profile's BepInEx/plugins folder. -->
   <Target Name="DeployToProfile" AfterTargets="Build" Condition="'$(DeployDir)' != ''">
+    <ItemGroup>
+      <ShippedBlueprints Include="$(MSBuildProjectDirectory)/../Thunderstore/plugins/Blueprints/**/*" />
+    </ItemGroup>
     <MakeDir Directories="$(DeployDir)" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" />
+    <Copy SourceFiles="@(ShippedBlueprints)" DestinationFiles="@(ShippedBlueprints->'$(DeployDir)/Blueprints/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Message Importance="high" Text="Villagers: copied $(TargetFileName) to $(DeployDir)" />
   </Target>
 
