@@ -52,6 +52,8 @@ namespace Villagers
                 "Your settlement has grown! New jobs are open to your people. There's room for more workers, on more land.\n\nWhat the next tier asks of you is on the stone's *Overview*." },
             new Tip { Key = "vlg_renown", Topic = "Renown", Text =
                 "Word of your settlement is spreading! Each boss beaten gives *renown*. So does each building in use, the first worker in a job, and every good day.\n\nThe *Tier* page of the stone shows what the next tier asks for." },
+            new Tip { Key = "vlg_tree", Topic = "The tech tree", Text =
+                "Choose what your first people will do. Open the stone's *Tree*: a *Gatherer*, a *Hunter*, or a *Woodcutter*. You have points for two.\n\nMore points come as your settlement grows." },
             new Tip { Key = "vlg_shifts", Topic = "Day, evening, night", Text =
                 "Each villager has a job for the day. Some will take another for the *evening*, others would rather rest by the fire.\n\nThe moon puts one on the *night watch*. They sleep by day, so everyone else sleeps soundly." },
             new Tip { Key = "vlg_stock", Topic = "What to make", Text =

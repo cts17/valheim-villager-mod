@@ -89,7 +89,14 @@ namespace Villagers
     }
 
     /// <summary>A line of a list that's done or not: a tick or a cross.</summary>
-    internal class Done : Part { public string Text; public bool Ok; public override PartView NewView() => new DoneView(); }
+    internal class Done : Part
+    {
+        public string Text;
+        public bool Ok;
+        /// <summary>One of several that will do: no cross while it isn't done.</summary>
+        public bool Maybe;
+        public override PartView NewView() => new DoneView();
+    }
 
     /// <summary>An amount to slide. A click on the number asks for one.</summary>
     internal class Amount : Part

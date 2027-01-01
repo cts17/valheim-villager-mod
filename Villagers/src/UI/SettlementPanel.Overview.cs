@@ -326,10 +326,13 @@ namespace Villagers
         /// <summary>Buildings the settlement is missing, or that miss something.</summary>
         private void Signs(List<Issue> l, Settlement place)
         {
-            if (!place.HasRole(RoleSign.Role.Storehouse))
+            if (Tree.On && !place.HasRole(RoleSign.Role.House))
+                l.Add(Plain("house", VillagerIcons.Bed, "No House", "", "Hang a sign and choose House. Put a bed in it", ""));
+            if (!place.HasRole(RoleSign.Role.Storehouse) && (!Tree.On || Tiers.RoleOpen(RoleSign.Role.Storehouse, m_banner)))
                 l.Add(Plain("store", "piece:piece_chest_wood", "No Storage site", "", "Hang a sign by your chests: Storage site", ""));
             RoleSign tavern = place.SignOf(RoleSign.Role.Tavern);
-            if (tavern == null)
+            if (tavern == null && Tree.On && !Tiers.RoleOpen(RoleSign.Role.Tavern, m_banner)) { }
+            else if (tavern == null)
                 l.Add(Plain("tavern", "Tankard", "No Tavern", "No menu", "Hang a sign by your cauldron: Tavern", "Adds a menu, dining table, evenings"));
             else if (!place.Signs.Any(s => s && s.CurrentRole == RoleSign.Role.Tavern && s.TableCount > 0))
                 l.Add(new Issue

@@ -438,7 +438,8 @@ namespace Villagers
                 bool two = s != Villager.Slot.Night;
                 Row r = b.Row(icon, name, two ? "" : why, "", j == now, () =>
                 {
-                    if (why.Length > 0) Me?.Message(MessageHud.MessageType.Center, Sure(why));
+                    if (why == Tree.OnTheTree && Tiers.HomeOf(v) is SettlementBanner home && home) Away(() => SettlementPanel.OpenTree(home, Tree.Of((Villager.JobType)j)?.Id));
+                    else if (why.Length > 0) Me?.Message(MessageHud.MessageType.Center, Sure(why));
                     else if (j != ShiftUi.JobIn(v, s)) v.RequestSlot(Me, s, j);
                 });
                 r.Grey = why.Length > 0;

@@ -293,6 +293,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Settlement stone:** Place it to claim an area with a range you can adjust, then run everything from its window.
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
 - **Renown:** Turn on `SettlementRenown` to raise tiers by what your settlement is known for. Bosses give the most, even those you beat before you founded it. Buildings in use, new jobs, good days, quests, raids held off and feasts give the rest. You can reach Town without a single boss, but it takes about three times as long. Off unless you choose it.
+- **The tech tree:** Turn on `SettlementTree` to choose what each settlement can do. Every tier brings points, which you spend on buildings, jobs and features in the Tree tab of its window. Settlements you already have keep everything they had. Off unless you choose it.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
 - **Building signs:** Hang a sign to make a building a House, Storage site, Apothecary, Tavern, Blacksmith, Tannery, Farm, Great Hall, Market, Dock, Barracks or Religious site.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.

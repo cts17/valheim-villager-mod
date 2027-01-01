@@ -176,6 +176,7 @@ namespace Villagers
                     string why = p.V != null ? ShiftUi.Why(p.V, s, job) : FarOrders.Why(p.E, m_banner, s, job);
                     Choice c = b.Choice(ShiftUi.ChoiceName(s, job), 2, job == now, () =>
                     {
+                        if (why == Tree.OnTheTree) { ToTree(Tree.Of((Villager.JobType)job)?.Id); return; }
                         if (why.Length > 0) { Say($"{p.Name}: {why}"); return; }
                         if (p.V != null) p.V.RequestSlot(Me, s, job);
                         else FarOrders.RequestSlot(Me, p.E, m_banner, s, job);

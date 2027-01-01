@@ -39,6 +39,18 @@ Nothing here changes until you turn `SettlementRenown` on. Bosses raise your tie
 - **Your world as it is.** A settlement you already have keeps its tier. It starts with what its bosses, buildings and jobs are worth, or with what its tier asks for if that's more.
 - **Every amount is a setting.** They all start with `Renown`. Server admins can type `vlg_renown` in the console to see how a settlement stands, or `vlg_renown 200` to set it.
 
+**The tech tree**
+
+Nothing here changes until you turn `SettlementTree` on. Buildings and jobs open by tier as before.
+
+- **Choose what your settlement can do.** With the setting on, its window has a seventh tab, the Tree. Spend points there on buildings, jobs and features. Turning it on brings renown with it.
+- **Where points come from.** Each new tier gives 5, with 5 more along the way as your renown grows. A building costs 3, a job 2, a feature 1.
+- **A fresh start.** A new settlement has the House, with points for two of its first three jobs: Gatherer, Hunter, Woodcutter. The rest grows out of those.
+- **Change your mind.** Take a choice back until the next morning, unless you're already using it.
+- **Nobody misses what you can't give.** People want a drink once you have a Brewer, guards once you have a Barracks, music once you have a Bard.
+- **Carts without a Dock.** With Work camps unlocked you can send a cart from the Storage site's sign.
+- **Your world as it is.** A settlement you already have keeps every building and job it had. It earns its first points with its next tier.
+
 ## 1.7.0
 
 Everyone needs this version, including a dedicated server.

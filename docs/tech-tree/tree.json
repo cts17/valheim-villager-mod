@@ -821,7 +821,7 @@
    "d": 595.9,
    "x": 591.0,
    "y": 106.5,
-   "labelSide": "right"
+   "labelSide": "above"
   },
   {
    "id": "trophies",
@@ -970,7 +970,7 @@
    "d": 763.5,
    "x": 763.2,
    "y": 24.4,
-   "labelSide": "left"
+   "labelSide": "above"
   },
   {
    "id": "yard",
@@ -993,7 +993,7 @@
    "d": 790.1,
    "x": 774.5,
    "y": 191.3,
-   "labelSide": "left"
+   "labelSide": "below"
   },
   {
    "id": "lodges",

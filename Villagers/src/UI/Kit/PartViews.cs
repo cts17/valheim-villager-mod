@@ -398,9 +398,9 @@ namespace Villagers
         public override float Show(Part part, float w)
         {
             var p = (Done)part;
-            KitLook.SetIcon(m_icon, p.Ok ? KitLook.Tick : KitLook.Cross);
+            KitLook.SetIcon(m_icon, p.Ok ? KitLook.Tick : p.Maybe ? null : KitLook.Cross);
             KitLook.Say(m_t, p.Text);
-            m_t.color = p.Ok ? KitLook.Ink : KitLook.Title;
+            m_t.color = p.Ok ? KitLook.Ink : p.Maybe ? KitLook.Soft : KitLook.Title;
             float th = KitLook.Tall(m_t, w - 40f), h = Mathf.Max(31f, th + 6f);
             UiKit.Place(m_t.gameObject, 36f, (h - th) / 2f, w - 40f, th);
             return h;

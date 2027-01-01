@@ -8,18 +8,18 @@ namespace Villagers
     /// <summary>
     /// The settlement's window: E on its stone, the settlement tab beside your pack, or the panel key inside it.
     /// Six tabs, each with its groups at the left, the things in the middle and the picked one at the right: Overview,
-    /// Villagers, Buildings, Stock, Requests and Map. What it shows is read from what villagers and buildings already
+    /// Villagers, Buildings, Stock, Requests and Map, with the Tree as a seventh while the tech tree is on. What it shows is read from what villagers and buildings already
     /// keep; what it sets goes the same way as anywhere else, so the same rules apply.
     /// </summary>
     internal partial class SettlementPanel : KitWindow<SettlementPanel>
     {
-        private enum Tab { Overview, Villagers, Buildings, Stock, Requests, Map }
-        private static readonly string[] TabNames = { "Overview", "Villagers", "Buildings", "Stock", "Requests", "Map" };
+        private enum Tab { Overview, Villagers, Buildings, Stock, Requests, Map, Tree }
+        private static readonly string[] TabNames = { "Overview", "Villagers", "Buildings", "Stock", "Requests", "Map", "Tree" };
 
         private SettlementBanner m_banner;
         private Tab m_tab;
-        private readonly string[] m_group = { "needs", "all", "all", "all", "wait", "all" };
-        private readonly string[] m_pick = new string[6];
+        private readonly string[] m_group = { "needs", "all", "all", "all", "wait", "all", "all" };
+        private readonly string[] m_pick = new string[7];
         private Villager m_talker;   // the worker you opened it from, who answers at the top of the requests
 
         private static Player Me => Player.m_localPlayer;
@@ -32,7 +32,9 @@ namespace Villagers
             if (banner == null || !VillagerConfig.ShowSettlementPanel.Value) return false;
             if (Shown != null && Shown.m_banner == banner) return true;
             Roster.Ask(Me);
-            return Open("VLG_SettlementPanel", "settlement's window", true, w => w.m_banner = banner) != null;
+            if (Open("VLG_SettlementPanel", "settlement's window", true, w => w.m_banner = banner) == null) return false;
+            if (Tree.On && Tree.Kept(banner).Owned.Count == 1 && Tree.Left(banner) > 0) Hugin.Tip(Hugin.Tree); // a new one, with only the House
+            return true;
         }
 
         /// <summary>
@@ -141,11 +143,13 @@ namespace Villagers
             page.Title = name.Length > 0 ? name : kind;
             page.Sub = (name.Length > 0 ? kind + ", " : "") + $"{working}/{all} working";
             page.Level = Tiers.On ? (tier + 1).ToString() : "";
-            int waiting = Waiting().Count;
+            int waiting = Waiting().Count, points = Tree.On ? Tree.Left(m_banner) : 0;
+            if (m_tab == Tab.Tree && !Tree.On) m_tab = Tab.Overview;
             for (int i = 0; i < TabNames.Length; i++)
             {
                 var t = (Tab)i;
-                page.Tab(TabNames[i], m_tab == t, () => { if (m_tab != t) { m_talker = null; ClearFind(); m_tab = t; } }, t == Tab.Requests && waiting > 0 ? waiting.ToString() : "");
+                if (t == Tab.Tree && !Tree.On) continue;
+                page.Tab(TabNames[i], m_tab == t, () => { if (m_tab != t) { m_talker = null; ClearFind(); m_tab = t; } }, t == Tab.Requests && waiting > 0 ? waiting.ToString() : t == Tab.Tree ? N(points) : "");
             }
             switch (m_tab)
             {
@@ -154,6 +158,7 @@ namespace Villagers
                 case Tab.Stock: StockTab(page); break;
                 case Tab.Requests: RequestsTab(page); break;
                 case Tab.Map: MapTab(page, people); break;
+                case Tab.Tree: TreeTab(page); break;
                 default: OverviewTab(page, people); break;
             }
             page.PickId = Pick ?? "";
