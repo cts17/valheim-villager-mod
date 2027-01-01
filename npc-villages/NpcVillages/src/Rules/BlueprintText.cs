@@ -146,7 +146,7 @@ namespace NpcVillages
         }
 
         /// <summary>The village files earlier versions of the mod wrote, as numbers. One that's still exactly as it was may be replaced.</summary>
-        private static readonly int[] OldStarters = { 1255860626, 1747525281, 1869008722, 1253175559, 84763739, 1723056004, 1889014592 }; // meadows.village of 0.1.0 to 2.0.0, growing.village of 2.0.0
+        private static readonly int[] OldStarters = { 1255860626, 1747525281, 1869008722, 1253175559, 84763739, 1723056004, 1889014592, 1025954657, -1584640116 }; // meadows.village of 0.1.0 to 2.0.0, growing.village of 2.0.0, then both of 2.1.0
 
         public static bool Untouched(string text) => Array.IndexOf(OldStarters, Id((text ?? "").Replace("\r", "").TrimStart('\uFEFF'))) >= 0;
 

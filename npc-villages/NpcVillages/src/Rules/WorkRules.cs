@@ -110,6 +110,16 @@ namespace NpcVillages
             return w.In.AsEnumerable().Reverse().Select(id => stand.Find(b => b.Id == id) ?? stand.FindLast(b => b.Of == id)).FirstOrDefault(b => b != null);
         }
 
+        /// <summary>Where a farmer's plants are: the last of their fields that stands, and every farm with land of its own (for the crops in its file).</summary>
+        public static List<BuildDef> FieldPlaces(VillageDef d, VillageState s, WorkerDef w)
+        {
+            List<BuildDef> stand = Builds(d, s).Where(b => s.Built.Contains(b.Id)).ToList(), list = LandRules.Farms(d, s).Where(f => stand.Exists(b => b.Id == f.Id)).ToList();
+            bool Land(string id) => d.Building(stand.Find(b => b.Id == id)?.Of ?? id)?.HasLand == true;
+            BuildDef field = w.In.AsEnumerable().Reverse().Where(id => !Land(id)).Select(id => stand.Find(b => b.Id == id) ?? stand.FindLast(b => b.Of == id)).FirstOrDefault(b => b != null);
+            if (field != null) list.Insert(0, field);
+            return list;
+        }
+
         public const int MostPlants = 40;
 
         /// <summary>

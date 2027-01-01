@@ -50,6 +50,7 @@ namespace NpcVillages
             yield return new Command("npcv_levels", "Which building files there are for each level in the nearest village's kind, how big they are, and where they don't fit", (p, a) => On(p, m => string.Join("\n", VillageRules.LevelWords(m.Def, m.State, VillageFiles.Measured(m.Def)))));
             yield return new Command("npcv_plot", "Marks a place for one building where you stand, its front the way you look, and writes it into the village's file. Usage: npcv_plot <name> [metres across] [for <building> ...], or npcv_plot remove <name>", Plot);
             yield return new Command("npcv_plots", "Shows the plots of the nearest village on the ground, or hides them again", (p, a) => On(p, Plots));
+            yield return new Command("npcv_land", "The farm, fields and pastures of the nearest village: where they are and what's wanted. npcv_land again: they're given up and laid out anew", (p, a) => On(p, m => a.Length > 0 && a[0].Equals("again", StringComparison.OrdinalIgnoreCase) ? m.LandAgain() : m.LandWords()), () => new List<string> { "again" });
             yield return new Command("npcv_speed", "Measures for half a minute what the game's rain and support checks on village buildings cost here", (p, a) => On(p, m => m.Measure()));
             yield return new Command("npcv_now", "Something in the nearest village comes now instead of in some days. Usage: npcv_now raid, request, errand, feast, share, clear, later, work, or the name of one request or errand", (p, a) => On(p, m => m.Hurry(a.Length > 0 ? a[0].ToLowerInvariant() : "")), () => VillageMarker.Hurries.Concat(VillageFiles.Kinds.Values.SelectMany(k => k.Requests.Select(r => r.Id).Concat(k.Errands.Select(e => e.Id)))).Distinct().ToList());
             yield return new Command("npcv_rebuild", "Takes a building of the nearest village down and builds it again from its file. Usage: npcv_rebuild <building>, or npcv_rebuild all", Rebuild);
@@ -114,7 +115,7 @@ namespace NpcVillages
                 if (s.HasSite) l.Add($"{(s.Raising ? $"Making better, to level {s.SiteLevel}: {s.Site.Id}" : $"Next building: {s.Site.Kind} on plot {s.Site.Plot}")}, from {s.Site.File}.blueprint: " + (s.Building ? $"{VillageRules.SitePart(s, World.Now) * 100:0}% done, {m.Pieces(PartRules.Id(s.Site.Id)).Count} pieces stand, {Math.Max(0, (s.SiteTo - World.Now) / World.Day):0.00} days left"
                     : string.Join(", ", VillageRules.SiteNeeds(d, s).Select(n => $"{n.Prefab} {n.Have}/{n.Of}"))));
                 l.Add($"Its buildings can reach level {VillageRules.OpenLevel(d, s)} now");
-                l.Add($"Free plots: {string.Join(", ", d.Plots.Where(p => VillageRules.Free(s, p)).Select(p => $"{p.Name} ({p.Size:0.#} m{(p.For.Count > 0 ? ", for " + string.Join(" or ", p.For) : "")})").DefaultIfEmpty("none"))}");
+                l.Add($"Free plots: {string.Join(", ", d.Plots.Where(p => VillageRules.Free(s, p)).Select(p => $"{p.Name}{(p.Outside ? s.Out.ContainsKey(p.Name) ? ", outside" : ", outside, no place yet" : "")} ({p.Size:0.#} m{(p.For.Count > 0 ? ", for " + string.Join(" or ", p.For) : "")})").DefaultIfEmpty("none"))}");
             }
             foreach (BuildDef b in VillageRules.Builds(d, s))
             {
@@ -275,7 +276,7 @@ namespace NpcVillages
         {
             if (m.Def.Plots.Count == 0) return "This village has no plots.";
             if (!PlotMarks.Toggle(m)) return "Hidden.";
-            return string.Join("\n", m.Def.Plots.Select(p => $"  {p.Name}: {Num(p.Size)} m across{(p.Around ? ", round the village (not shown)" : "")}{(p.For.Count > 0 ? ", for " + string.Join(" or ", p.For) : "")}, "
+            return string.Join("\n", m.Def.Plots.Select(p => $"  {p.Name}: {Num(p.Size)} m across{(p.Around ? ", round the village (not shown)" : p.Outside ? ", outside the village (npcv_land says where)" : "")}{(p.For.Count > 0 ? ", for " + string.Join(" or ", p.For) : "")}, "
                 + (m.State.Site.Plot == p.Name ? $"{m.State.Site.Kind} next" : m.State.Added.Find(x => x.Plot == p.Name).Kind ?? (m.State.Taken.Contains(p.Name) ? "a player has built on it" : "free")))) + "\nPoles mark each one's edge, the sign its front. npcv_plots again hides them.";
         }
 

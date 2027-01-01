@@ -14,18 +14,18 @@ namespace NpcVillages.Tests
         /// <summary>One building on each plot.</summary>
         private static IEnumerable<BuildDef> OnPlots(VillageDef d)
         {
-            foreach (PlotDef p in d.Plots)
+            foreach (PlotDef p in d.Plots.Where(p => !p.Outside))
             {
                 BuildingDef b = d.Buildings.Where(x => x.Most > 0 && VillageRules.MayStand(x, p) && x.Files.Exists(f => VillageRules.Fits(f, p))).OrderByDescending(x => x.Files.Max(f => f.Reach)).FirstOrDefault();
                 T.True(b != null, "nothing fits on plot " + p.Name);
-                yield return VillageRules.AsBuild(d, new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = b.Files.Where(f => VillageRules.Fits(f, p)).OrderByDescending(f => f.Reach).First().Name });
+                yield return VillageRules.AsBuild(d, VillageRules.Found("a"), new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = b.Files.Where(f => VillageRules.Fits(f, p)).OrderByDescending(f => f.Reach).First().Name });
             }
         }
 
         /// <summary>However big the building is: a plot is clear of what's always there, and nobody lives on one. And every stage can be reached.</summary>
         private static void Plots(VillageDef d, Func<string, Blueprint> plan)
         {
-            foreach (PlotDef p in d.Plots.Where(p => !p.Around))
+            foreach (PlotDef p in d.Plots.Where(p => !p.Around && !p.Outside))
                 foreach (BuildDef b in d.AllBuilds)
                     T.True(new P3(b.X - p.X, 0f, b.Z - p.Z).Flat > plan(b.File).Reach + p.Size / 2f, $"plot {p.Name} lies over the {b.Id}");
             if (!d.Grows) return;

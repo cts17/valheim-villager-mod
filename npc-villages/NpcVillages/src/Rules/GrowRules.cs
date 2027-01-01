@@ -24,13 +24,16 @@ namespace NpcVillages
 
         public static int Has(VillageDef d, VillageState s, string need) => AllBuilds(d, s).Where(b => b.Of.Length > 0).Sum(b => d.Building(b.Of)?.GivesOf(need, b.Level) ?? 0);
 
+        /// <summary>How many live there, those who are away for a while too.</summary>
+        public static int Heads(VillageDef d, VillageState s) => Everyone(d, s).Count(p => !NoPlace(d, s, p.Slot));
+
         /// <summary>For its people, and for the stage it's on its way to. (A stage's own number counts from then on, until a later one names another.)</summary>
         public static int Wants(VillageDef d, VillageState s, NeedDef need)
         {
             int stage = 0;
             foreach (StageDef st in Stood(d, s).Concat(Next(d, s) is StageDef n ? new[] { n } : new StageDef[0]))
                 foreach (Goods w in st.Wants) if (w.Prefab == need.Name) stage = w.Count;
-            int people = need.Each <= 0f ? 0 : (int)Math.Ceiling(Everyone(d, s).Count(p => !NoPlace(d, s, p.Slot)) * (double)need.Each - 1e-4);
+            int people = need.Each <= 0f ? 0 : (int)Math.Ceiling(Heads(d, s) * (double)need.Each - 1e-4);
             return Math.Max(stage, people);
         }
 
@@ -66,7 +69,7 @@ namespace NpcVillages
             if (there.Count == 0) return false;
             int low = there.Min(f => f.Level);
             float most = there.GroupBy(f => f.Level).Max(g => g.Min(f => f.Reach)) * 2f;
-            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size + 0.25f >= most ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
+            foreach (PlotDef p in d.Plots.Where(p => (plot.Length == 0 || p.Name == plot) && (!p.Outside || s.Out.ContainsKey(p.Name)) && Free(s, p) && MayStand(b, p)).OrderBy(p => p.Outside ? 0 : 1).ThenBy(p => p.For.Count > 0 ? 0 : 1).ThenBy(p => p.Size + 0.25f >= most ? 0 : 1).ThenBy(p => p.Size).ThenBy(p => new P3(p.X, 0f, p.Z).Flat))
             {
                 List<FileDef> fit = there.Where(f => f.Level == low && Fits(f, p)).ToList();
                 if (fit.Count == 0) continue;
@@ -120,15 +123,18 @@ namespace NpcVillages
         public static double SitePart(VillageState s, double now) => !s.Building ? 0.0 : s.SiteTo <= s.SiteFrom ? 1.0 : Math.Max(0.0, Math.Min(1.0, (now - s.SiteFrom) / (s.SiteTo - s.SiteFrom)));
 
         /// <summary>One of its own buildings, as a "build" line would say it. Null when its kind or its plot isn't in the file any more: it's left as it is then.</summary>
-        public static BuildDef AsBuild(VillageDef d, Placed a)
+        public static BuildDef AsBuild(VillageDef d, VillageState s, Placed a)
         {
             BuildingDef b = d.Building(a.Kind ?? "");
             PlotDef p = d.Plot(a.Plot ?? "");
             if (b == null || p == null) return null;
+            OutSpot o = new OutSpot();
+            if (p.Outside && !s.Out.TryGetValue(p.Name, out o)) return null;
+            if (p.Outside) return new BuildDef { Id = a.Id, File = a.File, Of = b.Name, X = o.X, Z = o.Z, Turn = o.Turn, Y = o.Y, Size = p.Size, Sink = b.Files.Find(f => f.Name == a.File)?.Sink ?? 0f, Level = b.Files.Find(f => f.Name == a.File)?.Level ?? 1, Ground = b.Ground };
             return new BuildDef { Id = a.Id, File = a.File, Of = b.Name, X = p.X, Z = p.Z, Turn = p.Turn, Size = p.Size, Sink = b.Files.Find(f => f.Name == a.File)?.Sink ?? 0f, Level = b.Files.Find(f => f.Name == a.File)?.Level ?? 1, Ground = b.Ground, Around = p.Around };
         }
 
-        private static IEnumerable<BuildDef> AddedBuilds(VillageDef d, VillageState s) => s.Added.Select(a => AsBuild(d, a)).Where(b => b != null);
+        private static IEnumerable<BuildDef> AddedBuilds(VillageDef d, VillageState s) => s.Added.Select(a => AsBuild(d, s, a)).Where(b => b != null);
 
         private static void Finish(VillageState s)
         {
@@ -349,13 +355,13 @@ namespace NpcVillages
     {
         private static string N(float v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
-        public static string Line(PlotDef p) => $"plot {p.Name} at {N(p.X)} {N(p.Z)} turn {N(p.Turn)} size {N(p.Size)}" + (p.Around ? " around" : "") + (p.For.Count > 0 ? " for " + string.Join(" ", p.For) : "");
+        public static string Line(PlotDef p) => (p.Outside ? $"plot {p.Name} outside size {N(p.Size)}" : $"plot {p.Name} at {N(p.X)} {N(p.Z)} turn {N(p.Turn)} size {N(p.Size)}") + (p.Around ? " around" : "") + (p.For.Count > 0 ? " for " + string.Join(" ", p.For) : "");
 
         /// <summary>How many metres across a plot here can be without lying over another, over a building that's always there, or out of the village.</summary>
         public static float Room(VillageDef d, float x, float z, string but, Func<string, float?> reach)
         {
             float room = d.Radius - new P3(x, 0f, z).Flat;
-            foreach (PlotDef p in d.Plots.Where(p => !p.Around && p.Name != but)) room = Math.Min(room, new P3(p.X - x, 0f, p.Z - z).Flat - p.Size / 2f);
+            foreach (PlotDef p in d.Plots.Where(p => !p.Around && !p.Outside && p.Name != but)) room = Math.Min(room, new P3(p.X - x, 0f, p.Z - z).Flat - p.Size / 2f);
             foreach (BuildDef b in d.AllBuilds)
             {
                 float r = reach(b.File) ?? 0f;

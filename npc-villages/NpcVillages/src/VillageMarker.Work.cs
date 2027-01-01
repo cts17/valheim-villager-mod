@@ -33,9 +33,10 @@ namespace NpcVillages
 
         private void WorkSecond(VillageDef d, double now, double day)
         {
-            if (d.Workers.Count == 0 || !m_settled || !m_state.Ground || Time.time < m_workAt) return;
+            if ((d.Workers.Count == 0 && m_state.Land.Count == 0) || !m_settled || !m_state.Ground || Time.time < m_workAt) return;
             m_workAt = Time.time + 1f;
             ShoreSecond(d);
+            LandWork2(d, now, day);
             foreach (WorkerDef w in d.Workers)
             {
                 if (w.Kind == WorkKind.Field) RipenField(w, now, day);
@@ -54,6 +55,35 @@ namespace NpcVillages
                 else Rest(w, r);
             }
         }
+
+        private static readonly WorkerDef s_nobody = new WorkerDef { Kind = WorkKind.Field, Grows = 0.25f };
+        /// <summary>Who works the fields; nobody in particular where a village has land but no farmer.</summary>
+        private static WorkerDef Farmer(VillageDef d, VillageState s) => d.Workers.Find(x => x.Kind == WorkKind.Field) ?? (s != null && s.Land.Count > 0 ? s_nobody : null);
+        private float m_growAt;
+
+        /// <summary>A new field is sown along with the others when they're next sown. Where no farmer can be seen at work, the fields are worked all the same.</summary>
+        private void LandWork2(VillageDef d, double now, double day)
+        {
+            WorkerDef w = Farmer(d, m_state);
+            if (w == null) return;
+            FieldState f = FieldState.Read(Zdo.GetString(K_Field, ""));
+            if (f.Phase == FieldPhase.Sow && f.Done == 0 && m_state.Land.Exists(a => !a.Pasture && a.Laid && !a.Used))
+            {
+                foreach (Area a in m_state.Land.Where(a => !a.Pasture && a.Laid)) a.Used = true;
+                Save();
+            }
+            if (w != s_nobody && VillagersLink.CanWork) return;
+            if (w == s_nobody && f.Tick(now, Grows(w, day))) Zdo.Set(K_Field, f.Save());
+            if (Time.time < m_growAt || (World.Night && !Anyway) || f.Phase == FieldPhase.Grow) return;
+            m_growAt = Time.time + 3f;
+            int all = Plants(d).Count;
+            if (all == 0) return;
+            for (int i = AtATime(all); i > 0; i--) f.One(all, now, Grows(w, day));
+            Zdo.Set(K_Field, f.Save());
+        }
+
+        /// <summary>How many plants a farmer does in one go: a big field takes longer than a small one, but not all day.</summary>
+        private static int AtATime(int all) => Mathf.Max(1, Mathf.CeilToInt(all / 30f));
 
         /// <summary>By day, with no raid on its way and no feast; out in the open not in a thunderstorm either.</summary>
         private bool MayWork(WorkerDef w)
@@ -126,7 +156,8 @@ namespace NpcVillages
             float there = Go(w, r, f.Phase == FieldPhase.Sow ? "Cultivator" : "", 1.8f);
             // one that can't be got to doesn't hold up the rest
             if (there < 3f && Time.time - r.Since < 25f) return;
-            f.One(spots.Count, now, Grows(w, day));
+            FieldPhase was = f.Phase;
+            for (int n = AtATime(spots.Count); n > 0 && f.Phase == was; n--) f.One(spots.Count, now, Grows(w, day));
             Zdo.Set(K_Field, f.Save());
             r.Has = false;
         }
@@ -134,7 +165,7 @@ namespace NpcVillages
         /// <summary>Beside a plant, on the side of the field's middle, looking at it.</summary>
         private static void Beside(WorkRound r, List<Plant0> spots, int i, float until)
         {
-            Vector3 at = spots[i].At, mid = new Vector3(spots.Average(p => p.At.x), at.y, spots.Average(p => p.At.z)), to = mid - at;
+            Vector3 at = spots[i].At, to = spots[i].Mid - at;
             to.y = 0f;
             Turn(r, at + (to.sqrMagnitude < 0.5f ? Vector3.right : to.normalized) * 0.7f, at, until);
         }
@@ -330,7 +361,7 @@ namespace NpcVillages
         // ---- the field, on every game that has the village loaded ----
 
         /// <summary>One plant: where it is, and what.</summary>
-        private struct Plant0 { public Vector3 At; public string Crop; public float Turn; }
+        private struct Plant0 { public Vector3 At, Mid; public string Crop; public float Turn; } // Mid: of its field
 
         private List<Plant0> m_plants = new List<Plant0>();
         private readonly List<GameObject> m_shown = new List<GameObject>();
@@ -348,21 +379,45 @@ namespace NpcVillages
 
         private List<Plant0> Plants(VillageDef d)
         {
-            WorkerDef w = d.Workers.Find(x => x.Kind == WorkKind.Field);
-            BuildDef b = w != null && State.Ground ? VillageRules.WorkPlace(d, State, w) : null;
-            string of = b == null ? "" : $"{VillageFiles.Version}:{b.Id}:{b.File}:{State.GroundY}";
+            WorkerDef w = Farmer(d, State);
+            if (w == null || !State.Ground) { if (m_plants.Count > 0) { m_plantsOf = ""; m_plants = new List<Plant0>(); Clear(); } return m_plants; }
+            List<BuildDef> places = VillageRules.FieldPlaces(d, State, w);
+            string of = $"{VillageFiles.Version}:{State.GroundY}:" + string.Join("|", places.Select(b => b.Id + ":" + b.File)) + string.Join("|", State.Land.Where(a => a.Used).Select(a => $"{a.No}:{a.X}:{a.Z}:{a.L}"));
             if (of == m_plantsOf) return m_plants;
-            m_plantsOf = of;
-            m_plants = new List<Plant0>();
-            Clear();
-            Blueprint plan = b != null ? VillageFiles.Building(b.File) : null;
-            if (plan == null) return m_plants;
-            foreach (FieldSpot s in VillageRules.FieldSpots(plan, IsCrop))
+            var all = new List<Plant0>();
+            void One(Vector3 at, string crop) => all.Add(new Plant0 { At = at, Crop = crop.Length > 0 ? crop : w.Crop, Turn = (all.Count * 137) % 360 });
+            void Middle(int from)
             {
-                Vector3 at = PlotSpot(b, s.Pos);
-                at.y = State.GroundY;
-                m_plants.Add(new Plant0 { At = at, Crop = s.Crop.Length > 0 ? s.Crop : w.Crop, Turn = (m_plants.Count * 137) % 360 });
+                if (all.Count == from) return;
+                var mid = new Vector3(all.Skip(from).Average(p => p.At.x), 0f, all.Skip(from).Average(p => p.At.z));
+                for (int i = from; i < all.Count; i++) { Plant0 p = all[i]; p.Mid = mid; all[i] = p; }
             }
+            foreach (BuildDef b in places)
+            {
+                Blueprint plan = VillageFiles.Building(b.File);
+                if (plan == null) continue;
+                int from = all.Count;
+                foreach (FieldSpot s in d.Building(b.Of)?.HasLand == true ? FarmPlan.Of(plan, IsCrop).Beds : VillageRules.FieldSpots(plan, IsCrop))
+                {
+                    Vector3 at = PlotSpot(b, s.Pos);
+                    at.y = b.Out ? b.Y : State.GroundY;
+                    One(at, s.Crop);
+                }
+                Middle(from);
+            }
+            foreach (Area a in State.Land.Where(a => a.Used && !a.Pasture))
+            {
+                int from = all.Count;
+                foreach (P3 p in LandRules.Rows(a))
+                {
+                    if (!World.Ground(LandSpot(a, p.X, p.Z), out _)) return m_plants; // the land isn't here yet: as it was until then
+                    One(LandSpot(a, p.X, p.Z), a.Crop);
+                }
+                Middle(from);
+            }
+            m_plantsOf = of;
+            m_plants = all;
+            Clear();
             return m_plants;
         }
 
@@ -382,19 +437,20 @@ namespace NpcVillages
             if (Time.time < m_fieldLook) return;
             m_fieldLook = Time.time + 1f;
             VillageDef d = Def;
-            if (d == null || State == null || d.Workers.All(x => x.Kind != WorkKind.Field)) return;
+            if (d == null || State == null || !(Farmer(d, State) is WorkerDef w)) return;
             Player p = Player.m_localPlayer;
-            if (p == null || Utils.DistanceXZ(p.transform.position, Centre) > 90f) { if (m_shown.Count > 0) Clear(); return; }
-            WorkerDef w = d.Workers.Find(x => x.Kind == WorkKind.Field);
+            if (p == null || Utils.DistanceXZ(p.transform.position, Centre) > (State.Land.Count > 0 ? 120f : 90f)) { if (m_shown.Count > 0) Clear(); return; }
             List<Plant0> plants = Plants(d);
             FieldState f = FieldState.Read(Zdo.GetString(K_Field, ""));
             while (m_shown.Count < plants.Count) { m_shown.Add(null); m_shownAs.Add(0); }
+            int made = 0;
             for (int i = 0; i < plants.Count; i++)
             {
                 float look = f.Look(i, World.Now, Grows(w, World.Day));
                 int kind = look <= 0f ? 0 : look < 3f ? 1 : 2;
                 if (kind != m_shownAs[i])
                 {
+                    if (kind != 0 && ++made > 12) { m_fieldLook = Time.time + 0.05f; break; } // the rest in the next frames
                     if (m_shown[i] != null) Destroy(m_shown[i]);
                     m_shown[i] = kind == 0 ? null : CropLooks.Make(plants[i].Crop, kind == 2, plants[i].At, plants[i].Turn);
                     m_shownAs[i] = kind;

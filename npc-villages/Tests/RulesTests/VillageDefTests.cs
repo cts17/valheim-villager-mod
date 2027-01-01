@@ -69,9 +69,9 @@ offer anna
             });
             Add("no stage: not a village", () => { VillageDef d = VillageDef.Read("x", "name A\n"); T.False(d.Valid, "valid"); T.Eq(1, d.Problems.Count, "says so"); });
             Add("the first stage can't ask for anything", () => { VillageDef d = VillageDef.Read("x", "stage A\nbring Wood 5\nfood 2"); T.Eq(0, d.Stages[0].Asks.Count, "asks"); T.Eq(0, d.Stages[0].Food, "food"); });
-            Add("the files 0.1.0 to 2.0.0 wrote are known, one that was changed isn't", () =>
+            Add("the files 0.1.0 to 2.1.0 wrote are known, one that was changed isn't", () =>
             {
-                foreach (string v in new[] { "0.2.0", "0.3.0", "0.4.0", "0.5.0", "2.0.0" }) T.True(PartRules.Untouched(System.IO.File.ReadAllText(System.IO.Path.Combine(T.Folder("Tests/RulesTests"), "meadows-" + v + ".txt"))), v);
+                foreach (string v in new[] { "0.2.0", "0.3.0", "0.4.0", "0.5.0", "2.0.0", "2.1.0" }) T.True(PartRules.Untouched(System.IO.File.ReadAllText(System.IO.Path.Combine(T.Folder("Tests/RulesTests"), "meadows-" + v + ".txt"))), v);
                 string old = System.IO.File.ReadAllText(System.IO.Path.Combine(T.Folder("Tests/RulesTests"), "meadows-0.1.0.txt"));
                 T.True(PartRules.Untouched(old), "as it was"); T.True(PartRules.Untouched(old.Replace("\n", "\r\n")), "with Windows line ends"); T.False(PartRules.Untouched(old + "\n# mine"), "changed"); T.False(PartRules.Untouched(null), "nothing");
             });

@@ -235,7 +235,7 @@ goodwill -1
                 s = Again(s);
                 VillageRules.Tick(d, s, 5000, Day, 0, 0);
                 T.Eq(0, s.Stage, "no stage without its buildings"); T.Eq(100, s.Stock["Wood"], "wood"); T.Eq(300, s.Food, "food");
-                Grow(d, s, 5000); T.Eq("begun", Grow(d, s, 5001), "it begins with what it has"); T.Eq(70, s.Stock["Wood"], "the rest is for the next");
+                Grow(d, s, 5000); T.Eq("begun", Grow(d, s, 5001), "it begins with what it has"); T.Eq(60, s.Stock["Wood"], "the rest is for the next");
                 VillageRules.Skip(old, s = VillageRules.Found("b")); VillageRules.Skip(old, s); VillageRules.Give(old, s, "1", Pack("Bronze", 20, 0, "RoundLog", 10, 0), 0, Day);
                 VillageRules.Tick(d, s, 1, Day, 0, 0); T.Eq(20, s.Got["Bronze"], "still asked for by the stage"); T.Eq(10, s.Stock["RoundLog"], "for the hall");
                 VillageState t = VillageRules.Found("c"); VillageRules.Give(old, t, "1", Pack("Wood", 100, 0, "Steak", 30, 10), 0, Day); VillageRules.Tick(old, t, 5000, Day, 0, 0); T.Eq(1, t.Stage, "with the old file it goes on as before");
@@ -258,7 +258,7 @@ goodwill -1
                     if (i % 7 == 0) s = Again(s);
                 }
                 T.True(s.PathStands, "gets to the end: " + s.Save());
-                T.Eq("0:field,0:longhouse,1:palisade,1:watchtower,2:hall,2:house,3:barn,3:house", string.Join(",", order), "in this order");
+                T.Eq("0:farm,0:longhouse,1:palisade,1:watchtower,2:hall,2:house,3:barn,3:house", string.Join(",", order), "in this order");
             });
             Add("begun by hand", () =>
             {

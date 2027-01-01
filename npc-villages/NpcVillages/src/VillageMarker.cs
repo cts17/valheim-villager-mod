@@ -29,7 +29,7 @@ namespace NpcVillages
         private bool m_unreadable;
         private float m_ownedSince = -1f, m_nextSecond;
         private Transform m_post;
-        private Action m_run, m_show;
+        private Action m_run, m_show, m_graze;
 
         internal ZDO Zdo => m_view != null ? m_view.GetZDO() : null;
         private bool Valid => m_view != null && m_view.IsValid();
@@ -84,7 +84,7 @@ namespace NpcVillages
         internal static bool Covers(Vector3 at)
         {
             foreach (VillageMarker m in All)
-                if (m && m.Valid && Utils.DistanceXZ(m.Centre, at) <= m.Radius) return true;
+                if (m && m.Valid && (Utils.DistanceXZ(m.Centre, at) <= m.Radius || m.OnLand(at))) return true;
             return false;
         }
 
@@ -101,7 +101,7 @@ namespace NpcVillages
             All.Add(this);
         }
 
-        private void OnDestroy() { All.Remove(this); Clear(); }
+        private void OnDestroy() { All.Remove(this); Clear(); ClearHerd(); }
 
         internal void Become(string kind) { m_kind = kind; if (Mine) Zdo.Set(K_Kind, kind); }
 
@@ -111,6 +111,7 @@ namespace NpcVillages
         {
             if (!Valid || ZNet.instance == null) return;
             Plugin.Step("a village's field", m_show ?? (m_show = ShowField));
+            Plugin.Step("a village's pasture", m_graze ?? (m_graze = ShowHerd));
             if (!m_view.IsOwner()) { m_ownedSince = -1f; StopWork(); return; }
             if (m_ownedSince < 0f) m_ownedSince = Time.time;
             Plugin.Step("a village", m_run ?? (m_run = Run));
@@ -130,6 +131,7 @@ namespace NpcVillages
             // someone else ran it until a moment ago: their last changes may still be on the way
             if (Time.time - m_ownedSince < 3f) return;
             BuildFrame(d);
+            LandFrame(d);
             if (Time.time < m_nextSecond) return;
             m_nextSecond = Time.time + 1f;
             PlacePost(d);
@@ -138,6 +140,7 @@ namespace NpcVillages
             m_mark = m_state.Mark;
             Settled(d);
             GroundSecond(d);
+            LandSecond(d);
             GrowSecond(d);
             BuildSecond(d);
             TellNews();
@@ -156,7 +159,7 @@ namespace NpcVillages
             m_peopleAt = 0f;
         }
 
-        private void StopWork() { m_mark = -1; m_calmSince = m_awaySince = -1f; m_raidSpot = null; m_checked = false; m_job = null; m_site = null; m_siteClean = false; m_settled = false; m_rounds.Clear(); m_potAt = m_noFishUntil = 0f; m_shoreWay = 0; m_shoreAgain = false; m_badShores.Clear(); m_settle.Reset(); }
+        private void StopWork() { m_mark = -1; m_calmSince = m_awaySince = -1f; m_raidSpot = null; m_checked = false; m_job = null; m_site = null; m_siteClean = false; StopLand(); m_settled = false; m_rounds.Clear(); m_potAt = m_noFishUntil = 0f; m_shoreWay = 0; m_shoreAgain = false; m_badShores.Clear(); m_settle.Reset(); }
 
         /// <summary>A spot in the village's own measure (x to the right, z to the front) in the world, on its ground.</summary>
         internal Vector3 Spot(float x, float z, float up = 0f)

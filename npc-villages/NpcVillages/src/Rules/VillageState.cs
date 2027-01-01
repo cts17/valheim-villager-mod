@@ -112,6 +112,10 @@ namespace NpcVillages
         // from 2.1.0
         public int SiteLevel; // above 0: the site is a building that stands (Site.Id) and is made better, to this level
         public readonly Dictionary<string, Raised> Better = new Dictionary<string, Raised>(); // which were, by their id
+        // from 2.2.0
+        public readonly Dictionary<string, OutSpot> Out = new Dictionary<string, OutSpot>(); // where its plots outside the wall came to be
+        public readonly List<Area> Land = new List<Area>(); // its fields and pastures
+        public int LandNo;
         /// <summary>Plots a player has built on. Not saved: only the game that runs the village knows, and looks again now and then.</summary>
         public readonly HashSet<string> Taken = new HashSet<string>();
 
@@ -189,6 +193,9 @@ namespace NpcVillages
             if (SiteNo > 0) Put("siteno", N(SiteNo));
             if (HasSite && SiteLevel > 0) Put("sitelevel", N(SiteLevel));
             Put("better", Join(Better.OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + ":" + N(g.Value.Level) + ":" + g.Value.File)));
+            Put("out", Join(Out.OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => string.Join(":", g.Key, N(g.Value.X), N(g.Value.Z), N(g.Value.Turn), N(g.Value.Y)))));
+            Put("land", Join(Land.Select(a => a.Save())));
+            if (LandNo > 0) Put("landno", N(LandNo));
             if (SiteTo > 0) Put("sitetime", N(SiteFrom) + ":" + N(SiteTo));
             Put("stock", Join(Stock.Where(g => g.Value > 0).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => g.Key + ":" + N(g.Value))));
             Put("receipts", Join(Receipts.Select(r => r.Id + "*" + N(r.Stage) + (r.Site > 0 ? "*" + N(r.Site) : "") + string.Concat(r.Lines.Select(l => $":{l.Prefab}*{N(l.Count)}*{N(l.Each)}")))));
@@ -277,6 +284,9 @@ namespace NpcVillages
                         case "site": s.Site = One(v.Split(':')); break;
                         case "sitelevel": s.SiteLevel = int.Parse(v, inv); break;
                         case "better": foreach (string[] p in Pairs()) s.Better[p[0]] = new Raised { Level = int.Parse(p[1], inv), File = p[2] }; break;
+                        case "out": foreach (string[] p in Pairs()) s.Out[p[0]] = new OutSpot { X = float.Parse(p[1], inv), Z = float.Parse(p[2], inv), Turn = float.Parse(p[3], inv), Y = float.Parse(p[4], inv) }; break;
+                        case "land": foreach (string[] p in Pairs()) s.Land.Add(Area.Read(p)); break;
+                        case "landno": s.LandNo = int.Parse(v, inv); break;
                         case "siteno": s.SiteNo = int.Parse(v, inv); break;
                         case "sitetime": s.SiteFrom = double.Parse(v.Split(':')[0], inv); s.SiteTo = double.Parse(v.Split(':')[1], inv); break;
                         case "stock": foreach (string[] p in Pairs()) s.Stock[p[0]] = int.Parse(p[1], inv); break;

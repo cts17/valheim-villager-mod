@@ -58,6 +58,20 @@ namespace NpcVillages
             if (keepOn()) done(y);
         }
 
+        /// <summary>One dab with the brush.</summary>
+        public static void Brush(Vector3 at, float radius, TerrainModifier.PaintType kind) => Op(at, s => { s.m_paintCleared = true; s.m_paintType = kind; s.m_paintRadius = radius; });
+
+        /// <summary>Level ground under one building outside, with one step to the land round it.</summary>
+        public static void Under(Vector3 at, float y, float radius)
+        {
+            foreach (P3 p in VillageRules.Ring(radius + 1.5f, Mathf.CeilToInt(radius * 3f), 0))
+            {
+                Vector3 v = at + new Vector3(p.X, 0f, p.Z);
+                if (World.Ground(v, out float h) && Mathf.Abs(h - y) > 0.3f) Level(v, (h + y) / 2f, 1.5f);
+            }
+            Level(at, y, radius);
+        }
+
         /// <summary>Bare ground, a field or paving under a building; keeps the grass from growing through its floor.</summary>
         public static void Paint(Vector3 at, float reach, string kind)
         {

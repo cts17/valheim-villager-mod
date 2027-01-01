@@ -28,7 +28,7 @@ routedays 2                 # one trip of the supply route; half a day more for 
 # Further down, "building" says what each building gives, and "want" in a stage how much of a need it takes to get there.
 # The village looks for its worst shortage (the same way short: the first in this list), and picks the building that helps most.
 need beds each 1 say "There are more of us than beds."
-need food each 0.5 say "We live on what we find. We need a field of our own."
+need food each 0.5 say "We live on what we find. We need a farm of our own."
 need kitchen say "We cook in the rain, and eat it cold."
 need safety say "Anyone can walk in here at night."
 need gathering say "There's no roof big enough for all of us."
@@ -38,9 +38,12 @@ need arms say "Our guards sleep in the straw, and their spears stand in the rain
 
 # plot <name>: a place for one building. In the game: stand there, look where its front should look, and type npcv_plot <name>.
 # size: how many metres across a building on it can be (npcv_save says how big yours is; that's from corner to corner).
+# outside: beyond the wall, for the farm. Each village finds the flattest open ground itself, and turns the farm so that the land
+#      at its gates is good; size is how big the farm can be. Without good ground it goes on another plot that's for it.
 # for ...: kept for those. Without it any building that fits may come there. around: it goes round everything else.
 plot south at 0 -13 turn 0 size 13 for longhouse
-plot meadow at -13.5 -10.5 turn 0 size 14 for field
+plot farmland outside size 25 for farm
+plot meadow at -13.5 -10.5 turn 0 size 14 for farm field
 plot ring at 0 0 turn 0 size 55 around for palisade
 plot lookout at 7 20 turn 0 size 6 for watchtower
 plot green at -13 14 turn 135 size 17 for hall
@@ -90,7 +93,7 @@ mend first_hut
 mend second_hut
 mend storehouse
 person trader trader at 5 -7 range 2
-person farmer villager at -11 -8
+person farmer villager at -11 -2
 person fisherman villager at 16 -4      # only comes when there is a shore near enough
 sell Bread 1 25 daily 5
 sell Honey 1 12 daily 10
@@ -227,11 +230,39 @@ level 3
 bring FineWood 20
 bring Stone 20
 
+# The farm: make only its buildings. The village lays out the land round it, outside the wall, and never on what a player built.
+#      fields <number>: so many square metres of field for each who lives there (400 in all at most).
+#      pasture <number> <animal>: so many animals, with 30 square metres each. They're only to look at.
+#      A level that says nothing of these has what the one before it had; more land is laid out when there should be more.
+#      A fence gate in the outer edge of farm_1.blueprint is where land begins, with its fence joined to the building there: a field
+#      if a young crop stands within 3 m of the gate (and that's what grows in it), else a pasture. Without gates it lies close by.
+building farm
+gives food 8
+bring Wood 40
+days 0.4
+most 1
+fields 12
+pasture 3 Boar
+level 2
+gives food 10
+fields 16
+pasture 4 Boar
+bring RoundLog 20
+bring Stone 20
+level 3
+gives food 12
+fields 20
+pasture 6 Boar
+bring FineWood 30
+bring Stone 30
+
+# The field inside the wall, as villages had it before there were farms. Those keep it; new ones don't build it (most 0).
+# To have it back: most 1 here, and most 0 for the farm.
 building field
 gives food 8
 bring Wood 30
 days 0.3
-most 1
+most 0
 ground cultivated
 level 2
 gives food 10
@@ -360,7 +391,7 @@ bring BronzeNails 10
 #      makes: what each share gets extra, as long as they are alive and there. It is for whoever comes by, and never counts for
 #      the next stage. sell: in the shop as long as they are there.
 #      field: in <the building with the field>. If its file holds crops, they grow where they stand in it. Else rows of crop ...
-#      are laid out inside its fence. grows: days from sowing to harvest.
+#      are laid out inside its fence. They work the fields outside as well. grows: days from sowing to harvest.
 #      cook: in <building>, more than one if you like: the last one that stands and has a cauldron, a cooking station or a fire.
 #      fish: far: how many metres from the middle to look for a shore, 80 at most. No shore, no fisherman
 #      build: works on whatever is going up, by day ----
@@ -373,6 +404,7 @@ kind build
 worker farmer
 kind field
 in field
+in farm
 crop sapling_carrot
 grows 1.5
 makes Carrot 2

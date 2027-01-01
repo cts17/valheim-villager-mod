@@ -40,6 +40,7 @@ namespace NpcVillages.Tests
             WorkTests.Register(tests);
             GrowTests.Register(tests);
             RaiseTests.Register(tests);
+            LandTests.Register(tests);
             StarterTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)

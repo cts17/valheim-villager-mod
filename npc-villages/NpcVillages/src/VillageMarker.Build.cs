@@ -41,7 +41,7 @@ namespace NpcVillages
         {
             string news = m_job != null ? $"They're building: {Words(m_job.Def.Id)}" + (m_job.Waited > 100 ? " (someone stands in the way)" : "")
                 : m_blocked.Count > 0 ? m_blocked.First().Value
-                : NoPlot(Def);
+                : NoPlot(Def) is string no && no.Length > 0 ? no : m_nowhere.Contains("") ? "There's no good ground left near the farm for more fields" : "";
             if (news != News) Zdo.Set(K_News, news);
         }
 
@@ -66,6 +66,7 @@ namespace NpcVillages
                 if (m_state.Built.Contains(b.Id)) continue;
                 Blueprint plan = VillageFiles.Building(b.File);
                 if (plan == null) { m_noFile.Add(b.Id); continue; }
+                if (!Here(b, plan.Reach)) continue; // outside, and not loaded now
                 if (Begin(b, plan)) { if (m_job == null) m_buildAt = Time.time + 2f; return; } // one at a time, in the order of the file
             }
             foreach (string id in VillageRules.Mends(d, m_state))
@@ -86,7 +87,7 @@ namespace NpcVillages
             foreach (BuildDef b in VillageRules.Builds(d, m_state).Where(b => m_state.Built.Contains(b.Id)).ToList())
             {
                 Blueprint plan = VillageFiles.Building(b.File);
-                if (plan == null) continue;
+                if (plan == null || !Here(b, plan.Reach)) continue;
                 List<ZDO> stands = Pieces(PartRules.Id(b.Id));
                 if (stands.Any(z => z.GetInt(K_Version, 0) != plan.Hash)) continue; // from an earlier file: it stays as it is
                 var there = new HashSet<int>(stands.Select(z => z.GetInt(K_Part, 0) - 1));
@@ -102,7 +103,7 @@ namespace NpcVillages
         internal List<ZDO> Pieces(int building)
         {
             int of = PartRules.Id(Id);
-            return World.Around(Centre, Radius + 40f).Where(z => z.GetInt(K_Of, 0) == of && (building == 0 || z.GetInt(K_Building, 0) == building)).ToList();
+            return World.Around(Centre, Mathf.Max(Radius + 40f, m_state != null && (m_state.Out.Count > 0 || m_state.LandNo > 0) ? LandFar + 12f : 0f)).Where(z => z.GetInt(K_Of, 0) == of && (building == 0 || z.GetInt(K_Building, 0) == building)).ToList();
         }
 
         /// <summary>Which pieces of a building stand (their numbers from 0). Null when some of an earlier file had to go first: count again next time.</summary>
@@ -136,6 +137,7 @@ namespace NpcVillages
                     return false; // the next one may have room
                 }
                 if (added) ClearSpot(b, plan);
+                if (b.Out) Ground.Under(PlotSpot(b, new P3()), b.Y, plan.Reach + 1f);
                 Ground.Paint(PlotSpot(b, new P3()), plan.Reach, b.Ground);
             }
             m_blocked.Remove(b.Id);
@@ -149,6 +151,7 @@ namespace NpcVillages
         private Vector3 PlotSpot(BuildDef b, P3 part)
         {
             Vector3 v = Spot(b.X, b.Z, -b.Sink);
+            if (b.Out) v.y = b.Y - b.Sink;
             Vector3 p = Quaternion.Euler(0f, PlotTurn(b), 0f) * new Vector3(part.X, part.Y, part.Z);
             return v + p;
         }
@@ -199,15 +202,20 @@ namespace NpcVillages
             ZNetView v = go.GetComponent<ZNetView>();
             if (v == null || !v.IsValid()) { Destroy(go); return null; }
             ZDO z = v.GetZDO();
-            z.Set(K_Of, PartRules.Id(Id));
-            z.Set(K_Building, PartRules.Id(building));
-            z.Set(K_Version, version);
-            z.Set(K_Part, i + 1);
+            Mark(z, building, version, i);
             if (Math.Abs(part.Scale.X - 1f) + Math.Abs(part.Scale.Y - 1f) + Math.Abs(part.Scale.Z - 1f) > 0.01f) v.SetLocalScale(new Vector3(part.Scale.X, part.Scale.Y, part.Scale.Z));
             WearNTear wear = go.GetComponent<WearNTear>();
             if (wear != null && b.Worn) z.Set(ZDOVars.s_health, wear.m_health * 0.5f);
             foreach (Fireplace f in go.GetComponentsInChildren<Fireplace>(true)) Burn(f);
             return go;
+        }
+
+        private void Mark(ZDO z, string building, int version, int i)
+        {
+            z.Set(K_Of, PartRules.Id(Id));
+            z.Set(K_Building, PartRules.Id(building));
+            z.Set(K_Version, version);
+            z.Set(K_Part, i + 1);
         }
 
         /// <summary>One of a village's own pieces.</summary>
@@ -274,6 +282,9 @@ namespace NpcVillages
             m_job = null;
             m_site = null; // counted afresh, once what's taken down here is really gone
             m_siteAt = Time.time + 2f;
+            m_lay = null;
+            m_fenced.Clear();
+            m_landAt = Time.time + 2f;
             foreach (BuildDef b in VillageRules.AllBuilds(Def, m_state).Where(b => id.Length == 0 || b.Id == id).ToList()) VillageRules.Renew(Def, m_state, b.Id);
             foreach (ZDO z in Pieces(id.Length == 0 ? 0 : PartRules.Id(id)))
             {

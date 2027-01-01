@@ -45,7 +45,7 @@ namespace NpcVillages
             if (!d.Grows || !m_state.Ground) return;
             if (m_state.Taken.Count > 0 && Time.time > m_takenAt) { m_state.Taken.Clear(); m_takenAt = Time.time + 60f; }
             bool raises = m_state.Raising;
-            bool save = VillageRules.Grow(d, m_state, World.Now, World.Day, m_settled && AllStands(d) ? (Func<BuildDef, string>)PlayersThings : null, out string what, out Placed which);
+            bool save = VillageRules.Grow(d, m_state, World.Now, World.Day, m_settled && AllStands(d) && !Seeking(d) ? (Func<BuildDef, string>)PlayersThings : null, out string what, out Placed which);
             if (save) Save();
             if (m_state.Taken.Count == 0) m_takenAt = Time.time + 60f;
             if (what == "picked")
@@ -62,6 +62,7 @@ namespace NpcVillages
                 m_buildAt = 0f; // what's still missing of it goes up at once
             }
             if (!m_settled) return;
+            if (m_site != null && !Here(m_site.Def, m_site.Plan.Reach)) { m_site = null; return; } // walked away from: counted afresh then
             if (!m_state.Building) { if (m_site != null || !m_siteClean) EndSite(); return; }
             m_siteClean = false;
             if ((m_site == null || m_site.No != m_state.SiteNo || m_site.Files != VillageFiles.Version) && !BeginSite(d)) return;
@@ -118,7 +119,7 @@ namespace NpcVillages
         private string PlayersThings(BuildDef b)
         {
             Blueprint plan = VillageFiles.Building(b.File);
-            return plan == null ? null : InTheWay(b, plan, false);
+            return plan == null || !Here(b, plan.Reach) ? null : InTheWay(b, plan, false);
         }
 
         /// <summary>For the window: why it isn't building though it's short of something.</summary>
@@ -137,6 +138,7 @@ namespace NpcVillages
             BuildDef b = VillageRules.SiteBuild(d, m_state);
             Blueprint plan = b != null ? VillageFiles.Building(b.File) : null;
             if (plan == null) return false;
+            if (!Here(b, plan.Reach)) { m_siteAt = Time.time + 2f; return false; }
             List<ZDO> old = m_state.Raising ? OldPieces(b, plan) : new List<ZDO>();
             HashSet<int> stands = old.Count > 0 ? new HashSet<int>() : Count(b, plan);
             if (stands == null) { m_siteAt = Time.time + 2f; return false; } // counted afresh then
@@ -170,6 +172,7 @@ namespace NpcVillages
             {
                 w.Bare = false;
                 ClearSpot(w.Def, w.Plan);
+                if (w.Def.Out) Ground.Under(PlotSpot(w.Def, new P3()), w.Def.Y, w.Plan.Reach + 1f);
                 Ground.Paint(PlotSpot(w.Def, new P3()), w.Plan.Reach, w.Def.Ground);
             }
             for (int due = coming ? 0 : SiteRules.Due(w.Order.Count, m_state.Raising ? RaiseRules.Up(part) : part); w.Upto < due; w.Upto++)
@@ -258,7 +261,7 @@ namespace NpcVillages
                 if (i < 0) { Rest(w, r); return; }
                 P3 piece = site.Plan.Parts[i].Pos;
                 Vector3 at = PlotSpot(site.Def, SiteRules.Stand(site.Plan, piece, site.Def.Around));
-                at.y = m_state.GroundY;
+                at.y = site.Def.Out ? site.Def.Y : m_state.GroundY;
                 Turn(r, at, PlotSpot(site.Def, piece), Time.time + Random.Range(14f, 24f));
             }
             if (Go(w, r, "Hammer", 2.2f) < 0f && Time.time - r.Since < 40f) r.Until = Mathf.Max(r.Until, Time.time + 5f); // still on the way
@@ -332,7 +335,7 @@ namespace NpcVillages
             s_files = VillageFiles.Version;
             if (s_pole == null) s_pole = Template(t => MarkerPrefab.Look("wood_pole", t, new Vector3(0f, 0.5f, 0f), Quaternion.identity));
             if (s_sign == null) s_sign = Template(t => { MarkerPrefab.Look("wood_pole2", t, new Vector3(0f, 0.8f, 0f), Quaternion.identity); MarkerPrefab.Look("sign", t, new Vector3(0f, 1.35f, 0.16f), Quaternion.identity); });
-            foreach (PlotDef p in m.Def.Plots.Where(p => !p.Around))
+            foreach (PlotDef p in m.Def.Plots.Where(p => !p.Around && !p.Outside))
             {
                 float yaw = m.transform.eulerAngles.y + p.Turn;
                 Vector3 mid = m.Spot(p.X, p.Z), front = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;

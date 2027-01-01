@@ -72,7 +72,7 @@ namespace NpcVillages
         public static BuildDef SiteBuild(VillageDef d, VillageState s)
         {
             if (!s.HasSite) return null;
-            if (!s.Raising) return AsBuild(d, s.Site);
+            if (!s.Raising) return AsBuild(d, s, s.Site);
             BuildDef b = AllBuilds(d, s).Find(x => x.Id == s.Site.Id);
             FileDef f = b == null ? null : FileOf(d, b.Of, s.Site.File);
             return f == null ? null : b.As(f.Name, s.SiteLevel, f.Sink);

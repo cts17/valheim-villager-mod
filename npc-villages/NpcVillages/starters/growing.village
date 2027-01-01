@@ -1,5 +1,5 @@
 # The smallest village that builds one by one: npcv_place growing clear
-# A fire and a hut. It wants beds for six, then a field, then a longhouse. Each takes a little wood and is up in a minute and a half.
+# A fire and a hut. It wants beds for six, then a farm, then a longhouse. Each takes a little wood and is up in a minute and a half.
 # After that it makes its houses better: cabin_1 becomes cabin_2, and that cabin_3. These three are plain boxes, only for this test;
 # your own house_1, house_2 and house_3 take turns with them once they are in blueprints/.
 # Nobody lives here, so it works with any version of Villagers. Everything is explained in meadows.village.
@@ -16,7 +16,8 @@ need kitchen say "They cook in the rain."
 plot north at 0 13 turn 180 size 10
 plot west at -11 7 turn 135 size 10
 plot south at 0 -12 turn 0 size 13 for longhouse
-plot east at 13 2 turn 270 size 12 for field
+plot farmland outside size 25 for farm
+plot east at 13 2 turn 270 size 12 for farm field
 
 stage "Found"
 build fire at 0 0
@@ -42,11 +43,17 @@ gives beds 3
 bring Wood 10
 days 0.05
 
-building field
+building farm               # outside the wall; the village lays out a field and a pasture at its gates
 gives food 1
 bring Wood 10
 days 0.05
 most 1
+fields 25
+pasture 3 Boar
+
+building field              # only for villages that have one from before
+gives food 1
+most 0
 ground cultivated
 
 building longhouse

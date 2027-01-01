@@ -25,10 +25,12 @@ namespace NpcVillages
         public string Of = ""; // the kind of building it is, by its "building" heading; empty when there's none for it
         public bool Around; // it goes round the village: people stand inside it, not beside it
         public int Level = 1;
+        public float Y = float.NaN; // how high its ground is, for one outside the village's own level ground
+        public bool Out => !float.IsNaN(Y);
         public float Size; // how many metres across it may become. Left out: as much as there's room for (VillageDef.Measure)
 
         /// <summary>The same building in the same place, from another file.</summary>
-        public BuildDef As(string file, int level, float sink) => new BuildDef { Id = Id, File = file, X = X, Z = Z, Turn = Turn, Sink = sink, Ground = Ground, Of = Of, Around = Around, Level = level, Size = Size };
+        public BuildDef As(string file, int level, float sink) => new BuildDef { Id = Id, File = file, X = X, Z = Z, Turn = Turn, Sink = sink, Ground = Ground, Of = Of, Around = Around, Level = level, Size = Size, Y = Y };
     }
 
     /// <summary>One look of a building: its file, and how big that is. Reach: -1 when there's no such file.</summary>
@@ -46,7 +48,11 @@ namespace NpcVillages
         public int Level;
         public readonly List<Goods> Gives = new List<Goods>(), Asks = new List<Goods>();
         public float Days = -1f;
+        public LandDef Land; // null: as the level before
     }
+
+    /// <summary>The land that goes with a building: fields, so many square metres for each who lives there, and animals to graze.</summary>
+    public sealed class LandDef { public float Fields; public int Animals; public string Animal = "Boar"; }
 
     /// <summary>A building a village can add by itself, as often as it needs one: made once, set down on any plot it fits.</summary>
     public sealed class BuildingDef
@@ -58,6 +64,9 @@ namespace NpcVillages
         public float Days = 0.5f;
         public int Most = 99; // of its kind in one village, those of the "build" lines included
         public readonly List<LevelDef> Levels = new List<LevelDef>(); // from 2 on
+        public LandDef Land; // null: none
+        public bool HasLand => Land != null || Levels.Exists(l => l.Land != null);
+        public LandDef LandOf(int level) => Levels.Where(l => l.Level <= level && l.Land != null).OrderByDescending(l => l.Level).Select(l => l.Land).FirstOrDefault() ?? Land ?? new LandDef();
         /// <summary>At a level: what that one says of this need, or else the one before it.</summary>
         public int GivesOf(string need, int level = 1)
         {
@@ -79,6 +88,7 @@ namespace NpcVillages
         public string Name = "";
         public float X, Z, Turn, Size = 10f;
         public bool Around; // it lies round everything else: for a wall
+        public bool Outside; // beyond the wall: each village finds the spot itself (LandRules)
         public readonly List<string> For = new List<string>(); // only these buildings. Empty: any that fits
     }
 
@@ -384,10 +394,21 @@ namespace NpcVillages
                     if (b.Levels.Count > 0) b.Levels[b.Levels.Count - 1].Days = days; else b.Days = days;
                     break;
                 case "most": b.Most = l.Whole(1, 0); break;
+                case "fields": LandAt(b).Fields = Math.Max(0f, Math.Min(100f, l.Num(1))); break;
+                case "pasture": { LandDef a = LandAt(b); a.Animals = Math.Min(LandRules.MostAnimals, l.Whole(1, 0)); if (l.Count > 2) a.Animal = l.Id(2); break; }
                 case "from": b.From = l.Rest(1); break;
                 case "ground": b.Ground = ReadGround(l, 1); break;
                 default: throw new FormatException($"there's no \"{word}\" for a building");
             }
+        }
+
+        /// <summary>The land of the level the lines are at; it begins as what the level before has.</summary>
+        private static LandDef LandAt(BuildingDef b)
+        {
+            if (b.Levels.Count == 0) return b.Land ?? (b.Land = new LandDef());
+            LevelDef at = b.Levels[b.Levels.Count - 1];
+            LandDef was = b.LandOf(at.Level);
+            return at.Land ?? (at.Land = new LandDef { Fields = was.Fields, Animals = was.Animals, Animal = was.Animal });
         }
 
         public const int MostLevel = 3;
@@ -434,8 +455,8 @@ namespace NpcVillages
         /// <summary>One "plot" line, as npcv_plot writes it too.</summary>
         private static PlotDef ReadPlot(Line l)
         {
-            var p = new PlotDef { Name = l.Id(1), Turn = l.After("turn", 0f), Size = Math.Max(1f, Math.Min(60f, l.After("size", 10f))), Around = l.Has("around") };
-            l.Spot(out p.X, out p.Z);
+            var p = new PlotDef { Name = l.Id(1), Turn = l.After("turn", 0f), Size = Math.Max(1f, Math.Min(60f, l.After("size", 10f))), Around = l.Has("around"), Outside = l.Has("outside") };
+            if (!p.Outside) l.Spot(out p.X, out p.Z);
             p.For.AddRange(l.Ids("for"));
             return p;
         }
@@ -643,7 +664,7 @@ namespace NpcVillages
             float now = reach(me.File) ?? 0f;
             if (now >= 12f) return Radius * 2f; // a wall round the village
             float room = Radius - new P3(me.X, 0f, me.Z).Flat;
-            foreach (PlotDef p in Plots.Where(p => !p.Around)) room = Math.Min(room, new P3(p.X - me.X, 0f, p.Z - me.Z).Flat - p.Size / 2f);
+            foreach (PlotDef p in Plots.Where(p => !p.Around && !p.Outside)) room = Math.Min(room, new P3(p.X - me.X, 0f, p.Z - me.Z).Flat - p.Size / 2f);
             foreach (BuildDef b in AllBuilds.Where(b => b != me))
             {
                 float r = reach(b.File) ?? 0f, far = new P3(b.X - me.X, 0f, b.Z - me.Z).Flat;
@@ -694,9 +715,10 @@ namespace NpcVillages
             {
                 foreach (string f in p.For.Where(f => Building(f) == null)) Problems.Add($"plot {p.Name}: there's no building {f}");
                 if (p.Around && p.For.Count == 0) Problems.Add($"plot {p.Name} goes round the village, so it has to say what it's for");
+                if (p.Outside) { if (p.For.Count == 0) Problems.Add($"plot {p.Name} is outside the village, so it has to say what it's for"); continue; }
                 if (new P3(p.X, 0f, p.Z).Flat + p.Size / 2f > Radius + 0.5f) Problems.Add($"plot {p.Name} reaches out of the village's radius of {Radius:0} m");
                 foreach (PlotDef q in Plots.TakeWhile(q => q != p))
-                    if (!p.Around && !q.Around && new P3(p.X - q.X, 0f, p.Z - q.Z).Flat < (p.Size + q.Size) / 2f - 0.5f) Problems.Add($"plots {q.Name} and {p.Name} lie over each other");
+                    if (!p.Around && !q.Around && !q.Outside && new P3(p.X - q.X, 0f, p.Z - q.Z).Flat < (p.Size + q.Size) / 2f - 0.5f) Problems.Add($"plots {q.Name} and {p.Name} lie over each other");
             }
             foreach (WasDef w in Was.Where(w => Building(w.Kind) == null || Plot(w.Plot) == null).ToList()) { Problems.Add($"was {w.Id}: there's no building {w.Kind} or no plot {w.Plot}"); Was.Remove(w); }
             if (!Grows && Plots.Count + Needs.Count > 0) Problems.Add("to grow building by building, a village takes all three: building, need and plot");
