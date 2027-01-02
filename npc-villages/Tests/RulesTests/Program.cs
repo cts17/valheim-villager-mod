@@ -29,8 +29,10 @@ namespace NpcVillages.Tests
 
     internal static class Program
     {
-        private static int Main()
+        /// <summary>Without arguments: every test. Else only those whose name has one of the words in it, so groups can run side by side.</summary>
+        private static int Main(string[] args)
         {
+            if (args.Length == 2 && args[0] == "houses") return HouseLab.Export(args[1]);
             var tests = new List<KeyValuePair<string, Action>>();
             BlueprintTests.Register(tests);
             VillageDefTests.Register(tests);
@@ -41,6 +43,8 @@ namespace NpcVillages.Tests
             GrowTests.Register(tests);
             RaiseTests.Register(tests);
             StarterTests.Register(tests);
+            HouseTests.Register(tests);
+            if (args.Length > 0) tests = tests.FindAll(t => Array.Exists(args, a => t.Key.IndexOf(a, StringComparison.OrdinalIgnoreCase) >= 0));
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

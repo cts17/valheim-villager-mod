@@ -155,7 +155,7 @@ namespace NpcVillages
         {
             GameObject prefab = ZNetScene.instance.GetPrefab(Name);
             if (prefab == null) return null;
-            VillageMarker m = UnityEngine.Object.Instantiate(prefab, at, Quaternion.Euler(0f, yaw, 0f)).GetComponent<VillageMarker>();
+            VillageMarker m = UnityEngine.Object.Instantiate(prefab, at, Quaternion.Euler(0f, Mathf.Round(yaw / 22.5f) * 22.5f, 0f)).GetComponent<VillageMarker>();
             m.Become(kind);
             return m;
         }

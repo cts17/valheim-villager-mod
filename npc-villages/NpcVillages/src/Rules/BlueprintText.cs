@@ -86,10 +86,24 @@ namespace NpcVillages
             return x0 > x1 ? new P3() : new P3((x0 + x1) / 2f, y0, (z0 + z1) / 2f);
         }
 
+        /// <summary>One that isn't read but drawn: its zero point and the ground are where the drawing has them, also when that isn't its own middle.</summary>
+        public static Blueprint Made(string name, IEnumerable<BlueprintPart> parts)
+        {
+            var b = new Blueprint { Name = name };
+            b.Parts.AddRange(parts);
+            b.Number();
+            return b;
+        }
+
         private void Ready()
         {
             P3 foot = Foot(Parts.Select(p => p.Pos));
             foreach (BlueprintPart p in Parts) p.Pos -= foot;
+            Number();
+        }
+
+        private void Number()
+        {
             List<BlueprintPart> order = Parts.OrderBy(p => R(p.Pos.Y)).ThenBy(p => R(p.Pos.X)).ThenBy(p => R(p.Pos.Z)).ThenBy(p => p.Prefab, StringComparer.Ordinal).ToList();
             Parts.Clear();
             Parts.AddRange(order);
@@ -134,6 +148,28 @@ namespace NpcVillages
             var list = new List<int>();
             for (int i = 0; i < total; i++) if (!standing.Contains(i)) list.Add(i);
             return list;
+        }
+
+        /// <summary>The pieces two buildings have in common, the same one in the same place: their numbers in the first, and in the second.</summary>
+        public static Dictionary<int, int> Common(Blueprint from, Blueprint to)
+        {
+            string Key(BlueprintPart p)
+            {
+                // (a turn and its opposite are the same turn)
+                float s = p.Rot.W < -0.001f || (Math.Abs(p.Rot.W) <= 0.001f && p.Rot.Y < 0f) ? -1f : 1f;
+                int N(float v) => (int)Math.Round(v * 50.0);
+                return $"{p.Prefab} {N(p.Pos.X)} {N(p.Pos.Y)} {N(p.Pos.Z)} {N(s * p.Rot.X)} {N(s * p.Rot.Y)} {N(s * p.Rot.Z)} {N(s * p.Rot.W)} {N(p.Scale.X)} {N(p.Scale.Y)} {N(p.Scale.Z)}";
+            }
+            var at = new Dictionary<string, Queue<int>>();
+            for (int i = 0; i < to.Parts.Count; i++)
+            {
+                string k = Key(to.Parts[i]);
+                if (!at.TryGetValue(k, out Queue<int> q)) at[k] = q = new Queue<int>();
+                q.Enqueue(i);
+            }
+            var same = new Dictionary<int, int>();
+            for (int i = 0; i < from.Parts.Count; i++) if (at.TryGetValue(Key(from.Parts[i]), out Queue<int> q) && q.Count > 0) same[i] = q.Dequeue();
+            return same;
         }
 
         /// <summary>Where in the list the second and later ones of a number are.</summary>

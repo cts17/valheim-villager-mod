@@ -371,6 +371,15 @@ namespace NpcVillages
                     if (b.Files.Exists(f => f.Name.Equals(l.Id(1), StringComparison.OrdinalIgnoreCase))) throw new FormatException($"{l.At(1)} is there already");
                     b.Files.Add(new FileDef { Name = l.Id(1), Sink = l.After("sink", 0f), Level = l.Has("level") ? ReadLevel(l, l.Find("level") + 1, 1) : Math.Max(1, LevelIn(b.Name, l.Id(1))) });
                     break;
+                // a house the mod draws itself, in as many versions as fit: each grows from level to level without being torn down
+                case "design":
+                    if (!l.At(1).Equals(HouseLines.Design, StringComparison.OrdinalIgnoreCase)) throw new FormatException($"there's no design {l.At(1)}; there's {HouseLines.Design}");
+                    if (b.Files.Exists(f => HouseLines.Is(f.Name))) throw new FormatException("there's a design already");
+                    string with = l.Count > 2 ? l.At(2).ToLowerInvariant() : "forest";
+                    if (with != "forest" && with != "plains") throw new FormatException($"\"{l.At(2)}\" should be forest or plains");
+                    foreach (HouseLine line in HouseLines.For(with == "plains"))
+                        for (int n = 1; n <= line.Steps.Count; n++) b.Files.Add(new FileDef { Name = line.File(n), Level = n });
+                    break;
                 case "level":
                     int level = ReadLevel(l, 1, 2);
                     if (b.Levels.Exists(x => x.Level == level)) throw new FormatException($"there's a level {level} already");
@@ -606,7 +615,7 @@ namespace NpcVillages
         public IEnumerable<PersonDef> AllPeople => AllStages.SelectMany(s => s.People).Concat(Requests.SelectMany(r => r.Choices).SelectMany(c => c.People)).Concat(Errands.Where(e => e.Who != null).Select(e => e.Who));
 
         /// <summary>The files of all of them: what everyone in the game has to have. (Also the plain ones, that may still stand somewhere.)</summary>
-        public IEnumerable<string> AllFiles => AllBuilds.Select(b => b.File).Concat(Buildings.SelectMany(b => b.Files).Select(f => f.Name)).Concat(Buildings.Select(b => b.Name)).Distinct(StringComparer.OrdinalIgnoreCase);
+        public IEnumerable<string> AllFiles => AllBuilds.Select(b => b.File).Concat(Buildings.SelectMany(b => b.Files).Select(f => f.Name)).Concat(Buildings.Where(b => b.Files.Exists(f => !HouseLines.Is(f.Name))).Select(b => b.Name)).Distinct(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// How big the building files are (the furthest a piece is from the middle; null: there's no such file), so a village only
@@ -620,16 +629,21 @@ namespace NpcVillages
                 foreach (FileDef f in b.Files)
                 {
                     f.Reach = reach(f.Name) ?? -1f;
-                    if (f.Reach < 0f || b.Most == 0) continue;
+                    if (f.Reach < 0f || b.Most == 0 || HouseLines.Is(f.Name)) continue;
                     List<PlotDef> may = Plots.Where(p => VillageRules.MayStand(b, p)).ToList();
                     if (may.Count > 0 && !may.Exists(p => VillageRules.Fits(f, p)))
                         wrong.Add($"{f.Name}.blueprint is {M(f.Reach * 2f)} m across, and the biggest plot for a {b.Name} is {M(may.Max(p => p.Size))}: it's left out");
                 }
+                // of a design there are many: it's only wrong when there's no room for any of them
+                List<FileDef> drawn = b.Files.Where(f => f.Level == 1 && f.Reach >= 0f && HouseLines.Is(f.Name)).ToList();
+                List<PlotDef> plots = Plots.Where(p => VillageRules.MayStand(b, p)).ToList();
+                if (b.Most > 0 && drawn.Count > 0 && plots.Count > 0 && !drawn.Exists(f => plots.Exists(p => VillageRules.Fits(f, p))))
+                    wrong.Add($"the smallest {HouseLines.Design} is {M(drawn.Min(f => f.Reach) * 2f)} m across, and the biggest plot for a {b.Name} is {M(plots.Max(p => p.Size))}: it's left out");
             }
             foreach (BuildDef b in AllBuilds.Where(b => b.Of.Length > 0))
             {
                 if (b.Size <= 0f) b.Size = RoomFor(b, reach);
-                foreach (FileDef f in Building(b.Of).Files.Where(f => f.Level > 1 && f.Reach >= 0f && f.Reach * 2f > b.Size + 0.25f))
+                foreach (FileDef f in Building(b.Of).Files.Where(f => f.Level > 1 && !HouseLines.Is(f.Name) && f.Reach >= 0f && f.Reach * 2f > b.Size + 0.25f))
                     wrong.Add($"{f.Name}.blueprint is {M(f.Reach * 2f)} m across, and there's room for {M(b.Size)} where the {b.Id} stands: that one can't become a {f.Name}");
             }
             return wrong;

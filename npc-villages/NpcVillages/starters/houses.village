@@ -1,0 +1,38 @@
+# A small village to see the houses the mod draws itself: npcv_place houses clear
+# Each starts as a cottage and grows where it stands: a porch, a side room, better materials. Most of its pieces stay.
+# No two villages get quite the same ones. Nobody lives here, so it works with any version of Villagers.
+# npcv_skip sets the next house down, and once all four stand makes one of them better. Everything is explained in meadows.village.
+
+name "House Yard"
+radius 30
+days 0.03
+inworld no
+
+need beds say "There aren't enough beds."
+
+# the whole of a grown house fits on 18 m; on 12 m only the smallest, with a porch
+plot north at 0 20 turn 180 size 18 for house
+plot east at 20 0 turn 270 size 18 for house
+plot west at -20 0 turn 90 size 18 for plainshouse
+plot south at 0 -17 turn 0 size 12 for house
+
+stage "Houses"
+level 3                     # every level is open from the start
+want beds 16
+build fire at 0 0
+
+# design house1: the log cottage, in as many versions as fit. forest: nothing better than the Black Forest gives.
+building house
+design house1 forest
+gives beds 4
+bring Wood 10
+days 0.05
+most 3
+
+# plains: at its last level it gets crystal windows, darkwood and a new roof.
+building plainshouse
+design house1 plains
+gives beds 4
+bring Wood 10
+days 0.05
+most 1

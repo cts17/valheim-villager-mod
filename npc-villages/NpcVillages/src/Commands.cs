@@ -48,6 +48,7 @@ namespace NpcVillages
             yield return new Command("npcv_build", "The nearest village builds this now, needed or not, and is done in a minute. Usage: npcv_build <building> [plot]", (p, a) => OnMine(p, m => Build(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Where(b => b.Most > 0).Select(b => b.Name)).Distinct().ToList());
             yield return new Command("npcv_upgrade", "The nearest village makes one of its buildings better now, whatever its stage, and is done in a minute. Usage: npcv_upgrade <building> [level]; npcv_upgrade house 1 takes it back", (p, a) => OnMine(p, m => Upgrade(m, a)), () => VillageFiles.Kinds.Values.SelectMany(k => k.Buildings.Select(b => b.Name)).Distinct().ToList());
             yield return new Command("npcv_levels", "Which building files there are for each level in the nearest village's kind, how big they are, and where they don't fit", (p, a) => On(p, m => string.Join("\n", VillageRules.LevelWords(m.Def, m.State, VillageFiles.Measured(m.Def)))));
+            yield return new Command("npcv_housecheck", "Looks over every house the mod can draw, with the sizes this game's own pieces have: does it stand, can people walk in, does the smoke get out. Nothing is built", (p, a) => HouseCheck.All());
             yield return new Command("npcv_plot", "Marks a place for one building where you stand, its front the way you look, and writes it into the village's file. Usage: npcv_plot <name> [metres across] [for <building> ...], or npcv_plot remove <name>", Plot);
             yield return new Command("npcv_plots", "Shows the plots of the nearest village on the ground, or hides them again", (p, a) => On(p, Plots));
             yield return new Command("npcv_speed", "Measures for half a minute what the game's rain and support checks on village buildings cost here", (p, a) => On(p, m => m.Measure()));
@@ -123,7 +124,7 @@ namespace NpcVillages
             if (d.Grows)
             {
                 l.Add("Short of: " + (VillageRules.Lacks(d, s).Count == 0 ? "nothing" : string.Join(", ", VillageRules.Lacks(d, s).Select(x => $"{x.Need.Name} ({x.Have} of {x.Want})"))));
-                if (s.HasSite) l.Add($"{(s.Raising ? $"Making better, to level {s.SiteLevel}: {s.Site.Id}" : $"Next building: {s.Site.Kind} on plot {s.Site.Plot}")}, from {s.Site.File}.blueprint: " + (s.Building ? $"{VillageRules.SitePart(s, World.Now) * 100:0}% done, {m.Pieces(PartRules.Id(s.Site.Id)).Count} pieces stand, {Math.Max(0, (s.SiteTo - World.Now) / World.Day):0.00} days left"
+                if (s.HasSite) l.Add($"{(s.Raising ? $"Making better, to level {s.SiteLevel}: {s.Site.Id}" : $"Next building: {s.Site.Kind} on plot {s.Site.Plot}")}, from {s.Site.File}: " + (s.Building ? $"{VillageRules.SitePart(s, World.Now) * 100:0}% done, {m.Pieces(PartRules.Id(s.Site.Id)).Count} pieces stand, {Math.Max(0, (s.SiteTo - World.Now) / World.Day):0.00} days left"
                     : string.Join(", ", VillageRules.SiteNeeds(d, s).Select(n => $"{n.Prefab} {n.Have}/{n.Of}"))));
                 l.Add($"Its buildings can reach level {VillageRules.OpenLevel(d, s)} now");
                 l.Add($"Free plots: {string.Join(", ", d.Plots.Where(p => VillageRules.Free(s, p)).Select(p => $"{p.Name} ({p.Size:0.#} m{(p.For.Count > 0 ? ", for " + string.Join(" or ", p.For) : "")})").DefaultIfEmpty("none"))}");
@@ -231,7 +232,7 @@ namespace NpcVillages
             if (a.Length > 1 && (!int.TryParse(a[1], out level) || level < 1 || level > VillageDef.MostLevel)) return $"A level is 1 to {VillageDef.MostLevel}.";
             string wrong = null;
             m.Command((d, s) => (wrong = VillageRules.Raise(d, s, a[0], level, World.Now, 60.0)) == null);
-            return wrong ?? $"They take down the {m.State.Site.Id} and put up {m.State.Site.File}.blueprint in its place, done in a minute. Chests with things in them stay.";
+            return wrong ?? (VillageRules.BuildsOn(m.Def, m.State) ? $"They build on to the {m.State.Site.Id}: it becomes {m.State.Site.File}, done in a minute. What it has in common stays where it is." : null) ?? $"They take down the {m.State.Site.Id} and put up {m.State.Site.File}.blueprint in its place, done in a minute. Chests with things in them stay.";
         }
 
         private static string Plot(Player p, string[] a) => On(p, m =>

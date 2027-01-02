@@ -14,7 +14,7 @@ namespace NpcVillages
     {
         public const string PluginGUID = "npcvillages.valheim";
         public const string PluginName = "NPC Villages";
-        public const string PluginVersion = "2.1.0";
+        public const string PluginVersion = "2.2.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;

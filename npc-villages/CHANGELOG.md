@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0
+
+A test build. The `houses` village was played once: four houses went up, two of them were made better. Everyone in a game needs this version, the server too.
+
+- **Houses the mod draws itself, which grow where they stand.** The log cottage starts small and gains a porch, a side room, better materials. What it already has stays: the beds, the fire, the door, most of the walls. There are 45 ways it can go, and a plot gets one that fits.
+- For village files: `design house1` (or `design house1 plains`) in a building, instead of files or beside them.
+- `houses`, a small test village for it: `npcv_place houses clear`.
+- New command: `npcv_housecheck` looks over all 54 versions with this game's own pieces, and writes the list to `house-check.txt`. A house is also looked over as it's begun; what's wrong goes in the log, and it's built anyway for now.
+- **Levelling works again.** The game had begun to drop ground changes made by things it doesn't know, so villages stood on the land as it was. A village that's founded already isn't levelled again.
+- **Villages stand in the hammer's own steps** of 22.5 degrees, so what you build beside one lines up with it.
+- The `meadows` village doesn't use these houses yet: most of its plots are too small for them.
+
 ## 2.1.0
 
 Not played yet either. It has the fixes of 2.0.1 too. Everyone in a game needs this version, the server too.

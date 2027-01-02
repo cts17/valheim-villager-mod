@@ -105,9 +105,40 @@ namespace NpcVillages
             return World.Around(Centre, Radius + 40f).Where(z => z.GetInt(K_Of, 0) == of && (building == 0 || z.GetInt(K_Building, 0) == building)).ToList();
         }
 
+        /// <summary>
+        /// A house that grows isn't taken down: what it has in common with what it was gets its number in what it becomes, and counts
+        /// as standing. What's left of the old one is only what really has to go. Doing it again changes nothing.
+        /// </summary>
+        private void Keep(BuildDef b, Blueprint plan)
+        {
+            HouseLine line = HouseLines.Read(b.File, out _);
+            if (line == null) return;
+            List<ZDO> stands = Pieces(PartRules.Id(b.Id));
+            var there = new HashSet<int>(stands.Where(z => z.GetInt(K_Version, 0) == plan.Hash).Select(z => z.GetInt(K_Part, 0) - 1));
+            int kept = 0;
+            foreach (string step in line.Files)
+            {
+                Blueprint from = VillageFiles.Building(step);
+                if (from == null || from.Hash == plan.Hash) continue;
+                List<ZDO> was = stands.Where(z => z.GetInt(K_Version, 0) == from.Hash).ToList();
+                if (was.Count == 0) continue;
+                Dictionary<int, int> same = PartRules.Common(from, plan);
+                foreach (ZDO z in was)
+                {
+                    if (!same.TryGetValue(z.GetInt(K_Part, 0) - 1, out int now) || !there.Add(now)) continue;
+                    z.SetOwner(ZDOMan.GetSessionID());
+                    z.Set(K_Version, plan.Hash);
+                    z.Set(K_Part, now + 1);
+                    kept++;
+                }
+            }
+            if (kept > 0) Plugin.Log.LogInfo($"{Def?.Name}: {b.Id} becomes {b.File}: {kept} pieces stay, {stands.Count - there.Count} go, {plan.Parts.Count - there.Count} come");
+        }
+
         /// <summary>Which pieces of a building stand (their numbers from 0). Null when some of an earlier file had to go first: count again next time.</summary>
         private HashSet<int> Count(BuildDef b, Blueprint plan)
         {
+            Keep(b, plan);
             List<ZDO> stands = Pieces(PartRules.Id(b.Id));
             // its file was changed while it was going up: what stands of the old one goes first
             List<ZDO> old = stands.Where(z => z.GetInt(K_Version, 0) != plan.Hash).ToList();
@@ -122,6 +153,7 @@ namespace NpcVillages
 
         private bool Begin(BuildDef b, Blueprint plan)
         {
+            HouseCheck.Look(b.File);
             HashSet<int> stands = Count(b, plan);
             if (stands == null) return true;
             List<int> left = PartRules.Missing(plan.Parts.Count, stands).Where(i => Prefab(plan.Parts[i].Prefab, b.File) != null).ToList();
@@ -138,6 +170,7 @@ namespace NpcVillages
                 if (added) ClearSpot(b, plan);
                 Ground.Paint(PlotSpot(b, new P3()), plan.Reach, b.Ground);
             }
+            else if (left.Count > 0 && HouseLines.Is(b.File) && m_state.Added.Exists(a => a.Id == b.Id)) ClearSpot(b, plan); // it grew while nobody was here
             m_blocked.Remove(b.Id);
             if (!m_state.Begun.TryGetValue(b.Id, out int hash) || hash != plan.Hash) { m_state.Begun[b.Id] = plan.Hash; Save(); }
             m_job = new Work { Def = b, Plan = plan, Left = new Queue<int>(left) };

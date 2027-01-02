@@ -35,9 +35,21 @@ namespace NpcVillages
         private static FileDef Better(VillageDef d, VillageState s, BuildDef b, int upto)
         {
             List<FileDef> all = d.Building(b.Of)?.Files.Where(f => f.Level > b.Level && f.Level <= upto && f.Reach >= 0f && f.Reach * 2f <= b.Size + 0.25f).ToList();
+            if (all != null) all = Ways(b, all);
             if (all == null || all.Count == 0) return null;
             return Pick(d, s, b, all, all.Min(f => f.Level));
         }
+
+        /// <summary>A house the mod drew only ever grows into what it was meant to become; anything else doesn't turn into one of those halfway, unless there's nothing else.</summary>
+        private static List<FileDef> Ways(BuildDef b, List<FileDef> all)
+        {
+            if (HouseLines.Is(b.File)) return all.Where(f => HouseLines.Same(f.Name, b.File)).ToList();
+            List<FileDef> files = all.Where(f => !HouseLines.Is(f.Name)).ToList();
+            return files.Count > 0 ? files : all;
+        }
+
+        /// <summary>What it's making better now isn't taken down for it, but built on to.</summary>
+        public static bool BuildsOn(VillageDef d, VillageState s) => s.Raising && AllBuilds(d, s).Find(x => x.Id == s.Site.Id) is BuildDef b && HouseLines.Same(b.File, s.Site.File);
 
         private static FileDef Pick(VillageDef d, VillageState s, BuildDef b, List<FileDef> all, int level)
         {
@@ -95,6 +107,7 @@ namespace NpcVillages
                 if (level > 0 && level != b.Level)
                 {
                     List<FileDef> fit = d.Building(b.Of).Files.Where(x => x.Level == level && x.Reach >= 0f && x.Reach * 2f <= b.Size + 0.25f).ToList();
+                    fit = Ways(b, fit);
                     if (fit.Count > 0) f = Pick(d, s, b, fit, level);
                 }
                 if (f == null) continue;
@@ -106,8 +119,17 @@ namespace NpcVillages
             }
             BuildDef one = named[0];
             List<FileDef> files = d.Building(one.Of).Files.Where(f => f.Reach >= 0f && (level > 0 ? f.Level == level : f.Level > one.Level)).ToList();
+            files = Ways(one, files);
+            if (files.Count == 0 && HouseLines.Is(one.File)) return $"The {one.Id} ({one.File}) is at level {one.Level}, and {(level > 0 ? $"has no level {level}" : "that's all it will become")}.";
             return files.Count == 0 ? $"There's no file for that: it would be {one.Of}_{(level > 0 ? level : Math.Min(one.Level + 1, VillageDef.MostLevel))}.blueprint. The {one.Id} is at level {one.Level}."
                 : $"{files[0].Name} is {(files[0].Reach * 2f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} m across, and where the {one.Id} stands there's room for {one.Size.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}.";
+        }
+
+        private static IEnumerable<string> Drawn(BuildingDef b, int level)
+        {
+            List<FileDef> all = b.Files.Where(f => f.Level == level && f.Reach >= 0f && HouseLines.Is(f.Name)).ToList();
+            string M(float reach) => (reach * 2f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+            if (all.Count > 0) yield return $"{all.Count} versions of {HouseLines.Design} ({M(all.Min(f => f.Reach))} to {M(all.Max(f => f.Reach))} m)";
         }
 
         /// <summary>For npcv_levels: a line for each building, then what doesn't fit.</summary>
@@ -116,7 +138,7 @@ namespace NpcVillages
             if (!d.Grows) return new List<string> { $"A {d.Kind} village doesn't build one by one, so its buildings have no levels." };
             var l = new List<string> { $"Open now: up to level {OpenLevel(d, s)} of {VillageDef.MostLevel}. A level without a file is passed over." };
             foreach (BuildingDef b in d.Buildings)
-                l.Add($"  {b.Name}: " + string.Join("; ", Enumerable.Range(1, VillageDef.MostLevel).Select(n => $"{n}: " + string.Join(", ", b.Files.Where(f => f.Level == n).Select(f => f.Reach < 0f ? $"no {f.Name}.blueprint" : $"{f.Name} ({(f.Reach * 2f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} m)").DefaultIfEmpty($"no {b.Name}_{n}.blueprint")))));
+                l.Add($"  {b.Name}: " + string.Join("; ", Enumerable.Range(1, VillageDef.MostLevel).Select(n => $"{n}: " + string.Join(", ", b.Files.Where(f => f.Level == n && !HouseLines.Is(f.Name)).Select(f => f.Reach < 0f ? $"no {f.Name}.blueprint" : $"{f.Name} ({(f.Reach * 2f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} m)").Concat(Drawn(b, n)).DefaultIfEmpty($"no {b.Name}_{n}.blueprint")))));
             l.AddRange(wrong.Select(w => "Too big: " + w));
             return l;
         }

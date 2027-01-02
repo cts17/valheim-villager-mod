@@ -70,10 +70,28 @@ namespace NpcVillages
             {
                 List<FileDef> fit = there.Where(f => f.Level == low && Fits(f, p)).ToList();
                 if (fit.Count == 0) continue;
-                at = new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = fit[had % fit.Count].Name };
+                at = new Placed { Id = b.Name + "." + p.Name, Kind = b.Name, Plot = p.Name, File = Turn(s, b, p, fit, had).Name };
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Which of the files that fit. They take turns, and a design is one of them, however many versions it has: of those, one that
+        /// can become all it's meant to on this plot, with the most steps to it. Which one goes by the village and the plot, so
+        /// neighbours differ and every game comes to the same.
+        /// </summary>
+        private static FileDef Turn(VillageState s, BuildingDef b, PlotDef p, List<FileDef> fit, int had)
+        {
+            List<FileDef> files = fit.Where(f => !HouseLines.Is(f.Name)).ToList(), drawn = fit.Where(f => HouseLines.Is(f.Name)).ToList();
+            int n = had % (files.Count + (drawn.Count > 0 ? 1 : 0));
+            if (n < files.Count) return files[n];
+            int Fit(FileDef f) => b.Files.Count(x => HouseLines.Same(x.Name, f.Name) && Fits(x, p));
+            List<FileDef> whole = drawn.Where(f => Fit(f) == HouseLines.Read(f.Name, out _).Steps.Count).ToList();
+            if (whole.Count > 0) drawn = whole;
+            int most = drawn.Max(Fit);
+            drawn = drawn.Where(f => Fit(f) == most).ToList();
+            return drawn[(int)((uint)PartRules.Id(s.Id + " " + p.Name) % (uint)drawn.Count)];
         }
 
         /// <summary>What it would build next. False when it lacks nothing it could do something about. evenTaken: plots a player built on count too.</summary>

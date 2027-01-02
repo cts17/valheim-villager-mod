@@ -10,15 +10,18 @@ namespace NpcVillages
     {
         private static void Op(Vector3 at, Action<TerrainOp.Settings> set)
         {
-            var go = new GameObject("npcv_ground");
-            go.SetActive(false); // it works as soon as it wakes up: first everything has to be set
-            go.transform.position = at;
-            TerrainOp op = go.AddComponent<TerrainOp>();
-            op.m_settings = new TerrainOp.Settings { m_level = false, m_raise = false, m_smooth = false, m_paintCleared = false };
-            set(op.m_settings);
-            op.m_onPlacedEffect = new EffectList();
-            go.SetActive(true);
-            if (go) UnityEngine.Object.Destroy(go, 0.1f);
+            var op = new TerrainOp.Settings { m_level = false, m_raise = false, m_smooth = false, m_paintCleared = false };
+            set(op);
+            // straight to the land's own record: what the game sends round names a tool it knows, like the hoe, and drops any other
+            var maps = new List<Heightmap>();
+            Heightmap.FindHeightmap(at, op.GetRadius() + 1f, maps);
+            foreach (Heightmap map in maps)
+            {
+                TerrainComp land = map != null ? map.GetAndCreateTerrainCompiler() : null;
+                if (land == null || land.m_nview == null || !land.m_nview.IsValid()) continue;
+                if (!land.m_nview.IsOwner()) land.m_nview.ClaimOwnership();
+                land.DoOperation(at, Vector3.zero, op);
+            }
         }
 
         private static void Level(Vector3 at, float y, float radius) =>

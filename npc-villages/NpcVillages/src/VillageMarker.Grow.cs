@@ -44,7 +44,7 @@ namespace NpcVillages
         {
             if (!d.Grows || !m_state.Ground) return;
             if (m_state.Taken.Count > 0 && Time.time > m_takenAt) { m_state.Taken.Clear(); m_takenAt = Time.time + 60f; }
-            bool raises = m_state.Raising;
+            bool raises = m_state.Raising, buildsOn = raises && VillageRules.BuildsOn(d, m_state);
             bool save = VillageRules.Grow(d, m_state, World.Now, World.Day, m_settled && AllStands(d) ? (Func<BuildDef, string>)PlayersThings : null, out string what, out Placed which);
             if (save) Save();
             if (m_state.Taken.Count == 0) m_takenAt = Time.time + 60f;
@@ -54,7 +54,7 @@ namespace NpcVillages
                 if (m_state.Raising) Messages.News(Centre, $"{d.Name} would like to make its {Words(which.Kind)} better");
                 else Messages.News(Centre, $"{d.Name} wants to build {A(which.Kind)}" + (why && lack.Need.Say.Length > 0 ? $": \"{lack.Need.Say}\"" : ""));
             }
-            else if (what == "begun") Messages.News(Centre, raises ? $"{d.Name} takes down its {Words(which.Kind)}, for a better one" : $"{d.Name} has started on {A(which.Kind)}");
+            else if (what == "begun") Messages.News(Centre, buildsOn ? $"{d.Name} is building on to its {Words(which.Kind)}" : raises ? $"{d.Name} takes down its {Words(which.Kind)}, for a better one" : $"{d.Name} has started on {A(which.Kind)}");
             else if (what == "done")
             {
                 Plugin.Log.LogInfo($"{d.Name} ({Id}): {which.Id} is done ({which.File})");
@@ -138,14 +138,18 @@ namespace NpcVillages
             BuildDef b = VillageRules.SiteBuild(d, m_state);
             Blueprint plan = b != null ? VillageFiles.Building(b.File) : null;
             if (plan == null) return false;
+            if (m_state.Raising) Keep(b, plan);
+            HouseCheck.Look(b.File);
             List<ZDO> old = m_state.Raising ? OldPieces(b, plan) : new List<ZDO>();
-            HashSet<int> stands = old.Count > 0 ? new HashSet<int>() : Count(b, plan);
+            // (a house that grows has most of its pieces already, also while some of the old ones still have to go)
+            HashSet<int> stands = old.Count > 0 ? new HashSet<int>(Pieces(PartRules.Id(b.Id)).Where(z => z.GetInt(K_Version, 0) == plan.Hash).Select(z => z.GetInt(K_Part, 0) - 1)) : Count(b, plan);
             if (stands == null) { m_siteAt = Time.time + 2f; return false; } // counted afresh then
             List<ZDO> props = Pieces(PartRules.Id(SiteProps));
             foreach (ZDO z in props.Where(z => z.GetInt(K_Version, 0) != m_state.SiteNo)) World.Destroy(z);
             m_site = new SiteWork
             {
-                No = m_state.SiteNo, Files = VillageFiles.Version, Def = b, Plan = plan, Stands = stands, Old = old, OldAll = old.Count > 0 ? VillageFiles.Building(VillageRules.AllBuilds(d, m_state).Find(x => x.Id == b.Id).File)?.Parts.Count ?? 0 : 0, Bare = stands.Count == 0,
+                No = m_state.SiteNo, Files = VillageFiles.Version, Def = b, Plan = plan, Stands = stands, Old = old, OldAll = old.Count > 0 ? VillageFiles.Building(VillageRules.AllBuilds(d, m_state).Find(x => x.Id == b.Id).File)?.Parts.Count ?? 0 : 0, Bare = stands.Count == 0 || VillageRules.BuildsOn(d, m_state), // (a side room comes on new ground)
+               
                 Order = SiteRules.Order(plan, Inside).Where(i => Prefab(plan.Parts[i].Prefab, b.File) != null).ToList(),
                 Props = SiteRules.Props(plan, b.Around),
                 PropsStand = new HashSet<int>(props.Where(z => z.GetInt(K_Version, 0) == m_state.SiteNo).Select(z => z.GetInt(K_Part, 0) - 1)),

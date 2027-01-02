@@ -1,4 +1,20 @@
-# Testing NPC Villages 2.1.0
+# Testing NPC Villages 2.2.0
+
+## 0. New in 2.2.0: the house that grows
+
+Use a new world or a copy. You need open, flat ground about 80 m across, and nothing else for it: nobody lives in this village.
+
+1. Press F5 and type `npcv_housecheck`. After some seconds it says how many of the 54 houses pass. The list is in `BepInEx/config/NpcVillages/house-check.txt`.
+2. `npcv_place houses clear`, and step back 40 m. A fire comes up in the middle.
+3. `npcv_skip`, four times, each time once the last house stands. Three big plots and a small one get a cottage. Walk into each: the door opens, no jumping, the fire burns and the smoke gets out.
+4. Put something in a chest that stands beside a bed. Then `npcv_upgrade house.north`, and watch for a minute from the front. It should build on to the house, never take it down: the beds, the fire and the door don't move.
+5. `npcv_upgrade house.north` again: the side room. Look for a gap in the roof where the two meet, and walk in. The chest you used may be in the way of the side room: it stays until it's empty.
+6. `npcv_upgrade plainshouse.west`, twice: first the porch and the side room, then darkwood, crystal and a new roof.
+7. Leave the game while one is growing and come back: it goes on, with nothing twice. `npcv_status` counts the pieces.
+8. Walk 300 m off while one is growing, come back after two minutes: it's finished.
+9. `npcv_upgrade house.north 1` takes it back to the cottage, by the same way.
+
+Send me `LogOutput.log` and `house-check.txt`, and a picture of anything that looks wrong.
 
 Use a copy of a world, or a new one. Nothing here has run in the game yet. If you want to start with less, 0.1.0 has the same first test and little else. Use one version at a time.
 

@@ -47,6 +47,7 @@ namespace NpcVillages.Tests
             string dir = T.Folder("NpcVillages/starters");
             Blueprint Plan(string file)
             {
+                if (HouseLines.Is(file)) return HouseLines.Draw(file);
                 string path = Path.Combine(dir, file + ".blueprint");
                 T.True(File.Exists(path), "there's no " + file + ".blueprint");
                 return Blueprint.Read(File.ReadAllText(path));
@@ -64,7 +65,7 @@ namespace NpcVillages.Tests
                     VillageDef d = VillageDef.Read(Path.GetFileNameWithoutExtension(f), File.ReadAllText(f));
                     T.Eq("", string.Join("; ", d.Problems), "problems");
                     d.Find(Directory.GetFiles(dir, "*.blueprint").Select(Path.GetFileNameWithoutExtension));
-                    T.Eq("", string.Join("; ", d.Measure(name => File.Exists(Path.Combine(dir, name + ".blueprint")) ? Plan(name).Reach : (float?)null)), "sizes");
+                    T.Eq("", string.Join("; ", d.Measure(name => HouseLines.Is(name) || File.Exists(Path.Combine(dir, name + ".blueprint")) ? Plan(name).Reach : (float?)null)), "sizes");
                     foreach (string file in d.AllFiles) Plan(file);
                     Plots(d, Plan);
                     // only one path is ever built: each is looked at with everything else, not with the others

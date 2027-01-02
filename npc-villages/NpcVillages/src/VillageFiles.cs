@@ -69,6 +69,7 @@ namespace NpcVillages
         public static Blueprint Building(string name)
         {
             if (s_buildings.TryGetValue(name, out Blueprint b)) return b;
+            if (HouseLines.Is(name)) return s_buildings[name] = HouseLines.Draw(name); // no file: every game draws the same one
             if (s_texts.TryGetValue(name + ".blueprint", out string text))
             {
                 b = Blueprint.Read(text);
