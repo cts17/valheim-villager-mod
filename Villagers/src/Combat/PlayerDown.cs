@@ -260,7 +260,7 @@ namespace Villagers
         private static readonly string[] s_heldFields =
             { "m_attack", "m_attackHold", "m_secondaryAttack", "m_secondaryAttackHold", "m_blocking", "m_autoRun", "m_crouchToggled" };
 
-        private static void Call(Player p, string method)
+        internal static void Call(Player p, string method)
         {
             try
             {

@@ -296,6 +296,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **The tech tree:** Turn on `SettlementTree` to choose what each settlement can do. Every tier brings points, which you spend on buildings, jobs and features in the Tree tab of its window. Settlements you already have keep everything they had. Off unless you choose it.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
 - **Building signs:** Hang a sign to make a building a House, Storage site, Apothecary, Tavern, Blacksmith, Tannery, Farm, Great Hall, Market, Dock, Barracks or Religious site.
+- **Build one for me:** A House sign has a Build tab. Choose one of 54 houses there, and your villagers build it out of your chests.
 - **Building outlines:** The mod works out a building's shape from its pieces, or you draw it on the map.
 - **Shrine or church:** A Religious site can be a Nordic shrine or a church.
 - **Storehouse or stockyard:** A Storage site can be either. A stockyard needs no roof.

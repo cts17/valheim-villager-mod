@@ -230,6 +230,7 @@ namespace Villagers
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register(LeftBehind.HeldRpc, RPC_HeldBack);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
+            m_nview.Register<long>(BuildWork.SendRpc, (s, site) => BuildWork.RPC_Send(this, s, site)); // on or off a building's crew
             m_nview.Register<ZPackage>(Expedition.EscortRpc, (s, pkg) => Expedition.RPC_Escort(this, pkg));
             m_nview.Register<ZPackage>(TripOrders.GiveRpc, (s, pkg) => TripOrders.RPC_Give(this, s, pkg));
             m_nview.Register<long>(TripOrders.DropRpc, (s, id) => TripOrders.RPC_Drop(this, s, id));

@@ -82,6 +82,7 @@ namespace Villagers.Tests
             FireRulesTests.Register(tests);
             DropOffRulesTests.Register(tests);
             ShopRulesTests.Register(tests);
+            BuildRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

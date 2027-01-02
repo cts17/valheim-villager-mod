@@ -44,6 +44,15 @@ namespace Villagers
                 JobReport.Working(V);
                 return;
             }
+            // on a building's crew, or a free hand where one's going up
+            if (!TripOrders.Leaving(V) && V.Building.Resident(dt, !ChecksSlowly))
+            {
+                m_restUntil = -1f;
+                m_lastProgress = Time.time;
+                StopIdleLife();
+                JobReport.Working(V);
+                return;
+            }
             // idle: resting (in the Tavern) until it's time to look for work again
             if (Time.time < m_restUntil)
             {

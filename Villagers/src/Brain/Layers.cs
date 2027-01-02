@@ -261,6 +261,7 @@ namespace Villagers
             if (V.LeaveTick(dt)) return false; // a wanderer told to leave
             // an order by pointing (go there, sit there, empty your pack into that chest).
             if (V.CurrentMode == Villager.Mode.Wait && Pointing.Tick(V, dt)) return false;
+            if (V.CurrentMode == Villager.Mode.Wait && V.Building.Sent(dt)) return false; // sent to put up a building
             // "come here" from the panel or the wheel, for 20 s.
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out Vector3 called))
             {

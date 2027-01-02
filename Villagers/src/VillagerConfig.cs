@@ -94,6 +94,10 @@ namespace Villagers
         public static ConfigEntry<bool> Compost; public static ConfigEntry<string> CompostItems;
         public static ConfigEntry<int> CompostPer, CompostHolds, CompostCovers, CompostKept;
         public static ConfigEntry<float> CompostMinutes, CompostTwoExtra, CompostOneExtra;
+        public static ConfigEntry<bool> BuildForMe, BuildForMeCost, BuildForMeCanFall;
+        public static ConfigEntry<PlanParts.Unlocks> BuildForMeUnlocks;
+        public static ConfigEntry<BuildSite.Builders> BuildForMeBuilders;
+        public static ConfigEntry<float> BuildForMeSeconds;
         public static HashSet<string> CompostSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
         public static HashSet<string> HerderDropSet = new HashSet<string>();
@@ -894,6 +898,15 @@ namespace Villagers
             CompostTwoExtra = Admin(cfg, c23, "CompostTwoExtra", 10f, "The chance (%) that a composted crop gives two more when a farmer picks it.");
             CompostOneExtra = Admin(cfg, c23, "CompostOneExtra", 33f, "The chance (%) that a composted crop gives one more when a farmer picks it.");
             CompostKept = Admin(cfg, c23, "CompostKept", 50, "Farmers stop filling the bin while the settlement has this much compost.");
+            const string bp = "04 - Settlement";
+            BuildForMe = Admin(cfg, bp, "BuildForMe", true, "A building sign's Build tab: choose a building there, and villagers put it up. Only houses so far.");
+            BuildForMeBuilders = Admin(cfg, bp, "BuildForMeBuilders", BuildSite.Builders.Villagers, "Who puts it up. Villagers: those who live there, or companions you send. Nobody: it goes up by itself, piece by piece. Either way it takes its material out of the chests.");
+            BuildForMeCost = Admin(cfg, bp, "BuildForMeCost", true, "Every piece takes its usual material. Off: it's free.");
+            BuildForMeUnlocks = Admin(cfg, bp, "BuildForMeUnlocks", PlanParts.Unlocks.Materials,
+                "Which buildings a player may choose. Materials: those made of things they've found. Hammer: those made of pieces their own hammer shows. Off: all of them.");
+            BuildForMeSeconds = Admin(cfg, bp, "BuildForMeSeconds", 2f, "Seconds a level 1 villager takes over each piece. A level 20 villager takes half as long.");
+            BuildForMeCanFall = Admin(cfg, bp, "BuildForMeCanFall", false,
+                "Once the building is finished, pieces the game wouldn't hold up fall down. Off: they're kept up. While it's being built nothing falls either way.");
             HerderMin = Admin(cfg, c23, "HerderMin", 2, "Herders never butcher an animal kind below this many (counting young ones). A Farm's Animals tab can set it for one settlement.");
             HerderMax = Admin(cfg, c23, "HerderMax", 10,
                 "Herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower). A Farm's Animals tab can set fewer for one settlement, never more.");

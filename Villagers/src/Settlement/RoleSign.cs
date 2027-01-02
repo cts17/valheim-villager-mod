@@ -157,6 +157,7 @@ namespace Villagers
         {
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, "sign");
             go.AddComponent<RoleSign>();
+            go.AddComponent<BuildSite>(); // the building villagers put up for this sign
             var config = new PieceConfig
             {
                 Name = "Building sign",
@@ -465,6 +466,19 @@ namespace Villagers
             EnsureBuilding();
             Settlement.PieceChanged(transform.position);
             p?.Message(MessageHud.MessageType.Center, m_cells.Count > 0 ? $"Rescanned: {m_traced} pieces" : "No building: using a circle");
+        }
+
+        /// <summary>The outline of a building that's still to come (BuildSite), kept as one drawn by hand.</summary>
+        internal void KeepOutline(string text)
+        {
+            if (!IsValid || string.IsNullOrEmpty(text)) return;
+            m_nview.ClaimOwnership();
+            m_trace = null;
+            m_retraceAt = 0f;
+            Zdo.Set(K_Outline, text);
+            ReadOutline(text);
+            MarkStale();
+            Settlement.PieceChanged(transform.position);
         }
 
         /// <summary>Zones map: adds a drawn rectangle (world x/z corners) to the outline, which is then kept as drawn.</summary>
@@ -792,7 +806,9 @@ namespace Villagers
             string kind = KindName;
             var sb = new StringBuilder(BuildingName.Length > 0 ? BuildingName : kind);
             if (BuildingName.Length > 0) sb.Append($"\n<color={KitLook.HexSoft}>{kind}</color>");
-            string bad = m_pieces == 0 ? "Not on a building" : CurrentRole == Role.Tavern && TableCount == 0 ? "No dining table" : "";
+            BuildSite site = GetComponent<BuildSite>();
+            if (site != null && site.Has && site.Now != BuildSite.State.Done) sb.Append($"\n{site.PlanName}\n<color={KitLook.HexSoft}>{site.Says}</color>");
+            string bad = site != null && site.Has ? "" : m_pieces == 0 ? "Not on a building" : CurrentRole == Role.Tavern && TableCount == 0 ? "No dining table" : "";
             if (bad.Length > 0) sb.Append($"\n<color={KitLook.HexNeeds}>{bad}</color>");
             sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] ").Append(Patrol.Editing && CurrentRole == Role.Barracks ? "Finish route" : "Open");
             return Localization.instance.Localize(sb.ToString());

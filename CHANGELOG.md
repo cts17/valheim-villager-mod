@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.9.0
+
+Everyone needs this version, including a dedicated server. This is a test version. Houses have been chosen, placed, built in the game. Building on a slope hasn't been tried yet.
+
+**Build one for me**
+
+- **A building without building it.** Hang a building sign on a post, set it to House, open its new Build tab. Choose one of six houses, each with a picture. Show others brings up six more.
+- **54 houses.** Three sizes, with or without a porch, a side room, crystal windows. You see the ones made of things you've found.
+- **Put it where you like.** It follows your eyes as a light outline. It turns in the hammer's own steps, in line with what you built near it. The wheel turns it, Shift with the wheel lifts it. Red says why it can't stand there.
+- **Your villagers build it.** They fetch the material from your chests, then put it up from the ground. Whoever has nothing to do helps. You can also pick a crew, or send companions.
+- **Help them with your hammer.** Take it out near the building: what can go up now is lit. Look at a piece, press E. It comes out of your pack first, then out of the chests. Hold E to go on. A piece you place yourself in the right spot counts too.
+- **The ground floor goes first.** All of it, so nobody gets stuck on a wall while there's no floor yet.
+- **Full price.** It takes what you'd pay yourself. Anything missing is waited for.
+- **It's yours.** Change it or break it like anything you built. Take down gives the material back.
+- **Only houses so far.** The other signs have the tab too, which says there are no designs yet.
+- **Settings.** They all start with `BuildForMe`. With `BuildForMeBuilders` on `Nobody` it goes up by itself.
+
 ## 1.8.0
 
 Everyone needs this version, including a dedicated server. This is a test version.
